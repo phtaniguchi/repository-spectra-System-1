@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { sb } from "@/lib/supabase";
+import { useAuth } from "@/lib/auth";
+import { Field } from "@/components/ui";
+
+const Art = ({ title, accent, foot }: { title: string; accent: string; foot: string }) => (
+  <div style={{ background: "var(--ink)", color: "#fff", padding: 40, display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: 320 }}>
+    <div className="row"><span className="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15131D" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M12 3L3 20h5l4-8 4 8h5z" /></svg></span>
+      <span><b style={{ fontFamily: "var(--f-display)", letterSpacing: ".14em" }}>SPECTRA</b><div className="small" style={{ letterSpacing: ".2em", color: "#a9a3bd" }}>ACELERADORA DE RESULTADOS</div></span></div>
+    <h1 style={{ fontSize: 44, lineHeight: 1.05 }}>{title}<br /><span style={{ color: "#c3aef7" }}>{accent}</span></h1>
+    <span className="small" style={{ color: "var(--amber-light)" }}>{foot}</span>
+  </div>
+);
+
+export default function Login() {
+  const [mode, setMode] = useState<"entrar" | "ativar">("entrar");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [nome, setNome] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setBusy(true);
+    try {
+      if (mode === "entrar") {
+        const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+        if (error) setMsg("E-mail ou senha não conferem.");
+      } else {
+        if (senha.length < 12) { setMsg("A senha precisa ter pelo menos 12 caracteres."); return; }
+        const { error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome } } });
+        if (error) setMsg(error.message);
+        else setMsg("Conta criada. Se pedir confirmação, abra o link do e-mail; depois a administração libera seu acesso.");
+      }
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
+      <Art title="Seu trabalho," accent="em movimento." foot={mode === "ativar" ? "Primeira conquista ao ativar: Faísca" : "Stay inspired, never stop creating."} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 32, background: "var(--paper)" }}>
+        <form onSubmit={submit} className="col" style={{ width: "min(420px,100%)", gap: 14 }}>
+          <p className="eb">SPECTRA WORKSPACE</p>
+          <h2 style={{ fontSize: 32 }}>{mode === "entrar" ? "Entrar na Spectra" : "Ativar conta"}</h2>
+          <p className="muted" style={{ margin: 0 }}>{mode === "entrar" ? "Acesse o espaço de trabalho da equipe." : "Use o e-mail convidado e crie uma senha com pelo menos 12 caracteres."}</p>
+          {mode === "ativar" && <Field label="Seu nome"><input className="in" value={nome} onChange={(e) => setNome(e.target.value)} required /></Field>}
+          <Field label="E-mail"><input className="in" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+          <Field label="Senha"><input className="in" type="password" autoComplete={mode === "entrar" ? "current-password" : "new-password"} value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={mode === "ativar" ? 12 : undefined} /></Field>
+          {msg && <div role="alert" className="small" style={{ background: "var(--violet-soft)", color: "var(--violet-dark)", borderRadius: 12, padding: 10 }}>{msg}</div>}
+          <button className="btn primary" disabled={busy}>{mode === "entrar" ? "Entrar" : "Definir senha e entrar"}</button>
+          <button type="button" className="btn ghost" style={{ border: 0, color: "var(--violet-ink)" }} onClick={() => { setMode(mode === "entrar" ? "ativar" : "entrar"); setMsg(null); }}>
+            {mode === "entrar" ? "Tenho um convite" : "Voltar ao login"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function Pending() {
+  const { me, refresh } = useAuth();
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div className="card" style={{ maxWidth: 480, textAlign: "center", alignItems: "center" }}>
+        <p className="eb">QUASE LÁ</p>
+        <h2 className="h2">{me?.suspenso ? "Seu acesso está suspenso." : "Aguardando liberação."}</h2>
+        <p className="muted">{me?.suspenso ? "Fale com a administração da Spectra para reativar." : "A administração da Spectra precisa aprovar sua conta em Equipe e acessos. Assim que liberar, é só atualizar."}</p>
+        <div className="row"><button className="btn primary" onClick={refresh}>Atualizar</button><button className="btn" onClick={() => sb.auth.signOut()}>Sair</button></div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,89 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { ToastProvider } from "@/components/ui";
+import { Shell } from "@/components/Shell";
+import Login, { Pending } from "@/pages/Login";
+
+const Home = lazy(() => import("@/pages/Home"));
+const Approvals = lazy(() => import("@/pages/Approvals"));
+const Crm = lazy(() => import("@/pages/Crm"));
+const Clients = lazy(() => import("@/pages/Clients"));
+const ClientLayout = lazy(() => import("@/pages/client/ClientLayout"));
+const Onboarding = lazy(() => import("@/pages/client/Onboarding"));
+const BriefingTab = lazy(() => import("@/pages/client/Briefing"));
+const Visual = lazy(() => import("@/pages/client/Visual"));
+const Dates = lazy(() => import("@/pages/client/Dates"));
+const Creative = lazy(() => import("@/pages/client/Creative"));
+const Content = lazy(() => import("@/pages/client/Content"));
+const Deliveries = lazy(() => import("@/pages/client/Deliveries"));
+const Social = lazy(() => import("@/pages/client/Social"));
+const Messages = lazy(() => import("@/pages/client/Messages"));
+const Brain = lazy(() => import("@/pages/client/Brain"));
+const Daily = lazy(() => import("@/pages/Daily"));
+const Tasks = lazy(() => import("@/pages/Tasks"));
+const Files = lazy(() => import("@/pages/Files"));
+const Agents = lazy(() => import("@/pages/agents/Agents"));
+const Automations = lazy(() => import("@/pages/agents/Automations"));
+const Runs = lazy(() => import("@/pages/agents/Runs"));
+const Video = lazy(() => import("@/pages/agents/Video"));
+const Designer = lazy(() => import("@/pages/agents/Designer"));
+const Margin = lazy(() => import("@/pages/Margin"));
+const Game = lazy(() => import("@/pages/Game"));
+const Team = lazy(() => import("@/pages/Team"));
+const Portal = lazy(() => import("@/pages/Portal"));
+
+function Gate() {
+  const { session, me, loading } = useAuth();
+  if (loading) return <div className="loading">Abrindo seu universo…</div>;
+  if (!session) return <Login />;
+  if (!me || me.papel === "pendente" || me.suspenso) return <Pending />;
+  return (
+    <Suspense fallback={<div className="loading">Carregando…</div>}>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={<Home />} />
+          <Route path="aprovacoes" element={<Approvals />} />
+          <Route path="crm" element={<Crm />} />
+          <Route path="clientes" element={<Clients />} />
+          <Route path="clientes/:id" element={<ClientLayout />}>
+            <Route index element={<Onboarding />} />
+            <Route path="cerebro" element={<Brain />} />
+            <Route path="briefing" element={<BriefingTab />} />
+            <Route path="visual" element={<Visual />} />
+            <Route path="datas" element={<Dates />} />
+            <Route path="central" element={<Creative />} />
+            <Route path="conteudo" element={<Content />} />
+            <Route path="entregas" element={<Deliveries />} />
+            <Route path="redes" element={<Social />} />
+            <Route path="mensagens" element={<Messages />} />
+          </Route>
+          <Route path="conteudo" element={<Daily />} />
+          <Route path="tarefas" element={<Tasks />} />
+          <Route path="tarefas/:clientId" element={<Tasks />} />
+          <Route path="arquivos" element={<Files />} />
+          <Route path="agentes" element={<Agents />} />
+          <Route path="agentes/video" element={<Video />} />
+          <Route path="agentes/designer" element={<Designer />} />
+          <Route path="automacoes" element={<Automations />} />
+          <Route path="execucoes" element={<Runs />} />
+          <Route path="margem" element={<Margin />} />
+          <Route path="jogo" element={<Game />} />
+          <Route path="equipe" element={<Team />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <Routes>
+        <Route path="/p/:token" element={<Suspense fallback={<div className="loading">Abrindo seu universo…</div>}><Portal /></Suspense>} />
+        <Route path="*" element={<AuthProvider><Gate /></AuthProvider>} />
+      </Routes>
+    </ToastProvider>
+  );
+}

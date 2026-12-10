@@ -1,0 +1,49 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { sb } from "./supabase";
+import type { Perfil } from "./types";
+
+interface AuthState {
+  session: Session | null;
+  me: Perfil | null;
+  team: Perfil[];
+  loading: boolean;
+  isAdmin: boolean;
+  refresh: () => Promise<void>;
+}
+const Ctx = createContext<AuthState>({ session: null, me: null, team: [], loading: true, isAdmin: false, refresh: async () => {} });
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [me, setMe] = useState<Perfil | null>(null);
+  const [team, setTeam] = useState<Perfil[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = async (s: Session | null) => {
+    setSession(s);
+    if (!s) { setMe(null); setTeam([]); setLoading(false); return; }
+    const { data } = await sb.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
+    setMe((data as Perfil) ?? null);
+    const all = await sb.from("profiles").select("*");
+    setTeam((all.data as Perfil[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    sb.auth.getSession().then(({ data }) => load(data.session));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => { load(s); });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  return (
+    <Ctx.Provider value={{ session, me, team, loading, isAdmin: me?.papel === "admin", refresh: () => load(session) }}>
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+export const useAuth = () => useContext(Ctx);
+export const personName = (team: Perfil[], id?: string | null) => {
+  const p = team.find((t) => t.id === id);
+  return p ? p.nome || p.email : "Alguém";
+};
