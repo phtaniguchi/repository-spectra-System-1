@@ -19,7 +19,7 @@ XP por supervisionar (aprovar, aprovar rápido, pegar erro, zerar a fila), ensin
 
 - React 18 + TypeScript + Vite, react-router, lucide-react
 - Supabase (`lqlnsbnafbccyesdaqhj`, São Paulo): Auth, Postgres com RLS, Realtime, Storage (`midias`), Edge Functions
-- Netlify: `npm run build` → `dist` (veja `netlify.toml`). Publica a cada push na `main`.
+- Cloudflare Workers (arquivos estáticos): `npm run build` → `dist`, publicado com `npx wrangler deploy` (veja `wrangler.jsonc`, `public/_redirects` e `public/_headers`).
 - A versão anterior (HTML único) continua em `/legacy` (`public/legacy`).
 
 ## Rodar localmente
