@@ -2,11 +2,11 @@ import { useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Field } from "@/components/ui";
+import { SpectraLine, SpectraLockup } from "@/components/Brand";
 
 const Art = ({ title, accent, foot }: { title: string; accent: string; foot: string }) => (
   <div style={{ background: "var(--ink)", color: "#fff", padding: 40, display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: 320 }}>
-    <div className="row"><span className="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15131D" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M12 3L3 20h5l4-8 4 8h5z" /></svg></span>
-      <span><b style={{ fontFamily: "var(--f-display)", letterSpacing: ".14em" }}>SPECTRA</b><div className="small" style={{ letterSpacing: ".2em", color: "#a9a3bd" }}>ACELERADORA DE RESULTADOS</div></span></div>
+    <div className="col" style={{ gap: 18, alignItems: "flex-start" }}><SpectraLockup size={92} title="Spectra — Aceleradora de resultados" /><SpectraLine width={220} /></div>
     <h1 style={{ fontSize: 44, lineHeight: 1.05 }}>{title}<br /><span style={{ color: "#c3aef7" }}>{accent}</span></h1>
     <span className="small" style={{ color: "var(--amber-light)" }}>{foot}</span>
   </div>

@@ -32,9 +32,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .main { padding: 18px; }
 }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; padding: 4px 6px; }
-.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; }
-.brand b { font-family: var(--f-display); letter-spacing: .14em; font-size: 14px; display: block; }
-.brand span { font-size: 10px; letter-spacing: .2em; color: #a9a3bd; }
+.brand-text { display: flex; flex-direction: column; gap: 5px; }
+.brand-text span { font-size: 10px; letter-spacing: .32em; color: #a9a3bd; }
 .player { background: var(--ink-2); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
 .nav-label { font-size: 10px; letter-spacing: .18em; color: #8e87a6; padding: 6px 10px; }

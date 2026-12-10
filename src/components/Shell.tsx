@@ -8,6 +8,7 @@ import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { levelOf } from "@/lib/game";
 import { Avatar, Bar } from "./ui";
+import { SpectraMark, SpectraName } from "./Brand";
 
 function useMyXp() {
   const { me } = useAuth();
@@ -65,8 +66,8 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   return (
     <nav className={`sidebar ${open ? "open" : ""}`} aria-label="Navegação principal" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate(); }}>
       <NavLink to="/" className="brand">
-        <span className="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15131D" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M12 3L3 20h5l4-8 4 8h5z" /></svg></span>
-        <span><b>SPECTRA</b><span>WORKSPACE</span></span>
+        <SpectraMark size={30} title="Spectra" />
+        <span className="brand-text"><SpectraName size={15} /><span>WORKSPACE</span></span>
       </NavLink>
 
       <div className="player">

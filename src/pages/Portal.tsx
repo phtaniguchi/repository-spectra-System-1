@@ -4,6 +4,7 @@ import { sb, blobUrl } from "@/lib/supabase";
 import { addMonths, fmtDateTime, fmtDay, MESES, thisMonth } from "@/lib/format";
 import { ETAPAS_POST, type Aprov, type Post } from "@/lib/types";
 import { Avatar, Empty, Modal, Seg, errMsg, useToast } from "@/components/ui";
+import { SpectraMark, SpectraName } from "@/components/Brand";
 
 interface PPost { id: string; titulo: string; data?: string; hora?: string; mes?: string; formato: string; canal: string; status: Aprov; etapas: Post["etapas"]; conversa: { texto: string; lado: string; em: string }[] }
 interface Dados { cliente: { id: string; nome: string; segmento?: string; handle?: string; fotoId?: string; cor?: string }; posts: PPost[];
@@ -42,8 +43,8 @@ export default function Portal() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--paper)" }}>
       <header className="row" style={{ background: "var(--ink)", color: "#fff", padding: "16px 28px" }}>
-        <span className="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15131D" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M12 3L3 20h5l4-8 4 8h5z" /></svg></span>
-        <div><b style={{ fontFamily: "var(--f-display)", letterSpacing: ".14em" }}>SPECTRA</b><div className="small" style={{ letterSpacing: ".2em", color: "#a9a3bd" }}>PORTAL DO CLIENTE</div></div>
+        <SpectraMark size={30} title="Spectra" />
+        <div className="col" style={{ gap: 6 }}><SpectraName size={15} /><div className="small" style={{ letterSpacing: ".2em", color: "#a9a3bd" }}>PORTAL DO CLIENTE</div></div>
         <span className="grow" /><span className="small" style={{ color: "#d9d4e8" }}>Seu espaço, sua marca.</span>
       </header>
       <main className="main" style={{ margin: "0 auto" }}>
