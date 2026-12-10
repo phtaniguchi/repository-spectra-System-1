@@ -10,14 +10,18 @@ interface AuthState {
   loading: boolean;
   isAdmin: boolean;
   refresh: () => Promise<void>;
+  recovery: boolean;
+  endRecovery: () => void;
 }
-const Ctx = createContext<AuthState>({ session: null, me: null, team: [], loading: true, isAdmin: false, refresh: async () => {} });
+const Ctx = createContext<AuthState>({ session: null, me: null, team: [], loading: true, isAdmin: false, refresh: async () => {}, recovery: false, endRecovery: () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Perfil | null>(null);
   const [team, setTeam] = useState<Perfil[]>([]);
   const [loading, setLoading] = useState(true);
+  // Chegou pelo link de "Esqueci minha senha": mostra a tela de nova senha
+  const [recovery, setRecovery] = useState(() => window.location.hash.includes("type=recovery"));
 
   const load = async (s: Session | null) => {
     setSession(s);
@@ -31,12 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => load(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => { load(s); });
+    const { data } = sb.auth.onAuthStateChange((e, s) => { if (e === "PASSWORD_RECOVERY") setRecovery(true); load(s); });
     return () => data.subscription.unsubscribe();
   }, []);
 
   return (
-    <Ctx.Provider value={{ session, me, team, loading, isAdmin: me?.papel === "admin", refresh: () => load(session) }}>
+    <Ctx.Provider value={{ session, me, team, loading, isAdmin: me?.papel === "admin", refresh: () => load(session), recovery, endRecovery: () => setRecovery(false) }}>
       {children}
     </Ctx.Provider>
   );

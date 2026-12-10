@@ -13,7 +13,7 @@ const Art = ({ title, accent, foot }: { title: string; accent: string; foot: str
 );
 
 export default function Login() {
-  const [mode, setMode] = useState<"entrar" | "ativar">("entrar");
+  const [mode, setMode] = useState<"entrar" | "ativar" | "esqueci">("entrar");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [nome, setNome] = useState("");
@@ -25,7 +25,10 @@ export default function Login() {
     setMsg(null);
     setBusy(true);
     try {
-      if (mode === "entrar") {
+      if (mode === "esqueci") {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/" });
+        setMsg(error ? "Não deu para enviar agora. Espere alguns minutos e tente de novo." : "Se esse e-mail tiver conta, chega um link para criar uma senha nova. Confira também o spam.");
+      } else if (mode === "entrar") {
         const { error } = await sb.auth.signInWithPassword({ email, password: senha });
         if (error) setMsg("E-mail ou senha não conferem.");
       } else {
@@ -43,13 +46,14 @@ export default function Login() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 32, background: "var(--paper)" }}>
         <form onSubmit={submit} className="col" style={{ width: "min(420px,100%)", gap: 14 }}>
           <p className="eb">SPECTRA WORKSPACE</p>
-          <h2 style={{ fontSize: 32 }}>{mode === "entrar" ? "Entrar na Spectra" : "Ativar conta"}</h2>
-          <p className="muted" style={{ margin: 0 }}>{mode === "entrar" ? "Acesse o espaço de trabalho da equipe." : "Use o e-mail convidado e crie uma senha com pelo menos 12 caracteres."}</p>
+          <h2 style={{ fontSize: 32 }}>{mode === "entrar" ? "Entrar na Spectra" : mode === "esqueci" ? "Criar senha nova" : "Ativar conta"}</h2>
+          <p className="muted" style={{ margin: 0 }}>{mode === "entrar" ? "Acesse o espaço de trabalho da equipe." : mode === "esqueci" ? "Informe seu e-mail e enviamos um link para criar uma senha nova." : "Use o e-mail convidado e crie uma senha com pelo menos 12 caracteres."}</p>
           {mode === "ativar" && <Field label="Seu nome"><input className="in" value={nome} onChange={(e) => setNome(e.target.value)} required /></Field>}
           <Field label="E-mail"><input className="in" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-          <Field label="Senha"><input className="in" type="password" autoComplete={mode === "entrar" ? "current-password" : "new-password"} value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={mode === "ativar" ? 12 : undefined} /></Field>
+          {mode !== "esqueci" && <Field label="Senha"><input className="in" type="password" autoComplete={mode === "entrar" ? "current-password" : "new-password"} value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={mode === "ativar" ? 12 : undefined} /></Field>}
           {msg && <div role="alert" className="small" style={{ background: "var(--violet-soft)", color: "var(--violet-dark)", borderRadius: 12, padding: 10 }}>{msg}</div>}
-          <button className="btn primary" disabled={busy}>{mode === "entrar" ? "Entrar" : "Definir senha e entrar"}</button>
+          <button className="btn primary" disabled={busy}>{mode === "entrar" ? "Entrar" : mode === "esqueci" ? "Enviar link" : "Definir senha e entrar"}</button>
+          {mode === "entrar" && <button type="button" className="btn ghost" style={{ border: 0, color: "var(--violet-ink)" }} onClick={() => { setMode("esqueci"); setMsg(null); }}>Esqueci minha senha</button>}
           <button type="button" className="btn ghost" style={{ border: 0, color: "var(--violet-ink)" }} onClick={() => { setMode(mode === "entrar" ? "ativar" : "entrar"); setMsg(null); }}>
             {mode === "entrar" ? "Tenho um convite" : "Voltar ao login"}
           </button>
@@ -69,6 +73,37 @@ export function Pending() {
         <p className="muted">{me?.suspenso ? "Fale com a administração da Spectra para reativar." : "A administração da Spectra precisa aprovar sua conta em Equipe e acessos. Assim que liberar, é só atualizar."}</p>
         <div className="row"><button className="btn primary" onClick={refresh}>Atualizar</button><button className="btn" onClick={() => sb.auth.signOut()}>Sair</button></div>
       </div>
+    </div>
+  );
+}
+
+export function NewPassword() {
+  const { endRecovery } = useAuth();
+  const [senha, setSenha] = useState("");
+  const [conf, setConf] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (senha.length < 12) return setMsg("A senha precisa ter pelo menos 12 caracteres.");
+    if (senha !== conf) return setMsg("As duas senhas não são iguais.");
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ password: senha });
+    setBusy(false);
+    if (error) return setMsg("O link expirou ou já foi usado. Peça um novo em \"Esqueci minha senha\".");
+    history.replaceState(null, "", window.location.pathname);
+    endRecovery();
+  };
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "var(--paper)" }}>
+      <form onSubmit={submit} className="card col" style={{ width: "min(420px,100%)", gap: 14 }}>
+        <p className="eb">SPECTRA WORKSPACE</p>
+        <h2 style={{ fontSize: 28 }}>Crie sua senha nova</h2>
+        <Field label="Senha nova (mínimo 12 caracteres)"><input className="in" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={12} /></Field>
+        <Field label="Repita a senha"><input className="in" type="password" autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} required minLength={12} /></Field>
+        {msg && <div role="alert" className="small" style={{ background: "var(--violet-soft)", color: "var(--violet-dark)", borderRadius: 12, padding: 10 }}>{msg}</div>}
+        <button className="btn primary" disabled={busy}>Salvar senha e entrar</button>
+      </form>
     </div>
   );
 }

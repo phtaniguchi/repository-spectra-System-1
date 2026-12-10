@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ToastProvider } from "@/components/ui";
 import { Shell } from "@/components/Shell";
-import Login, { Pending } from "@/pages/Login";
+import Login, { NewPassword, Pending } from "@/pages/Login";
 
 const Home = lazy(() => import("@/pages/Home"));
 const Approvals = lazy(() => import("@/pages/Approvals"));
@@ -34,8 +34,9 @@ const Team = lazy(() => import("@/pages/Team"));
 const Portal = lazy(() => import("@/pages/Portal"));
 
 function Gate() {
-  const { session, me, loading } = useAuth();
+  const { session, me, loading, recovery } = useAuth();
   if (loading) return <div className="loading">Abrindo seu universo…</div>;
+  if (recovery && session) return <NewPassword />;
   if (!session) return <Login />;
   if (!me || me.papel === "pendente" || me.suspenso) return <Pending />;
   return (
