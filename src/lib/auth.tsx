@@ -35,7 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => load(data.session));
-    const { data } = sb.auth.onAuthStateChange((e, s) => { if (e === "PASSWORD_RECOVERY") setRecovery(true); load(s); });
+    // Não chamar o banco dentro do aviso de login (trava o Supabase); agenda para logo depois
+    const { data } = sb.auth.onAuthStateChange((e, s) => { if (e === "PASSWORD_RECOVERY") setRecovery(true); setTimeout(() => load(s), 0); });
     return () => data.subscription.unsubscribe();
   }, []);
 
