@@ -103,7 +103,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 ### Fases
 1. ~~Fila no banco + portal.~~ Feita.
 2. ~~Primeiro especialista no Mac (Redator, só texto).~~ Feita; primeiros pedidos reais entregues em 11/12/2026.
-3. Ciclo de aprendizado — código pronto (migração `20261211120000_v2_aprendizado_especialistas.sql`, verificador 1.1.0):
+3. ~~Ciclo de aprendizado~~ — aplicado em 11/12/2026 (migração `20261211031629_v2_aprendizado_especialistas.sql`, verificador 1.1.0):
    - Cada decisão da fila (aprovado/ajuste/rejeitado + comentário) volta ao especialista uma única vez
      (`especialista_retornos` / `especialista_retorno_feito`, coluna `demandas.retorno_em`). Aprovação sem comentário
      só é registrada, sem chamar o Claude. Ele tira 0–2 aprendizados do ofício e, se for o caso, propõe habilidade.
