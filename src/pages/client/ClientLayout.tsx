@@ -7,6 +7,7 @@ import { useClientes, useMemoria, usePosts, useTarefas } from "@/lib/hooks";
 import { energyOf } from "@/lib/metrics";
 import type { Analise, Briefing, Cliente, Doc, ItemCriativo, Arquivo } from "@/lib/types";
 import ClientModal from "@/components/ClientModal";
+import SpecialistRequest from "@/components/SpecialistRequest";
 import { Avatar, Bar, Confirm, Modal, errMsg, useToast } from "@/components/ui";
 
 export interface ClientCtx { cliente: Doc<Cliente> }
@@ -65,6 +66,7 @@ export default function ClientLayout() {
   const { rows: mem } = useMemoria(id);
   const [edit, setEdit] = useState(false);
   const [portal, setPortal] = useState(false);
+  const [esp, setEsp] = useState(false);
   const [del, setDel] = useState(false);
   const c = items.find((x) => x.id === id);
   if (loading) return <main className="main"><div className="loading">Carregando…</div></main>;
@@ -89,7 +91,7 @@ export default function ClientLayout() {
           <div className="row nowrap small" style={{ marginTop: 6 }}><b>Energia {e.energia}</b><Bar pct={e.energia} color="var(--amber)" style={{ width: 180, background: "rgba(255,255,255,.2)" }} /><span style={{ color: "#d9d4e8" }}>{mem.filter((m) => m.ativo).length} regras no cérebro</span></div>
         </div>
         <div className="row">
-          {[["Tarefas", () => nav(`/tarefas/${c.id}`)], ["Portal do cliente", () => setPortal(true)], ["Editar cliente", () => setEdit(true)]].map(([n, f]) => (
+          {[["Pedir ao especialista", () => setEsp(true)], ["Pedidos", () => nav(`/agentes/especialistas?cliente=${c.id}`)], ["Tarefas", () => nav(`/tarefas/${c.id}`)], ["Portal do cliente", () => setPortal(true)], ["Editar cliente", () => setEdit(true)]].map(([n, f]) => (
             <button key={n as string} className="btn" style={{ background: "transparent", color: "#fff", borderColor: "#4a4460" }} onClick={f as () => void}>{n as string}</button>))}
           <button className="btn" style={{ background: "transparent", color: "#ffc9c3", borderColor: "#4a4460" }} onClick={() => setDel(true)}>Excluir cliente</button>
         </div>
@@ -103,6 +105,7 @@ export default function ClientLayout() {
       <Outlet context={{ cliente: c } satisfies ClientCtx} />
       {edit && <ClientModal cliente={c} onClose={() => setEdit(false)} />}
       {portal && <PortalModal c={c} onClose={() => setPortal(false)} />}
+      {esp && <SpecialistRequest clienteId={c.id} onClose={() => setEsp(false)} />}
       {del && <Confirm danger text={`Mover ${c.nome} para a lixeira?`} yes="Excluir cliente" onNo={() => setDel(false)}
         onYes={async () => { try { await patchDoc<Cliente>("clientes", c.id, { excluido: true }); toast("Cliente movido para a lixeira."); nav("/clientes"); } catch (er) { toast(errMsg(er)); } }} />}
     </main>

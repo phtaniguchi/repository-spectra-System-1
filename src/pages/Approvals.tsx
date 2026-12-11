@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useAgentes, useAprovacoes, useClientes, useXp } from "@/lib/hooks";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
 import { giveXp, RECOMPENSAS } from "@/lib/game";
+import { ajusteParaEspecialista } from "@/lib/especialistas";
 import { fmtDateTime, fmtDay } from "@/lib/format";
 import type { Aprovacao, Memoria } from "@/lib/types";
 import { Avatar, Empty, Field, Seg, Xp, errMsg, useToast } from "@/components/ui";
@@ -45,10 +46,12 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
         await giveXp("feedback_ensina", a.id, a.cliente_id); pts += RECOMPENSAS.feedback_ensina.pts;
       }
       if (status !== "aprovado" && erro) { await giveXp("erro_pego", a.id, a.cliente_id); pts += RECOMPENSAS.erro_pego.pts; }
+      let doMac = false;
       if (status === "ajuste") {
-        runAgent(a.agente_id, a.tipo, a.cliente_id, { pedido_original: out, ajuste_pedido: fb }, "ajuste_na_fila").catch((e) => toast(errMsg(e)));
+        doMac = await ajusteParaEspecialista(a, fb);
+        if (!doMac) runAgent(a.agente_id, a.tipo, a.cliente_id, { pedido_original: out, ajuste_pedido: fb }, "ajuste_na_fila").catch((e) => toast(errMsg(e)));
       }
-      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? "Ajuste enviado; o agente está refazendo." : "Rejeitado e registrado.", pts);
+      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "Ajuste enviado ao especialista do Mac." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.", pts);
       onDone();
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
   };

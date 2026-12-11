@@ -28,6 +28,7 @@ const Automations = lazy(() => import("@/pages/agents/Automations"));
 const Runs = lazy(() => import("@/pages/agents/Runs"));
 const Video = lazy(() => import("@/pages/agents/Video"));
 const Designer = lazy(() => import("@/pages/agents/Designer"));
+const Specialists = lazy(() => import("@/pages/agents/Specialists"));
 const Margin = lazy(() => import("@/pages/Margin"));
 const Game = lazy(() => import("@/pages/Game"));
 const Team = lazy(() => import("@/pages/Team"));
@@ -66,6 +67,7 @@ function Gate() {
           <Route path="agentes" element={<Agents />} />
           <Route path="agentes/video" element={<Video />} />
           <Route path="agentes/designer" element={<Designer />} />
+          <Route path="agentes/especialistas" element={<Specialists />} />
           <Route path="automacoes" element={<Automations />} />
           <Route path="execucoes" element={<Runs />} />
           <Route path="margem" element={<Margin />} />

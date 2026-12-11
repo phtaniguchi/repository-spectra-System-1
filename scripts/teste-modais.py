@@ -4,7 +4,7 @@ sys.argv=["x","/__none__"]
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-telas.py")).read().split("with sync_playwright() as p:")[0]
 exec(src)
 from playwright.sync_api import sync_playwright
-steps=[("/crm","Nova oportunidade"),("/clientes","Novo cliente"),("/clientes/c1/conteudo","Novo conteúdo"),("/clientes/c1/conteudo?post=p1",None),("/tarefas/c1","Nova tarefa"),("/tarefas/c1","Pessoas"),("/tarefas/c1","Lembretes"),("/clientes/c1","Portal do cliente"),("/clientes/c1","Editar cliente"),("/agentes","Configurar"),("/agentes","Pedir trabalho"),("/automacoes",None),("/aprovacoes","Pedir ajuste e refazer"),("/crm","Histórico"),("/clientes/c1/conteudo","Gerar calendário com IA")]
+steps=[("/crm","Nova oportunidade"),("/clientes","Novo cliente"),("/clientes/c1/conteudo","Novo conteúdo"),("/clientes/c1/conteudo?post=p1",None),("/tarefas/c1","Nova tarefa"),("/tarefas/c1","Pessoas"),("/tarefas/c1","Lembretes"),("/clientes/c1","Portal do cliente"),("/clientes/c1","Editar cliente"),("/agentes","Configurar"),("/agentes","Pedir trabalho"),("/automacoes",None),("/aprovacoes","Pedir ajuste e refazer"),("/crm","Histórico"),("/clientes/c1/conteudo","Gerar calendário com IA"),("/clientes/c1","Pedir ao especialista"),("/agentes/especialistas","Pedir ao especialista"),("/agentes/especialistas","Gerar chave")]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900})
     ctx.route("**/*.supabase.co/**", handle)

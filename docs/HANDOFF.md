@@ -1,6 +1,6 @@
 # Handoff — Spectra Workspace v2
 
-Atualizado em 10/12/2026. Este documento passa o trabalho feito numa conversa do Claude (app) para o Claude Code.
+Atualizado em 10/12/2026 (Fase 1 dos especialistas). Este documento passa o trabalho entre conversas do Claude e do Claude Code.
 
 ## 1. Onde estamos
 
@@ -62,16 +62,36 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 7. **Saída do Mac** — as mesmas pastas (instruções, habilidades, aprendizados) rodam depois num servidor com a API
    do Claude (Agent SDK); a troca deve ser só de configuração.
 
-### Decisões em aberto (perguntar ao Pedro antes de construir)
-1. Ordem dos especialistas — sugestão: **Redator → Estrategista → Designer**.
-2. Frequência de verificação da fila — sugestão: **a cada 5 minutos**.
-3. Aprendizados pequenos entram sozinhos ou tudo passa por ele? (sugestão: pequenos sozinhos, habilidades com aprovação).
+### Decisões tomadas pelo Pedro (10/12/2026)
+1. Ordem dos especialistas: **Redator → Estrategista → Designer** (`ESPECIALISTAS` em `src/lib/especialistas.ts`).
+2. O Mac confere a fila **a cada 5 minutos**. Sem sinal por 12 min = "Mac desligado" na interface.
+3. Aprendizados pequenos entram sozinhos; **mudanças em habilidades viram proposta para o Pedro aprovar**.
+4. Acesso do Mac por **chave secreta** (não por usuário robô no Auth): nenhuma conta nova no login de produção,
+   mesmo modelo do link do portal. O banco guarda só o resumo (sha256); a chave aparece uma vez, gerada pelo
+   administrador em Especialistas → "Chave do Mac", e fica no Keychain. Desativar a chave corta o Mac na hora.
+
+### Fase 1 — feita e aplicada no banco (migração `20261211013609_v2_fila_especialistas.sql`)
+- Tabelas `demandas` (fila), `especialistas_chaves` (só admin) e `especialistas_batimento` (sinal do Mac).
+- Funções que o Mac chama com a chave (abertas para `anon`, a chave é a proteção):
+  - `especialista_batimento(chave, info)` — `info.especialistas` = lista dos especialistas que o Mac roda;
+    é isso que tira o "em breve" da interface.
+  - `especialista_pegar(chave, agentes[])` — reserva a próxima demanda (`for update skip locked`, alta primeiro,
+    ignora agente pausado) e devolve pedido + cliente + cérebro da marca + briefing. Demanda travada >45 min volta
+    para a fila (3 tentativas → erro); `aguardando_cota` volta após 1 h.
+  - `especialista_entregar(chave, demanda, conteudo, checagens, arquivos)` — cria execução + item **pendente** na
+    `aprovacoes`. `conteudo` segue o formato `AgentOutput` (`titulo`, `resumo`, `resultado`, `posts`, `memorias`)
+    para o `applyApproval` funcionar igual aos agentes da API.
+  - `especialista_falhar(chave, demanda, 'cota'|'erro', texto)`.
+- Portal: menu **Especialistas** (`/agentes/especialistas`), botão "Pedir ao especialista" no cliente, indicador
+  "Mac do Pedro online/desligado" no topo, chave do Mac (admin). "Pedir ajuste" numa entrega do Mac cria nova
+  demanda para o especialista (não chama a API).
+- Arquivos (imagens) ainda não sobem pelo Mac: o Storage só aceita envio da equipe. Resolver na Fase 4 (Designer).
 
 ### Fases
-1. Fila no banco + portal (tabela, funções, usuário robô, batimento, botão e acompanhamento).
+1. ~~Fila no banco + portal.~~ Feita.
 2. Primeiro especialista no Mac (Redator, só texto).
 3. Ciclo de aprendizado (retorno da fila → revisão → propostas de habilidade).
-4. Estrategista e Designer (arte via HTML → PNG).
+4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac).
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
@@ -98,6 +118,8 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /
   `IA_MODELO_OPENAI`; custo estimado por `IA_PRECO_ENTRADA`/`IA_PRECO_SAIDA` (US$/milhão de tokens, padrão 3/15).
   A coluna `agentes.modelo` diz `claude-sonnet-5-5`, mas hoje quem responde é o `gpt-4o` (só há chave da OpenAI).
+- A pasta local do Pedro tem `:` no nome; os atalhos do npm (`npm run typecheck`) falham. Use
+  `node node_modules/typescript/bin/tsc -b --noEmit` e `node node_modules/vite/bin/vite.js build`.
 - Recuperação de senha: "Esqueci minha senha" → e-mail → volta ao site com `type=recovery` → tela "Crie sua senha nova".
 - Cuidado conhecido: não chamar o Supabase dentro do callback de `onAuthStateChange` (trava); já tratado em `auth.tsx`.
 - Canais de realtime precisam de nome único por montagem (já tratado no `Shell.tsx`), senão o app quebra.

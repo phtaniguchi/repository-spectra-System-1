@@ -19,9 +19,17 @@ agentes=[{"id":"estrategista","nome":"Estrategista","funcao":"Estratégia","desc
  {"id":"qa","nome":"Revisor de compliance","funcao":"Qualidade","descricao":"Revisa","ferramentas":[],"autonomia":{"revisar_compliance":"sozinho"},"modelo":"m","ativo":True,"limite_custo_mensal":30,"prompt_sistema":"x","cor":"#B4382F"}]
 aprov=[{"id":"a1","execucao_id":None,"agente_id":"estrategista","cliente_id":"c1","tipo":"gerar_briefing","titulo":"Perguntas do kickoff","resumo":"30 perguntas","conteudo":{"resultado":"1. Pergunta"},"checagens":[{"regra":"Sem promessas","ok":True},{"regra":"CRP","ok":False,"nota":"x"}],"status":"pendente","prioridade":"alta","feedback":None,"decidido_por":None,"decidido_em":None,"criado_em":"2026-12-09T20:00:00Z"}]
 execs=[{"id":"e1","agente_id":"estrategista","cliente_id":"c1","acao":"gerar_briefing","gatilho":"manual","entrada":{},"saida":{"resultado":"ok"},"status":"aguardando_aprovacao","custo_usd":0.12,"tokens_entrada":1000,"tokens_saida":2000,"duracao_ms":4000,"erro":None,"criado_em":"2026-12-09T20:00:00Z"}]
+agora=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+agentes.append({"id":"redator","nome":"Redator","funcao":"Roteiros e legendas","descricao":"Escreve","ferramentas":[],"autonomia":{"escrever_post":"aprovar","reescrever_com_feedback":"aprovar"},"modelo":"m","ativo":True,"limite_custo_mensal":60,"prompt_sistema":"x","cor":"#3E7BC4"})
+def dem(i,st,**k):
+    d={"id":f"d{i}","agente_id":"redator","cliente_id":"c1","tipo":"escrever_post","titulo":f"Pedido {i}","instrucoes":"4 posts da semana","entrada":{},"prioridade":"normal","status":st,"tentativas":1,"pego_por":"Mac do Pedro","pego_em":agora,"entregue_em":agora,"resultado":None,"arquivos":[],"erro":None,"aprovacao_id":None,"criado_por":uid,"criado_em":"2026-12-10T12:00:00Z","atualizado_em":agora}
+    d.update(k); return d
+demandas=[dem(1,"na_fila",prioridade="alta"),dem(2,"em_producao"),dem(3,"entregue"),dem(4,"aguardando_cota"),dem(5,"erro",erro="Parou no meio 3 vezes.")]
+batimento=[{"chave_id":"k1","nome":"Mac do Pedro","visto_em":agora,"info":{"especialistas":["redator"]}}]
+chaves=[{"id":"k1","nome":"Mac do Pedro","ativo":True,"criado_em":"2026-12-10T12:00:00Z"}]
 autos=[{"id":"au1","nome":"Onboarding","descricao":"d","gatilho":{"tipo":"oportunidade_ganha"},"passos":[{"agente_id":"estrategista","acao":"gerar_briefing","autonomia":"aprovar"}],"ativo":False,"ultima_execucao":None,"execucoes":0}]
 TAB={"profiles":[{"id":uid,"email":"equipe@exemplo.test","nome":"Pedro","papel":"admin","suspenso":False,"permissoes":None}],"clientes":[cli,cli2],"posts":[post],"tarefas":[tarefa],"grupos_tarefa":grupos,"oportunidades":[opp],
- "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[]}
+ "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves}
 def handle(route):
     url=route.request.url
     if "/auth/v1/user" in url: return route.fulfill(json=user)
@@ -37,7 +45,7 @@ def handle(route):
             return route.fulfill(json=rows[0] if rows else None)
         return route.fulfill(json=rows, headers={"content-range":f"0-{len(rows)}/{len(rows)}"})
     return route.fulfill(status=404, body="")
-routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/mensagens","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/margem","/jogo","/equipe"]
+routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/mensagens","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/margem","/jogo","/equipe"]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900})
     ctx.route("**/*.supabase.co/**", handle)

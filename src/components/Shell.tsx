@@ -2,11 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Home, Inbox, Target, Orbit, CalendarDays, ListChecks, Folder, Bot, Workflow, Activity, Clapperboard, PenTool,
-  Users, Trophy, Wallet, Menu, Search, RefreshCw, Bell, Zap, Flame, HelpCircle, LogOut, Lock,
+  Users, Trophy, Wallet, Menu, Search, RefreshCw, Bell, Zap, Flame, HelpCircle, LogOut, Lock, Laptop,
 } from "lucide-react";
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { levelOf } from "@/lib/game";
+import { useMacs } from "@/lib/especialistas";
 import { Avatar, Bar } from "./ui";
 import { SpectraMark, SpectraName } from "./Brand";
 
@@ -95,6 +96,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         <span className="nav-label">AGENTES</span>
         <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />
+        <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" />
         <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />
         <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />
         <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />
@@ -123,7 +125,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
 const CRUMBS: [RegExp, string][] = [
   [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Fila de aprovação"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
   [/^\/clientes/, "Clientes"], [/^\/conteudo/, "Conteúdo diário"], [/^\/tarefas/, "Tarefas & rotina"], [/^\/arquivos/, "Arquivos"],
-  [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes/, "Central de agentes"],
+  [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Especialistas"], [/^\/agentes/, "Central de agentes"],
   [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/jogo/, "Sistema de jogo"], [/^\/equipe/, "Equipe e acessos"],
 ];
 
@@ -132,6 +134,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const crumb = CRUMBS.find(([r]) => r.test(pathname))?.[1] ?? "";
   const xp = useMyXp();
   const pend = usePendingApprovals();
+  const { online } = useMacs();
   const [syncing, setSyncing] = useState(false);
   return (
     <header className="topbar">
@@ -144,6 +147,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       </label>
       <div className="row" style={{ marginLeft: "auto" }}>
         <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" style={{ background: "currentColor" }} />{syncing ? "Atualizando…" : "Tudo sincronizado"}</span>
+        <NavLink to="/agentes/especialistas" className="row small" style={{ gap: 6, textDecoration: "none", color: online.length ? "var(--ok)" : "var(--muted)" }} title="Especialistas que rodam no Mac do Pedro">
+          <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
         <span className="xp"><Zap size={14} />+{xp.hoje} XP hoje</span>
         <button className="btn icon" aria-label="Atualizar indicadores" onClick={() => { setSyncing(true); window.dispatchEvent(new Event("atualizar")); setTimeout(() => setSyncing(false), 900); }}><RefreshCw size={18} /></button>
         <NavLink to="/aprovacoes" className="btn icon" aria-label={`Fila de aprovação, ${pend} pendentes`} style={{ position: "relative" }}>

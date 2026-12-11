@@ -309,3 +309,29 @@ export interface XpEvento { id: string; user_id: string; tipo: string; pontos: n
 
 export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
 export type { Doc } from "./db";
+
+export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "cancelada";
+/** Pedido feito pela equipe a um especialista que roda no Mac. */
+export interface Demanda {
+  id: string;
+  agente_id: string;
+  cliente_id: string | null;
+  tipo: string;
+  titulo: string;
+  instrucoes: string;
+  entrada: Record<string, unknown>;
+  prioridade: "alta" | "normal" | "baixa";
+  status: StatusDemanda;
+  tentativas: number;
+  pego_por: string | null;
+  pego_em: string | null;
+  entregue_em: string | null;
+  resultado: Record<string, unknown> | null;
+  arquivos: unknown[];
+  erro: string | null;
+  aprovacao_id: string | null;
+  criado_por: string | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+export interface Batimento { chave_id: string; nome: string; visto_em: string; info: { especialistas?: string[]; [k: string]: unknown } }
