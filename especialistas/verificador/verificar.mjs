@@ -186,7 +186,7 @@ async function atender(chave, bin, d) {
   if (rv.ok) {
     try {
       const j = extrairJson(rv.texto);
-      if (Array.isArray(j.checagens) && j.checagens.length) checagens = j.checagens.slice(0, 8).map((c) => ({ regra: String(c.regra ?? "").slice(0, 80), ok: !!c.ok, ...(c.nota ? { nota: String(c.nota).slice(0, 300) } : {}) }));
+      if (Array.isArray(j.checagens) && j.checagens.length) checagens = j.checagens.slice(0, 8).map((c) => ({ regra: String(c.regra ?? "").slice(0, 80), ok: !!c.ok, ...(c.nota ? { nota: String(c.nota).slice(0, 800) } : {}) }));
       if (j.alerta) conteudo.resumo = `⚠ Alerta do revisor. ${conteudo.resumo ?? ""}`.trim();
     } catch { /* fica a checagem de aviso */ }
   } else if (rv.cota) {
