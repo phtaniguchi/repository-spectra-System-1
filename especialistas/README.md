@@ -1,0 +1,48 @@
+# Especialistas da Spectra (rodam no Mac do Pedro)
+
+Os especialistas são o Claude Code rodando com a **assinatura do Claude do Pedro**, um por pasta, cada um com
+suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados (`aprendizados.md`).
+
+## Como funciona
+1. A equipe faz um pedido no portal (Especialistas → "Pedir ao especialista"). Ele entra na fila (`demandas`).
+2. A cada 5 minutos o **verificador** (`verificador/verificar.mjs`) avisa que o Mac está ligado e confere a fila.
+   **Fila vazia não gasta nada da assinatura**: o Claude só é chamado quando há pedido.
+3. Havendo pedido, o especialista escreve (só pode ler a própria pasta: não edita arquivos, não roda comandos,
+   não acessa a internet) e o **Revisor de compliance** confere. A entrega cai na **fila de aprovação** do portal.
+4. Aprendizados pequenos do ofício entram sozinhos em `aprendizados.md` (com histórico no git da pasta).
+   Mudanças de habilidade viram proposta em `propostas-de-habilidade.md`, para o Pedro decidir.
+5. Se a cota da assinatura acabar, o pedido fica "Aguardando cota" e volta a ser tentado em 1 hora.
+   **Nunca** usa chave de API: o verificador remove `ANTHROPIC_API_KEY` antes de chamar o Claude.
+
+## Instalação (uma vez)
+1. **Claude Code de linha de comando**, logado com a assinatura (não com chave de API):
+   ```bash
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+   ```bash
+   ~/.local/bin/claude
+   ```
+   No Claude Code, digite `/login`, escolha a conta do Claude (assinatura) e depois `/exit`.
+2. **Chave do Mac**: no portal, Especialistas → Chave do Mac → Gerar chave. Guarde no Keychain
+   (o comando pede a chave; cole e tecle Enter):
+   ```bash
+   security add-generic-password -s spectra-especialistas -a mac -w
+   ```
+3. **Instalar e ligar o verificador**:
+   ```bash
+   bash especialistas/instalar.sh
+   ```
+4. Em até 5 minutos o topo do portal mostra "Mac do Pedro online" e o Redator aparece como "Pronto".
+
+## Dia a dia
+- Registro: `~/Spectra/logs/verificador.log`
+- Desligar: `bash especialistas/desinstalar.sh` (mantém aprendizados e a chave).
+- Atualizar instruções/habilidades depois de mudar este repositório: rode `instalar.sh` de novo
+  (não apaga `aprendizados.md` nem `propostas-de-habilidade.md` do Mac).
+- O verificador só roda com o Mac ligado, acordado e com o Pedro logado. Mac dormindo = "desligado" no portal;
+  os pedidos esperam na fila.
+- Trocar a chave: gere outra no portal, rode `security delete-generic-password -s spectra-especialistas -a mac`,
+  guarde a nova (passo 2) e desative a antiga no portal.
+
+## Levar para um servidor (Fase 5)
+As pastas `agentes/` são as mesmas; troca-se só quem chama o Claude (Agent SDK com chave de API, com aprovação do Pedro).

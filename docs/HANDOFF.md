@@ -87,9 +87,22 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   demanda para o especialista (não chama a API).
 - Arquivos (imagens) ainda não sobem pelo Mac: o Storage só aceita envio da equipe. Resolver na Fase 4 (Designer).
 
+### Fase 2 — construída, falta instalar no Mac (pasta `especialistas/`)
+- `especialistas/agentes/redator` (CLAUDE.md, habilidades legenda / roteiro-reels / carrossel, aprendizados.md)
+  e `especialistas/agentes/revisor` (compliance de toda entrega).
+- `especialistas/verificador/verificar.mjs`: sem dependências; launchd a cada 5 min; batimento → pegar → Claude
+  (`claude -p`, só leitura, sem `ANTHROPIC_API_KEY`) → Revisor → entregar. Fila vazia não chama o Claude.
+  Cota: `especialista_falhar(..., 'cota')` e para a rodada. Até 3 pedidos por rodada.
+- `especialistas/instalar.sh` copia para `~/Spectra` e liga o launchd (`com.spectra.especialistas`);
+  `desinstalar.sh` desliga. Passo a passo em `especialistas/README.md`.
+- Pendências do Pedro: instalar o Claude Code de linha de comando e fazer `/login` com a assinatura; gerar a chave
+  no portal e guardar no Keychain (serviço `spectra-especialistas`, conta `mac`). Depois rodar `instalar.sh`.
+- O Node do Mac do Pedro está em `~/.editor-video/node/bin/node`; o instalador grava o caminho do Node no launchd
+  (se esse Node mudar de lugar, rode `instalar.sh` de novo).
+
 ### Fases
 1. ~~Fila no banco + portal.~~ Feita.
-2. Primeiro especialista no Mac (Redator, só texto).
+2. Primeiro especialista no Mac (Redator, só texto). Construída; falta instalar e o primeiro pedido real.
 3. Ciclo de aprendizado (retorno da fila → revisão → propostas de habilidade).
 4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac).
 5. Preparar migração para API.
