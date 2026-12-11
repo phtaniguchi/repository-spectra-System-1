@@ -24,7 +24,9 @@ export default function SpecialistRequest({ clienteId, onClose }: { clienteId?: 
   const [prio, setPrio] = useState<Demanda["prioridade"]>("normal");
   const [busy, setBusy] = useState(false);
   const tipoFinal = tipos.includes(tipo) ? tipo : tipos[0] ?? "";
-  const pode = !!ag && prontos.has(ag.id) && ag.ativo && !!titulo.trim() && !!inst.trim();
+  // Planejamento e posts só são guardados no portal quando o pedido é de um cliente.
+  const precisaCliente = ag?.id === "estrategista";
+  const pode = !!ag && prontos.has(ag.id) && ag.ativo && !!titulo.trim() && !!inst.trim() && (!precisaCliente || !!cli);
 
   const enviar = async () => {
     if (!ag || !pode) return;
@@ -62,7 +64,7 @@ export default function SpecialistRequest({ clienteId, onClose }: { clienteId?: 
           <Field label="O que fazer"><select className="sel" value={tipoFinal} onChange={(e) => setTipo(e.target.value)}>{tipos.map((k) => <option key={k} value={k}>{ACOES[k] ?? k}</option>)}</select></Field>
           <Field label="Cliente">
             <select className="sel" value={cli} disabled={!!clienteId} onChange={(e) => setCli(e.target.value)}>
-              <option value="">Geral (sem cliente)</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+              <option value="">{precisaCliente ? "Escolha o cliente" : "Geral (sem cliente)"}</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
           </Field>
         </div>
         <Field label="Título do pedido"><input className="in" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Posts da semana do Natal" /></Field>

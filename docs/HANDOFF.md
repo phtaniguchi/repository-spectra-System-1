@@ -112,7 +112,13 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      gravada no Mac na rodada seguinte (sem gastar cota), com commit no git da pasta.
    - Os últimos aprendizados de cada especialista vão no sinal do Mac (`info.aprendizados`) e aparecem no cartão.
    - O verificador 1.1.0 funciona também com o banco antigo (ignora as funções novas se não existirem).
-4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac).
+4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac). Plano aprovado em 11/12/2026:
+   - **Parte A — Estrategista:** pasta `especialistas/agentes/estrategista` (habilidades calendario, briefing, analise,
+     datas-comemorativas); verificador 1.2.0 liga `redator,estrategista`. Migração `…_v2_contexto_especialistas.sql`
+     amplia `especialista_pegar` (cidade, WhatsApp, serviços, briefing completo, posts −30/+90 dias, datas futuras,
+     última análise, kit visual e `hoje`). No portal, pedido ao Estrategista exige cliente.
+   - **Parte B — Designer:** arte montada em HTML com o kit visual, renderizada em PNG no Mac (Chromium sem janela),
+     envio por autorização de uso único (função no Supabase), imagens na fila de aprovação → etapa Mídia do post e Arquivos.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
