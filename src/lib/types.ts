@@ -1,0 +1,348 @@
+// Modelos de dados. Os nomes seguem os campos já gravados pela versão anterior.
+
+export type Estagio = "lead" | "contato" | "diagnostico" | "proposta" | "negociacao" | "ganho" | "perdido";
+export const ESTAGIOS: { k: Estagio; n: string; dica: string; xp: number }[] = [
+  { k: "lead", n: "Lead novo", dica: "Toda conexão começa aqui.", xp: 10 },
+  { k: "contato", n: "Contato iniciado", dica: "Hora de abrir a conversa.", xp: 15 },
+  { k: "diagnostico", n: "Diagnóstico", dica: "Entenda o próximo desafio.", xp: 25 },
+  { k: "proposta", n: "Proposta enviada", dica: "Mostre o que podemos criar.", xp: 40 },
+  { k: "negociacao", n: "Negociação", dica: "Mais perto de um novo sim.", xp: 50 },
+];
+export const ORIGENS = ["Indicação", "Instagram", "WhatsApp", "Site", "Prospecção ativa", "Evento / networking", "Cliente atual", "Outro"];
+export const SERVICOS = ["Conteúdo orgânico", "Tráfego pago", "Serviços comerciais", "Estruturação de perfil", "Kit de marca", "Outros"];
+export const REDES = ["instagram", "tiktok", "youtube", "facebook", "linkedin"] as const;
+export type Rede = (typeof REDES)[number];
+
+export interface Contrato {
+  titulo: string;
+  status: "Ativo" | "Pendente" | "Encerrado" | "Cancelado";
+  tipo: "recorrente" | "pontual";
+  inicio?: string;
+  fim?: string;
+  arquivo?: string;
+  servicos: string[];
+  escopo?: string;
+  valor: number | "";
+  repeticoes: number;
+  periodicidade: "Mensal" | "Trimestral" | "Semestral" | "Anual" | "Única";
+  pagamento: "PIX" | "Boleto" | "Transferência" | "Cartão de crédito" | "Dinheiro" | "Outro";
+  primeiraCobranca?: string;
+}
+
+export interface Oportunidade {
+  nome: string;
+  handle?: string;
+  segmento?: string;
+  status: "Ativo" | "Inativo";
+  whatsapp?: string;
+  whatsappIntl?: boolean;
+  email?: string;
+  cidade?: string;
+  origem?: string;
+  estagio: Estagio;
+  responsavel?: string;
+  valor?: number;
+  proximoPasso?: string;
+  proximoPassoTexto?: string;
+  servicos?: string[];
+  notas?: string;
+  redes?: Partial<Record<Rede, string>>;
+  contratos?: Contrato[];
+  motivoPerda?: string;
+  criadoEm?: string;
+  atualizadoEm?: string;
+}
+
+export interface Cliente {
+  nome: string;
+  segmento?: string;
+  handle?: string;
+  cidade?: string;
+  status: "Ativo" | "Pausado" | "Encerrado";
+  tipo: "Recorrente" | "Pontual" | "Misto";
+  servicos?: string[];
+  whatsapp?: string;
+  email?: string;
+  drive?: string;
+  cor?: string | null;
+  fotoId?: string | null;
+  redes?: Partial<Record<Rede, string>>;
+  excluido?: boolean;
+  areaArquivada?: boolean;
+  portalToken?: string;
+  portalAtivo?: boolean;
+  meta?: { metaLeadsMes?: number; mensalidade?: number };
+  atualizadoEm?: string;
+}
+
+export const APROV = ["Rascunho", "Em aprovação", "Ajuste", "Aprovado"] as const;
+export type Aprov = (typeof APROV)[number];
+export const PUBLICACAO = ["Não programado", "Programação manual", "Programação automática", "Publicar agora", "Publicado"] as const;
+export const FORMATOS = ["Estático", "Carrossel", "Reels"] as const;
+export const REDES_POST = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube Shorts", "X", "Pinterest"];
+export const ETAPAS_POST = [
+  { k: "tema", n: "Tema", t: "A ideia que move o post" },
+  { k: "roteiro", n: "Roteiro", t: "Roteiro, cena por cena" },
+  { k: "direcao", n: "Direção", t: "Direção de gravação e fotografia" },
+  { k: "midia", n: "Mídia", t: "A criação ganha forma" },
+  { k: "legenda", n: "Legenda", t: "As palavras que conectam" },
+] as const;
+export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
+
+export interface MidiaItem { id: string; nome?: string; tipo?: string }
+export interface Post {
+  clienteId: string;
+  status?: Aprov; // resumo das etapas, lido pelo portal
+  titulo: string;
+  data?: string;
+  hora?: string;
+  mes?: string;
+  canal: "Feed" | "Stories";
+  formato: (typeof FORMATOS)[number];
+  redes: string[];
+  tags?: string[];
+  publicacao?: (typeof PUBLICACAO)[number];
+  etapas: {
+    tema: { texto: string; refs: string[]; status: Aprov };
+    roteiro: { texto: string; status: Aprov };
+    direcao: { texto: string; edicao?: string; status: Aprov };
+    midia: { itens: MidiaItem[]; capaId?: string; status: Aprov };
+    legenda: { texto: string; status: Aprov };
+  };
+  rodadasAjuste?: number;
+  geradoPorAgente?: string;
+}
+
+export const postStatus = (p: Post): Aprov => {
+  const s = ETAPAS_POST.map((e) => p.etapas?.[e.k]?.status ?? "Rascunho");
+  if (s.every((x) => x === "Aprovado")) return "Aprovado";
+  if (s.some((x) => x === "Ajuste")) return "Ajuste";
+  if (s.some((x) => x === "Em aprovação")) return "Em aprovação";
+  return "Rascunho";
+};
+
+export const emptyPost = (clienteId: string, data?: string): Post => ({
+  clienteId, titulo: "", data, hora: "10:00", mes: data?.slice(0, 7), canal: "Feed", formato: "Estático",
+  redes: ["Instagram"], tags: [], publicacao: "Não programado",
+  etapas: {
+    tema: { texto: "", refs: ["", "", ""], status: "Rascunho" },
+    roteiro: { texto: "", status: "Rascunho" },
+    direcao: { texto: "", edicao: "", status: "Rascunho" },
+    midia: { itens: [], status: "Rascunho" },
+    legenda: { texto: "", status: "Rascunho" },
+  },
+});
+
+export const STATUS_TAREFA = ["A fazer", "Em andamento", "Aguardando", "Concluída"] as const;
+export interface Tarefa {
+  clienteId: string;
+  titulo: string;
+  descricao?: string;
+  grupoId: string;
+  status: (typeof STATUS_TAREFA)[number];
+  data?: string;
+  hora?: string;
+  pessoas: string[];
+  competencia?: string; // AAAA-MM nas recorrentes
+  recorrencia?: { dia: number; desde: string; hora: string };
+  entrega?: { mostrarNoCliente: boolean; link?: string; resumo?: string; arquivos: MidiaItem[] };
+  historico?: { por: string; em: string; texto: string }[];
+  arquivada?: boolean;
+  concluidaEm?: string;
+  executor?: "humano" | string; // id do agente quando um agente faz
+}
+export interface GrupoTarefa { nome: string; clienteId?: string; frequencia: "pontual" | "mensal"; cor: string }
+export interface Pessoa { nome: string; email?: string }
+
+export interface ItemCriativo {
+  clienteId: string;
+  titulo: string;
+  tipo: "Ideia" | "Referência" | "Documento" | "Moodboard" | "Mural" | "Upload";
+  tags?: string[];
+  texto?: string;
+  arquivos?: MidiaItem[];
+  portal?: boolean; // liberado no portal do cliente
+  url?: string;
+  em?: string;
+  usadoEmPost?: string;
+}
+
+export interface Arquivo {
+  clienteId: string;
+  nome: string;
+  tipo?: string;
+  tamanho?: number;
+  pasta: string;
+  portal?: boolean;
+  em?: string;
+  assetId?: string;
+  url?: string;
+  captacaoId?: string;
+}
+
+export interface Mensagem { clienteId: string; texto: string; por: string; porNome?: string; em: string; postId?: string }
+
+export interface Briefing { clienteId: string; nicho?: string; contexto?: string; perguntas?: string; respostas?: string }
+
+export interface PedidoVideo {
+  clienteId: string;
+  formato: string;
+  enquadramento: "9:16" | "16:9" | "4:5" | "1:1";
+  duracao?: string;
+  postId?: string;
+  clique?: string;
+  referencia?: string;
+  diretrizes: string[];
+  direcionamento?: string;
+  status: "Rascunho" | "Na fila" | "Editando" | "Em revisão" | "Aprovado";
+  solicitadoPor?: string;
+  anexos?: { brutos: MidiaItem[]; referencia: MidiaItem[]; imagens: MidiaItem[] };
+  em?: string;
+}
+
+export interface KitVisual {
+  clienteId: string;
+  modo?: "Criar do zero" | "Evoluir identidade atual" | "Preservar identidade atual";
+  referencias?: string; manter?: string; evitar?: string;
+  essencia?: string; personalidade?: string; posicionamento?: string; tom?: string; linguagem?: string;
+  cores?: { hex: string; nome?: string; proporcao?: number }[]; hierarquiaCores?: string;
+  fontes?: { familia: string; pesos?: string; uso?: string }[]; escala?: string;
+  logoId?: string; conceitoLogo?: string; versoes?: string; protecao?: string; tamanhoMin?: string;
+  elementos?: string; fotografia?: string;
+  grade?: string; alinhamento?: string; quebras?: string; modelos?: string;
+  usosIncorretos?: string[]; observacoes?: string;
+}
+
+export interface Analise {
+  clienteId: string;
+  instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string;
+  prints?: MidiaItem[];
+  documento?: string; // texto gerado
+  versao?: number;
+  aprovada?: boolean;
+  desatualizada?: boolean;
+  em?: string;
+}
+
+export interface DataEstrategica { clienteId: string; ano: number; data: string; nome: string; ideia?: string }
+
+// ---------- Base agente (tabelas relacionais) ----------
+export type Autonomia = "sozinho" | "avisa" | "aprovar" | "sugere";
+export const AUTONOMIA: { k: Autonomia; n: string; d: string }[] = [
+  { k: "sozinho", n: "Faz sozinho", d: "Executa sem avisar" },
+  { k: "avisa", n: "Faz e avisa", d: "Executa e registra na caixa" },
+  { k: "aprovar", n: "Pede aprovação", d: "Para na fila até alguém decidir" },
+  { k: "sugere", n: "Só sugere", d: "Nunca executa, apenas recomenda" },
+];
+
+export interface Agente {
+  id: string;
+  nome: string;
+  funcao: string;
+  descricao: string;
+  ferramentas: string[];
+  autonomia: Record<string, Autonomia>;
+  modelo: string;
+  ativo: boolean;
+  limite_custo_mensal: number;
+  prompt_sistema: string;
+  cor: string;
+}
+
+export interface Execucao {
+  id: string;
+  agente_id: string;
+  cliente_id: string | null;
+  acao: string;
+  gatilho: string;
+  entrada: Record<string, unknown>;
+  saida: Record<string, unknown> | null;
+  status: "executando" | "concluida" | "erro" | "aguardando_aprovacao" | "cancelada";
+  custo_usd: number;
+  tokens_entrada: number;
+  tokens_saida: number;
+  duracao_ms: number | null;
+  erro: string | null;
+  criado_em: string;
+}
+
+export interface Aprovacao {
+  id: string;
+  execucao_id: string | null;
+  agente_id: string;
+  cliente_id: string | null;
+  tipo: string;
+  titulo: string;
+  resumo: string | null;
+  conteudo: Record<string, unknown>;
+  status: "pendente" | "aprovado" | "ajuste" | "rejeitado";
+  prioridade: "alta" | "normal" | "baixa";
+  feedback: string | null;
+  decidido_por: string | null;
+  decidido_em: string | null;
+  criado_em: string;
+  checagens: { regra: string; ok: boolean; nota?: string }[] | null;
+}
+
+export interface Memoria {
+  id: string;
+  cliente_id: string;
+  categoria: "posicionamento" | "publico" | "tom" | "oferta" | "regra" | "compliance" | "aprendizado" | "recusa";
+  texto: string;
+  fonte: "briefing" | "analise" | "feedback" | "manual" | "resultado" | "agente";
+  ativo: boolean;
+  criado_em: string;
+}
+
+export interface Automacao {
+  id: string;
+  nome: string;
+  descricao: string;
+  gatilho: { tipo: string; detalhe?: string };
+  passos: { agente_id: string; acao: string; autonomia: Autonomia }[];
+  ativo: boolean;
+  ultima_execucao: string | null;
+  execucoes: number;
+}
+
+export interface XpEvento { id: string; user_id: string; tipo: string; pontos: number; ref: string | null; cliente_id: string | null; criado_em: string }
+
+export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
+export type { Doc } from "./db";
+
+export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "cancelada";
+/** Pedido feito pela equipe a um especialista que roda no Mac. */
+export interface Demanda {
+  id: string;
+  agente_id: string;
+  cliente_id: string | null;
+  tipo: string;
+  titulo: string;
+  instrucoes: string;
+  entrada: Record<string, unknown>;
+  prioridade: "alta" | "normal" | "baixa";
+  status: StatusDemanda;
+  tentativas: number;
+  pego_por: string | null;
+  pego_em: string | null;
+  entregue_em: string | null;
+  resultado: Record<string, unknown> | null;
+  arquivos: unknown[];
+  erro: string | null;
+  aprovacao_id: string | null;
+  criado_por: string | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+export interface Batimento {
+  chave_id: string; nome: string; visto_em: string;
+  info: { especialistas?: string[]; aprendizados?: Record<string, { total: number; ultimos: string[] }>; [k: string]: unknown };
+}
+/** Mudança de habilidade proposta por um especialista; só o administrador aprova. */
+export interface PropostaHabilidade {
+  id: string; agente_id: string; habilidade: string; motivo: string;
+  texto_atual: string | null; texto_novo: string; demanda_id: string | null;
+  status: "pendente" | "aprovada" | "rejeitada" | "aplicada" | "erro";
+  comentario: string | null; decidido_por: string | null; decidido_em: string | null;
+  aplicada_em: string | null; erro: string | null; criado_em: string;
+}

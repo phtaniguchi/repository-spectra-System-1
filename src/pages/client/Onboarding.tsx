@@ -1,0 +1,146 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Download, Eye, Upload } from "lucide-react";
+import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { useTarefas } from "@/lib/hooks";
+import { onboardingSteps } from "@/lib/metrics";
+import { giveXp } from "@/lib/game";
+import { fmtDateTime } from "@/lib/format";
+import type { Analise, Briefing, MidiaItem } from "@/lib/types";
+import AgentButton from "@/components/AgentButton";
+import { Empty, Field, Modal, Ring, Xp, errMsg, useToast } from "@/components/ui";
+import { useCliente } from "./ClientLayout";
+
+interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[] }
+
+export default function Onboarding() {
+  const { cliente: c } = useCliente();
+  const toast = useToast();
+  const { items: tarefas } = useTarefas(c.id);
+  const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", c.id]]);
+  const { items: docs } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
+  const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
+  const analises = docs.filter((d) => !d.materiais && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
+  const [m, setM] = useState<Materiais>({ clienteId: c.id, materiais: true, prints: [] });
+  const [salvo, setSalvo] = useState(true);
+  const [ver, setVer] = useState<string>("");
+  const [alt, setAlt] = useState("");
+  const [aberta, setAberta] = useState<Analise | null>(null);
+  const [brief, setBrief] = useState(false);
+  useEffect(() => { if (matDoc) { setM({ ...matDoc }); setSalvo(true); } }, [matDoc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const steps = onboardingSteps(c, tarefas, briefings[0], analises);
+  const done = steps.filter((s) => s.ok).length;
+  const set = <K extends keyof Materiais>(k: K, v: Materiais[K]) => { setM((x) => ({ ...x, [k]: v })); setSalvo(false); };
+  const salvar = async () => {
+    try { await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true); toast("Materiais salvos."); } catch (e) { toast(errMsg(e)); }
+  };
+  const addPrints = async (files: FileList | null) => {
+    if (!files) return;
+    const atuais = m.prints ?? [];
+    if (atuais.length + files.length > 8) { toast("Até 8 prints por análise."); return; }
+    try {
+      const novos: MidiaItem[] = [];
+      for (const f of Array.from(files)) { if (f.size > 5e6) { toast(`${f.name} passa de 5 MB.`); continue; } const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo }); }
+      set("prints", [...atuais, ...novos]);
+    } catch (e) { toast(errMsg(e)); }
+  };
+  const aprovar = async (a: Analise & { id: string }) => {
+    try {
+      for (const x of analises) if (x.aprovada && x.id !== a.id) await patchDoc("analises", x.id, { aprovada: false });
+      await patchDoc("analises", a.id, { aprovada: true, desatualizada: false });
+      if (done === 3 && !steps[3].ok) await giveXp("onboarding_completo", c.id, c.id);
+      toast("Análise aprovada para os calendários.", done === 3 && !steps[3].ok ? 150 : undefined);
+    } catch (e) { toast(errMsg(e)); }
+  };
+  const baixar = (a: Analise) => {
+    const el = document.createElement("a");
+    el.href = URL.createObjectURL(new Blob([a.documento ?? ""], { type: "text/markdown" }));
+    el.download = `${c.nome} - Análise estratégica v${a.versao ?? 1}.md`; el.click();
+  };
+  const trail = [
+    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/tarefas/${c.id}`, `/clientes/${c.id}/briefing`, "#analise"][i] })),
+    { k: "05", n: "Identidade e padrão visual", d: "Já pode ser construída na aba Visual.", ok: false, st: "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}/visual` },
+    { k: "06", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
+    { k: "07", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },
+  ];
+
+  return (
+    <>
+      <section className="card">
+        <div className="row"><div className="grow"><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding — {done} de 4 etapas concluídas</h2><p className="small muted" style={{ margin: 0 }}>O avanço acompanha o cadastro, as tarefas, o briefing e a análise gerada.</p></div>
+          <Ring pct={(done / 4) * 100} /><Xp>Onboarding completo: +150 XP</Xp></div>
+        <ol className="grid g7" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
+          {trail.map((s) => {
+            const now = s.st === "Agora", lock = s.st === "Bloqueada" || s.st === "Em breve";
+            return (
+              <li key={s.k} className="col" style={{ borderRadius: 16, padding: 12, minHeight: 180, gap: 6, background: s.ok ? "#eef7f2" : now ? "var(--ink)" : lock ? "#f2f0ec" : "var(--violet-soft)", color: s.ok ? "var(--ok-ink)" : now ? "#fff" : lock ? "#6e6a7a" : "var(--violet-dark)" }}>
+                <div className="row nowrap" style={{ justifyContent: "space-between" }}><span className="pill" style={{ background: s.ok ? "var(--ok)" : now ? "var(--amber)" : "#fff", color: s.ok ? "#fff" : undefined }}>{s.k}</span><span className="small" style={{ fontWeight: 700 }}>{s.st}</span></div>
+                <b className="small" style={{ fontSize: 13 }}>{s.n}</b><span className="small" style={{ opacity: .85 }}>{s.d}</span>
+                {s.to && !lock ? (s.to === "#analise" ? <a href="#analise" className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</a>
+                  : <Link to={s.to} className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</Link>) : <span className="small" style={{ marginTop: "auto" }}>{s.a}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="card" id="analise">
+        <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Análise de público, mercado e tendências</h2><p className="small muted" style={{ margin: 0 }}>Reúna o cenário atual. O Estrategista transforma os materiais em um documento estratégico completo.</p></div><Xp>Aprovar: conta para o onboarding</Xp></div>
+        <div className="row" style={{ background: "var(--soft)", borderRadius: 16, padding: 14 }}>
+          <b className="small">Já vem do projeto</b>
+          <span className="small"><span className="muted">Cliente</span> {c.nome}</span><span className="small"><span className="muted">Nicho</span> {c.segmento || "—"}</span>
+          <span className="small"><span className="muted">Serviços</span> {c.servicos?.join(", ") || "—"}</span><span className="small"><span className="muted">Escopo</span> {tarefas.length} tarefa(s) vinculada(s)</span>
+          <span className="grow" /><Link className="btn sm" to={`/clientes/${c.id}/briefing`}>Editar no briefing</Link><button className="btn sm" onClick={() => setBrief(true)}>Consultar briefing e contexto</button>
+        </div>
+        <div className="grid g2">
+          <div className="card soft" style={{ padding: 14 }}><b>Perfil atual</b>
+            <Field label="Instagram do cliente"><input className="in" value={m.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} placeholder="@cliente ou https://instagram.com/cliente" /></Field>
+            <Field label="Situação do perfil"><textarea className="ta" value={m.perfil ?? ""} onChange={(e) => set("perfil", e.target.value)} placeholder="O que já funciona, dificuldades, frequência de publicação e referências…" /></Field></div>
+          <div className="card soft" style={{ padding: 14 }}><b>Campanhas de tráfego</b>
+            <Field label="Situação atual das campanhas"><textarea className="ta" style={{ minHeight: 130 }} value={m.campanhas ?? ""} onChange={(e) => set("campanhas", e.target.value)} placeholder="Objetivos, canais, ofertas, orçamento, destino e dificuldades. Sem campanhas? Informe aqui." /></Field></div>
+          <div className="card soft" style={{ padding: 14 }}><b>Resultados atuais <span className="muted small">· opcional</span></b>
+            <Field label="Métricas e período analisado"><textarea className="ta" value={m.resultados ?? ""} onChange={(e) => set("resultados", e.target.value)} placeholder="Ex.: últimos 30 dias, alcance, visitas, leads, investimento, CPL. Informe o período e a origem." /></Field></div>
+          <div className="card soft" style={{ padding: 14 }}><b>Complementos para a análise <span className="muted small">· opcional</span></b>
+            <Field label="Observações e referências"><textarea className="ta" value={m.complementos ?? ""} onChange={(e) => set("complementos", e.target.value)} placeholder="Concorrentes, região atendida, links, prioridades e restrições…" /></Field></div>
+        </div>
+        <div className="row">
+          <label className="btn" style={{ cursor: "pointer" }}><Upload size={16} />Adicionar prints (perfil, campanhas, métricas)<input type="file" hidden multiple accept="image/*" onChange={(e) => addPrints(e.target.files)} /></label>
+          {(m.prints ?? []).map((p, i) => <span key={p.id} className="pill">{p.nome}<button aria-label={`Remover ${p.nome}`} style={{ border: 0, background: "none", cursor: "pointer" }} onClick={() => set("prints", m.prints!.filter((_, j) => j !== i))}>×</button></span>)}
+          <span className="small muted">Até 8 prints, 5 MB cada.</span>
+        </div>
+        <div className="row" style={{ background: "var(--violet-soft)", borderRadius: 14, padding: 12 }}>
+          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Diagnóstico, público, mercado, tendências, oportunidades, posicionamento, plano de ação e fontes. O resultado passa pelo Revisor e entra na fila de aprovação.</span>
+          <span className="small" style={{ fontWeight: 600, color: salvo ? "var(--ok-ink)" : "var(--amber-ink)" }}>{salvo ? "✓ Materiais salvos" : "Alterações não salvas"}</span>
+          <button className="btn" onClick={salvar}>Salvar materiais</button>
+          <AgentButton agente="estrategista" acao="gerar_analise" clienteId={c.id} entrada={() => ({ materiais: m, servicos: c.servicos })}>Gerar arquivo da análise</AgentButton>
+        </div>
+      </section>
+
+      <div className="grid g2" style={{ alignItems: "start" }}>
+        <section className="card">
+          <p className="eb">REFINAR A ESTRATÉGIA</p><h2 className="h2">Solicitar alterações na análise</h2>
+          <p className="small muted" style={{ margin: 0 }}>O agente recebe a versão escolhida, os materiais e os dados atuais e gera outra versão. A aprovada só muda quando você aprovar a nova.</p>
+          <Field label="Versão a revisar"><select className="sel" value={ver} onChange={(e) => setVer(e.target.value)}><option value="">Selecione uma análise concluída</option>{analises.map((a) => <option key={a.id} value={a.id}>v{a.versao ?? 1} · {fmtDateTime(a.em)}</option>)}</select></Field>
+          <Field label="Alterações desejadas"><textarea className="ta" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="Ex.: priorize o público local, ajuste o tom de voz e aprofunde as oportunidades…" /></Field>
+          <AgentButton className="btn" agente="estrategista" acao="gerar_analise" clienteId={c.id} disabled={!ver || !alt.trim()} entrada={() => ({ versao_anterior: analises.find((a) => a.id === ver)?.documento, alteracoes: alt, materiais: m })}>Gerar nova versão com alterações</AgentButton>
+        </section>
+        <section className="card">
+          <p className="eb">DOCUMENTOS DO PROJETO</p><h2 className="h2">Análises geradas</h2>
+          {analises.map((a) => (
+            <div key={a.id} className="col" style={{ border: `1px solid ${a.aprovada ? "#cfe6da" : "var(--line)"}`, background: a.aprovada ? "#f1f8f4" : "#fff", borderRadius: 16, padding: 14 }}>
+              <div className="row nowrap"><span className="pill bad">DOC</span><b className="grow">Análise estratégica v{a.versao ?? 1} · {fmtDateTime(a.em)}</b>{a.aprovada && <span className="pill ok">Aprovada</span>}</div>
+              {a.desatualizada && <span className="small" style={{ color: "var(--amber-ink)" }}>Versão anterior: os materiais ou o briefing foram alterados.</span>}
+              <div className="row">{!a.aprovada && <button className="btn ok" onClick={() => aprovar(a)}>Aprovar para os calendários</button>}<button className="btn" onClick={() => setAberta(a)}><Eye size={16} />Abrir</button><button className="btn" onClick={() => baixar(a)}><Download size={16} />Baixar</button></div>
+            </div>
+          ))}
+          {!analises.length && <Empty title="Nenhuma análise ainda.">Gere a análise; depois de aprovada na fila, ela aparece aqui.</Empty>}
+          <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}>Aprovar a análise libera o calendário com IA e a etapa 06.</div>
+        </section>
+      </div>
+
+      {aberta && <Modal size="mid" title={`Análise estratégica v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="md">{aberta.documento}</div></Modal>}
+      {brief && <Modal size="mid" title="Briefing e contexto do projeto" onClose={() => setBrief(false)}><div className="md">{briefings[0]?.contexto}{"\n\n"}{briefings[0]?.respostas || "Ainda sem respostas no briefing."}</div></Modal>}
+    </>
+  );
+}

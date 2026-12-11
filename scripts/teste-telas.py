@@ -1,0 +1,69 @@
+"""Abre todas as telas com dados simulados (Supabase interceptado) e lista erros.
+Uso: npm run build && npx vite preview --port 4173  (noutro terminal)  e depois  python3 scripts/teste-telas.py [rota ...]
+Precisa de: pip install playwright && playwright install chromium"""
+import json, time, sys, os
+os.makedirs("/tmp/shots", exist_ok=True)
+from playwright.sync_api import sync_playwright
+BASE="http://localhost:4173"
+uid="11111111-1111-1111-1111-111111111111"
+user={"id":uid,"aud":"authenticated","role":"authenticated","email":"equipe@exemplo.test","user_metadata":{"nome":"Pedro"},"app_metadata":{}}
+sess={"access_token":"x.y.z","token_type":"bearer","expires_in":360000,"expires_at":int(time.time())+360000,"refresh_token":"r","user":user}
+cli={"id":"c1","data":{"nome":"Spectra","segmento":"aceleradora de resultados","handle":"@spectra_aceleradora","status":"Ativo","tipo":"Recorrente","servicos":["Conteúdo orgânico"],"cor":"#6a45c9","meta":{"mensalidade":3000}}}
+cli2={"id":"c2","data":{"nome":"Cliente Exemplo","segmento":"Comércio local","status":"Ativo","tipo":"Recorrente","cor":"#3e7bc4"}}
+post={"id":"p1","data":{"clienteId":"c1","titulo":"Post de exemplo","data":"2026-12-01","hora":"10:00","mes":"2026-12","canal":"Feed","formato":"Estático","redes":["Instagram","Facebook"],"publicacao":"Não programado","status":"Rascunho",
+ "etapas":{"tema":{"texto":"Tema de exemplo","refs":["","",""],"status":"Rascunho"},"roteiro":{"texto":"","status":"Rascunho"},"direcao":{"texto":"","status":"Rascunho"},"midia":{"itens":[],"status":"Rascunho"},"legenda":{"texto":"","status":"Rascunho"}}}}
+tarefa={"id":"t1","data":{"clienteId":"c1","titulo":"relatório mensal","grupoId":"escopo-principal","status":"A fazer","data":"2026-11-05","pessoas":[uid],"entrega":{"mostrarNoCliente":True,"arquivos":[]}}}
+grupos=[{"id":"escopo-principal","data":{"nome":"Escopo principal","frequencia":"pontual","cor":"#6a45c9"}},{"id":"tarefas-recorrentes","data":{"nome":"Tarefas recorrentes","frequencia":"mensal","cor":"#c98a12"}}]
+opp={"id":"o1","data":{"nome":"Café Serra","estagio":"diagnostico","status":"Ativo","valor":2500,"proximoPasso":"2026-12-09","servicos":["Tráfego pago"],"origem":"Indicação"}}
+agentes=[{"id":"estrategista","nome":"Estrategista","funcao":"Estratégia","descricao":"Planeja","ferramentas":[],"autonomia":{"gerar_briefing":"aprovar","buscar_datas":"avisa"},"modelo":"m","ativo":True,"limite_custo_mensal":80,"prompt_sistema":"x","cor":"#6A45C9"},
+ {"id":"qa","nome":"Revisor de compliance","funcao":"Qualidade","descricao":"Revisa","ferramentas":[],"autonomia":{"revisar_compliance":"sozinho"},"modelo":"m","ativo":True,"limite_custo_mensal":30,"prompt_sistema":"x","cor":"#B4382F"}]
+aprov=[{"id":"a1","execucao_id":None,"agente_id":"estrategista","cliente_id":"c1","tipo":"gerar_briefing","titulo":"Perguntas do kickoff","resumo":"30 perguntas","conteudo":{"resultado":"1. Pergunta"},"checagens":[{"regra":"Sem promessas","ok":True},{"regra":"CRP","ok":False,"nota":"x"}],"status":"pendente","prioridade":"alta","feedback":None,"decidido_por":None,"decidido_em":None,"criado_em":"2026-12-09T20:00:00Z"},
+ {"id":"a2","execucao_id":None,"agente_id":"designer","cliente_id":"c1","tipo":"criar_arte","titulo":"Arte volta às aulas","resumo":"2 artes","conteudo":{"titulo":"Arte","artes":[{"id":"esp-a-1.png","nome":"Tela 1 - capa","formato":"4:5"},{"id":"esp-a-2.png","nome":"Stories","formato":"9:16"}],"post_id":"p1"},"checagens":[{"regra":"Texto da arte","ok":True}],"status":"pendente","prioridade":"alta","feedback":None,"decidido_por":None,"decidido_em":None,"criado_em":"2026-12-09T20:00:00Z"}]
+execs=[{"id":"e1","agente_id":"estrategista","cliente_id":"c1","acao":"gerar_briefing","gatilho":"manual","entrada":{},"saida":{"resultado":"ok"},"status":"aguardando_aprovacao","custo_usd":0.12,"tokens_entrada":1000,"tokens_saida":2000,"duracao_ms":4000,"erro":None,"criado_em":"2026-12-09T20:00:00Z"}]
+agora=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+agentes.append({"id":"redator","nome":"Redator","funcao":"Roteiros e legendas","descricao":"Escreve","ferramentas":[],"autonomia":{"escrever_post":"aprovar","reescrever_com_feedback":"aprovar"},"modelo":"m","ativo":True,"limite_custo_mensal":60,"prompt_sistema":"x","cor":"#3E7BC4"})
+def dem(i,st,**k):
+    d={"id":f"d{i}","agente_id":"redator","cliente_id":"c1","tipo":"escrever_post","titulo":f"Pedido {i}","instrucoes":"4 posts da semana","entrada":{},"prioridade":"normal","status":st,"tentativas":1,"pego_por":"Mac do Pedro","pego_em":agora,"entregue_em":agora,"resultado":None,"arquivos":[],"erro":None,"aprovacao_id":None,"criado_por":uid,"criado_em":"2026-12-10T12:00:00Z","atualizado_em":agora}
+    d.update(k); return d
+demandas=[dem(1,"na_fila",prioridade="alta"),dem(2,"em_producao"),dem(3,"entregue"),dem(4,"aguardando_cota"),dem(5,"erro",erro="Parou no meio 3 vezes.")]
+batimento=[{"chave_id":"k1","nome":"Mac do Pedro","visto_em":agora,"info":{"especialistas":["redator","estrategista","designer"],"aprendizados":{"redator":{"total":4,"ultimos":["Hashtag de cidade só com localização confirmada","Em data comemorativa, uma ligação leve com o negócio basta"]}}}}]
+propostas=[{"id":"pr1","agente_id":"redator","habilidade":"legenda","motivo":"Evitar hashtag de cidade sem confirmação","texto_atual":"---\nname: legenda\n---\n\n# Legenda\n\n6. Hashtags: de 3 a 5.","texto_novo":"---\nname: legenda\n---\n\n# Legenda\n\n6. Hashtags: de 3 a 5, cidade só se confirmada.","demanda_id":None,"status":"pendente","comentario":None,"decidido_por":None,"decidido_em":None,"aplicada_em":None,"erro":None,"criado_em":agora},
+ {"id":"pr2","agente_id":"redator","habilidade":"carrossel","motivo":"Datas comemorativas","texto_atual":"a","texto_novo":"b","demanda_id":None,"status":"aplicada","comentario":"ok","decidido_por":uid,"decidido_em":agora,"aplicada_em":agora,"erro":None,"criado_em":agora}]
+chaves=[{"id":"k1","nome":"Mac do Pedro","ativo":True,"criado_em":"2026-12-10T12:00:00Z"}]
+autos=[{"id":"au1","nome":"Onboarding","descricao":"d","gatilho":{"tipo":"oportunidade_ganha"},"passos":[{"agente_id":"estrategista","acao":"gerar_briefing","autonomia":"aprovar"}],"ativo":False,"ultima_execucao":None,"execucoes":0}]
+TAB={"profiles":[{"id":uid,"email":"equipe@exemplo.test","nome":"Pedro","papel":"admin","suspenso":False,"permissoes":None}],"clientes":[cli,cli2],"posts":[post],"tarefas":[tarefa],"grupos_tarefa":grupos,"oportunidades":[opp],
+ "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves,"propostas_habilidade":propostas}
+def handle(route):
+    url=route.request.url
+    if "/auth/v1/user" in url: return route.fulfill(json=user)
+    if "/auth/v1/" in url: return route.fulfill(json=sess)
+    if "/rest/v1/rpc/" in url: return route.fulfill(json=None)
+    if "/rest/v1/" in url:
+        t=url.split("/rest/v1/")[1].split("?")[0]
+        rows=TAB.get(t,[])
+        if "id=eq." in url and t in ("profiles",):
+            return route.fulfill(json=rows[0])
+        if route.request.method in ("POST","PATCH","DELETE"): return route.fulfill(json=[] , status=201)
+        if "maybeSingle" in url or route.request.headers.get("accept","").startswith("application/vnd.pgrst.object"):
+            return route.fulfill(json=rows[0] if rows else None)
+        return route.fulfill(json=rows, headers={"content-range":f"0-{len(rows)}/{len(rows)}"})
+    return route.fulfill(status=404, body="")
+routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/mensagens","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/margem","/jogo","/equipe"]
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900})
+    ctx.route("**/*.supabase.co/**", handle)
+    ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
+    ctx.add_init_script(f"localStorage.setItem('sb-lqlnsbnafbccyesdaqhj-auth-token', {json.dumps(json.dumps(sess))});")
+    pg=ctx.new_page(); errs={}
+    cur={"r":""}
+    pg.on("pageerror", lambda e: errs.setdefault(cur["r"],[]).append(str(e)[:300]))
+    pg.on("console", lambda m: errs.setdefault(cur["r"],[]).append("console:"+m.text[:200]) if m.type=="error" and "WebSocket" not in m.text and "Failed to load resource" not in m.text else None)
+    for r in routes:
+        cur["r"]=r
+        pg.goto(BASE+r, wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+        name=r.strip("/").replace("/","_").replace("?","_").replace("=","_") or "home"
+        pg.screenshot(path=f"/tmp/shots/{name}.png", full_page=True)
+        txt=pg.inner_text("body")[:120].replace("\n"," | ")
+        print(r, "→", txt)
+    print("ERRS", json.dumps(errs, ensure_ascii=False, indent=1))
+    b.close()
