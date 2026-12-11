@@ -12,6 +12,8 @@ description: Como escrever a legenda de um post da Spectra (Feed, Reels ou carro
    agendar. Use o canal de contato que estiver no cadastro ou no cérebro da marca; se não houver, use "chama no direct".
 4. **Tom da marca.** Siga o tom do cérebro da marca. Sem tom definido: próximo, claro, confiante, sem gíria forçada.
 5. **Emojis:** no máximo 2, e nenhum se o cérebro da marca recusar.
-6. **Hashtags:** de 3 a 5, específicas do nicho e da cidade quando o negócio for local (ex.: #SocorroSP).
-   Nada de hashtag gigante e genérica (#love, #instagood).
-7. **Revise antes de entregar:** sem promessa de resultado, sem número inventado, sem preço que não esteja no pedido.
+6. **Hashtags: não use.** A regra da equipe é legenda sem hashtag. Só coloque se o pedido ou o cérebro da marca
+   pedirem de forma explícita. Nesse caso, use de 3 a 5, específicas do nicho e da cidade quando o negócio for local
+   (ex.: #SocorroSP), e nunca hashtag gigante e genérica (#love, #instagood).
+7. **Revise antes de entregar:** sem promessa de resultado, sem número inventado, sem preço que não esteja no pedido,
+   sem hashtag (salvo pedido explícito).
