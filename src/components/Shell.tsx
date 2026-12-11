@@ -102,7 +102,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
         <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />
         <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />
         <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />
-        <Item to="/agentes/designer" icon={<PenTool {...ic} />} label="Designer" badge="Em breve" />
+        <Item to="/agentes/designer" icon={<PenTool {...ic} />} label="Designer" />
       </div>
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>

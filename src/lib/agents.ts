@@ -1,6 +1,6 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
-import { listDocs, patchDoc, saveDoc } from "./db";
-import { emptyPost, type Aprovacao, type Briefing, type Post } from "./types";
+import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
+import { emptyPost, type Aprovacao, type Arquivo, type Briefing, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -15,6 +15,10 @@ export interface AgentOutput {
   resultado?: string;
   posts?: { titulo: string; data?: string; hora?: string; canal?: string; formato?: string; tema?: string; roteiro?: string; direcao?: string; legenda?: string }[];
   memorias?: { categoria: string; texto: string }[];
+  /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
+  artes?: { id: string; nome: string; formato: string; html?: string }[];
+  /** Post de onde veio o pedido de arte. */
+  post_id?: string;
 }
 
 const ERROS: Record<string, string> = {
@@ -69,6 +73,23 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
     done.push(`${out.posts.length} post(s) no calendário`);
   }
 
+  if (cid && a.tipo === "criar_arte" && out.artes?.length) {
+    const agora = new Date().toISOString();
+    for (const arte of out.artes) {
+      await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: `${arte.nome}.png`, tipo: "image/png", pasta: "A usar", assetId: arte.id, em: agora });
+    }
+    done.push(`${out.artes.length} arte(s) em Arquivos`);
+    const post = out.post_id ? await getDoc<Post>("posts", out.post_id) : null;
+    if (post && post.clienteId === cid) {
+      const midia = post.etapas.midia;
+      const novos = out.artes.filter((x) => !midia.itens.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nome: `${x.nome}.png`, tipo: "image/png" }));
+      await patchDoc<Post>("posts", out.post_id!, {
+        etapas: { ...post.etapas, midia: { ...midia, itens: [...midia.itens, ...novos], capaId: midia.capaId ?? novos[0]?.id, status: "Em aprovação" } },
+      });
+      done.push("artes na etapa Mídia do post");
+    }
+  }
+
   if (cid && a.tipo === "gerar_briefing") {
     const [b] = await listDocs<Briefing>("briefings", [["clienteId", cid]]);
     const perguntas = out.resultado ?? "";
@@ -115,6 +136,7 @@ export const ACOES: Record<string, string> = {
   escrever_post: "Escrever post",
   reescrever_com_feedback: "Reescrever com o ajuste do cliente",
   gerar_sistema_visual: "Propor sistema visual",
+  criar_arte: "Criar arte (PNG)",
   preparar_pedido: "Preparar pedido de edição",
   sugerir_otimizacao: "Sugerir otimização de campanha",
   ajustar_verba: "Ajustar verba de anúncio",

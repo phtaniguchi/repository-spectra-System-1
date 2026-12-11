@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { sb } from "@/lib/supabase";
+import { blobUrl, sb } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { useAgentes, useAprovacoes, useClientes, useXp } from "@/lib/hooks";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
@@ -80,6 +80,11 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       {open && (
         <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
           {out.resultado && <div className="md">{out.resultado}</div>}
+          {out.artes?.length ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
+            <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" style={{ display: "flex", flexDirection: "column", gap: 4, textDecoration: "none" }}>
+              <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
+              <span className="small muted">{x.nome}</span>
+            </a>))}</div> : null}
           {out.posts?.length ? <div className="col">{out.posts.map((p, i) => (
             <div key={i} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
               <div className="row small muted">{fmtDay(p.data)} · {p.hora} · {p.canal} · {p.formato}</div><b>{p.titulo}</b>

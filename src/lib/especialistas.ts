@@ -36,6 +36,13 @@ export function useMacs() {
   return { macs: rows, online, prontos, aprendizados, loading, ultimo: rows[0]?.visto_em ?? null };
 }
 
+/** Tarefas que cada especialista sabe fazer no Mac (as outras ações do agente seguem pela API). */
+export const TIPOS_MAC: Record<string, string[]> = {
+  redator: ["escrever_post", "reescrever_com_feedback"],
+  estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas"],
+  designer: ["criar_arte"],
+};
+
 export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "cliente_id" | "tipo" | "titulo" | "instrucoes" | "prioridade"> & { entrada?: Record<string, unknown> }) {
   const { error } = await sb.from("demandas").insert({ ...d, entrada: d.entrada ?? {} });
   if (error) throw error;

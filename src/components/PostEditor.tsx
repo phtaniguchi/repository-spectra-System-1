@@ -4,6 +4,7 @@ import { deleteDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { useClientes } from "@/lib/hooks";
+import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { fmtDateTime } from "@/lib/format";
 import { APROV, ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, postStatus, type Aprov, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
 import AgentButton from "./AgentButton";
@@ -47,6 +48,23 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const { items: notas } = useDocs<Mensagem>("mensagens", [["clienteId", p.clienteId]]);
   const { items: biblioteca } = useDocs<Arquivo>("arquivos", [["clienteId", p.clienteId]]);
   const cli = clientes.find((c) => c.id === p.clienteId);
+  const { prontos, online } = useMacs();
+  const [pedindoArte, setPedindoArte] = useState(false);
+  const designerPronto = prontos.has("designer");
+  const pedirArte = async () => {
+    if (!id) return;
+    setPedindoArte(true);
+    try {
+      await pedirAoEspecialista({
+        agente_id: "designer", cliente_id: p.clienteId, tipo: "criar_arte", prioridade: "normal",
+        titulo: `Arte: ${p.titulo || "post"}`,
+        instrucoes: `Criar a arte deste post (${p.formato}, ${p.canal}) seguindo a direção de arte e o roteiro.`,
+        entrada: { post_id: id, post: { titulo: p.titulo, data: p.data, formato: p.formato, canal: p.canal, tema: p.etapas.tema.texto,
+          roteiro: p.etapas.roteiro.texto, direcao: p.etapas.direcao.texto, legenda: p.etapas.legenda.texto } },
+      });
+      toast(online.length ? "Pedido enviado ao Designer. A arte chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.");
+    } catch (e) { toast(errMsg(e)); } finally { setPedindoArte(false); }
+  };
   const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: { ...x.etapas[k], ...patch } } }));
   const aprovadas = ETAPAS_POST.filter((e) => p.etapas[e.k].status === "Aprovado").length;
   const meta = ETAPAS_POST.find((e) => e.k === etapa)!;
@@ -112,6 +130,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         <button className="btn" onClick={() => setPainel(painel === "replicar" ? null : "replicar")}>Replicar conteúdo</button>
         <span className="grow" />
         <AgentButton className="btn" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir ao Redator</AgentButton>
+        <button className="btn" disabled={!id || !designerPronto || pedindoArte} onClick={pedirArte}
+          title={!id ? "Salve o post antes de pedir a arte" : !designerPronto ? "O Designer ainda não está pronto no Mac" : "O Designer cria a arte em PNG a partir da direção de arte"}>
+          {pedindoArte ? "Enviando…" : designerPronto ? "Pedir arte ao Designer" : "Arte pelo Designer · em breve"}</button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: painel ? "220px 1fr 300px" : "220px 1fr", gap: 16 }}>

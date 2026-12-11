@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import { useAgentes, useClientes } from "@/lib/hooks";
 import { ACOES } from "@/lib/agents";
-import { ESPECIALISTAS, pedirAoEspecialista, useMacs } from "@/lib/especialistas";
+import { ESPECIALISTAS, TIPOS_MAC, pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import type { Demanda } from "@/lib/types";
 import { Field, Modal, errMsg, useToast } from "./ui";
 
@@ -16,7 +16,7 @@ export default function SpecialistRequest({ clienteId, onClose }: { clienteId?: 
   const primeiro = lista.find((a) => prontos.has(a.id) && a.ativo);
   const [agente, setAgente] = useState("");
   const ag = lista.find((a) => a.id === (agente || primeiro?.id));
-  const tipos = ag ? Object.keys(ag.autonomia) : [];
+  const tipos = ag ? Object.keys(ag.autonomia).filter((k) => (TIPOS_MAC[ag.id] ?? []).includes(k)) : [];
   const [tipo, setTipo] = useState("");
   const [cli, setCli] = useState(clienteId ?? "");
   const [titulo, setTitulo] = useState("");
@@ -25,7 +25,7 @@ export default function SpecialistRequest({ clienteId, onClose }: { clienteId?: 
   const [busy, setBusy] = useState(false);
   const tipoFinal = tipos.includes(tipo) ? tipo : tipos[0] ?? "";
   // Planejamento e posts só são guardados no portal quando o pedido é de um cliente.
-  const precisaCliente = ag?.id === "estrategista";
+  const precisaCliente = ag?.id === "estrategista" || ag?.id === "designer";
   const pode = !!ag && prontos.has(ag.id) && ag.ativo && !!titulo.trim() && !!inst.trim() && (!precisaCliente || !!cli);
 
   const enviar = async () => {

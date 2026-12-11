@@ -117,8 +117,14 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      datas-comemorativas); verificador 1.2.0 liga `redator,estrategista`. Migração `…_v2_contexto_especialistas.sql`
      amplia `especialista_pegar` (cidade, WhatsApp, serviços, briefing completo, posts −30/+90 dias, datas futuras,
      última análise, kit visual e `hoje`). No portal, pedido ao Estrategista exige cliente.
-   - **Parte B — Designer:** arte montada em HTML com o kit visual, renderizada em PNG no Mac (Chromium sem janela),
-     envio por autorização de uso único (função no Supabase), imagens na fila de aprovação → etapa Mídia do post e Arquivos.
+   - **Parte B — Designer:** pasta `especialistas/agentes/designer` (habilidades html-da-arte, arte-estatica,
+     carrossel-arte); verificador 1.3.0 confere o HTML (só fontes do Google e imagens do Storage), injeta CSP, gera o PNG
+     com o Chromium do Playwright (`~/Library/Caches/ms-playwright/chromium_headless_shell-*`) ou o Chrome, e envia com
+     `especialista_autorizar_envio` (token de 30 min, nome `esp-<token>-<n>.png`, regra de Storage `_envio_esp_ok`).
+     Migração `…_v2_designer_especialista.sql`: tabela `especialistas_envios`, regra de envio, fotos do cliente no pedido
+     e tarefa `criar_arte`. Portal: botão "Pedir arte ao Designer" no post; fila mostra as artes; aprovar → Arquivos
+     ("A usar") + etapa Mídia do post. Observação: `--blink-settings=scriptEnabled=false` quebra o screenshot do
+     headless shell; por isso a proteção é a CSP injetada.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)

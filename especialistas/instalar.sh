@@ -97,4 +97,8 @@ launchctl bootout "gui/$(id -u)/$ROTULO" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "Especialistas instalados em $DESTINO. O verificador roda agora e depois a cada 5 minutos."
 echo "Registro: $DESTINO/logs/verificador.log"
+if ! ls "$HOME"/Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell >/dev/null 2>&1 \
+   && [ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
+  echo "Aviso: nenhum navegador para gerar as artes. O Designer fica 'em breve' até instalar o Google Chrome."
+fi
 [ "$AVISOS" = 1 ] && echo "ATENÇÃO: há arquivos que mudaram nos dois lados (veja os ⚠ acima). Peça ao Claude para juntar." || true

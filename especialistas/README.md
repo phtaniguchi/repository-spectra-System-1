@@ -56,3 +56,11 @@ Rode `bash especialistas/instalar.sh` de novo sempre que o repositório mudar. E
 - mudou só no Mac (proposta aprovada no portal) → fica a do Mac, e ela é copiada para o repositório (faça commit);
 - mudou nos dois → fica a do Mac, a do repositório vai para `SKILL.md.do-repositorio` e aparece um aviso ⚠ até alguém juntar.
 Aprendizados (`aprendizados.md`) nunca são tocados.
+
+## Designer (artes em PNG)
+O Designer monta cada arte como uma página HTML e o verificador transforma em PNG com um navegador sem janela
+(o Chromium do Playwright, se existir, ou o Google Chrome). Sem navegador, o Designer fica "em breve" no portal.
+- A arte só pode usar fontes do Google e imagens do próprio Storage do cliente. O verificador recusa qualquer outro
+  endereço e ainda injeta uma regra de segurança no navegador (sem script, sem outros endereços).
+- Os PNGs sobem para o Storage com uma autorização de uso único, presa ao pedido em produção (30 min, até 12 imagens).
+- Ao aprovar, as artes vão para Arquivos (pasta "A usar") e, se o pedido veio de um post, para a etapa Mídia do post.
