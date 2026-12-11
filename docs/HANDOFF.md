@@ -87,7 +87,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   demanda para o especialista (não chama a API).
 - Arquivos (imagens) ainda não sobem pelo Mac: o Storage só aceita envio da equipe. Resolver na Fase 4 (Designer).
 
-### Fase 2 — construída, falta instalar no Mac (pasta `especialistas/`)
+### Fase 2 — instalada no Mac do Pedro (pasta `especialistas/`)
 - `especialistas/agentes/redator` (CLAUDE.md, habilidades legenda / roteiro-reels / carrossel, aprendizados.md)
   e `especialistas/agentes/revisor` (compliance de toda entrega).
 - `especialistas/verificador/verificar.mjs`: sem dependências; launchd a cada 5 min; batimento → pegar → Claude
@@ -102,7 +102,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 
 ### Fases
 1. ~~Fila no banco + portal.~~ Feita.
-2. Primeiro especialista no Mac (Redator, só texto). Construída; falta instalar e o primeiro pedido real.
+2. Primeiro especialista no Mac (Redator, só texto). Instalado e online em 11/12/2026; falta o primeiro pedido real.
 3. Ciclo de aprendizado (retorno da fila → revisão → propostas de habilidade).
 4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac).
 5. Preparar migração para API.

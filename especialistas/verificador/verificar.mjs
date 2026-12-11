@@ -213,7 +213,7 @@ async function main() {
     if (!bin || !prontos.length) { log(bin ? "nenhum especialista instalado" : "Claude Code não encontrado"); return; }
     for (let i = 0; i < MAX_POR_RODADA; i++) {
       const d = await rpc("especialista_pegar", { p_chave: chave, p_agentes: prontos });
-      if (!d) break;
+      if (!d) { if (i === 0) log(`ok: sinal enviado, fila vazia (${prontos.join(", ")})`); break; }
       const r = await atender(chave, bin, d);
       if (r === "cota") break; // cota acabou: para tudo até a próxima rodada
     }

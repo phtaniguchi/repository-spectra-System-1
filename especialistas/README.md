@@ -23,10 +23,11 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
    ~/.local/bin/claude
    ```
    No Claude Code, digite `/login`, escolha a conta do Claude (assinatura) e depois `/exit`.
-2. **Chave do Mac**: no portal, Especialistas → Chave do Mac → Gerar chave. Guarde no Keychain
-   (o comando pede a chave; cole e tecle Enter):
+2. **Chave do Mac**: no portal, Especialistas → Chave do Mac → Gerar chave. Rode o ajudante abaixo, copie a chave
+   no portal e tecle Enter no Terminal. Ele confere o formato (`spx_…`), guarda no Keychain e limpa a área de
+   transferência. (Não use `$(pbpaste)` colando o próprio comando: aí o comando é que fica copiado.)
    ```bash
-   security add-generic-password -s spectra-especialistas -a mac -w
+   bash especialistas/guardar-chave.sh
    ```
 3. **Instalar e ligar o verificador**:
    ```bash
@@ -41,8 +42,7 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
   (não apaga `aprendizados.md` nem `propostas-de-habilidade.md` do Mac).
 - O verificador só roda com o Mac ligado, acordado e com o Pedro logado. Mac dormindo = "desligado" no portal;
   os pedidos esperam na fila.
-- Trocar a chave: gere outra no portal, rode `security delete-generic-password -s spectra-especialistas -a mac`,
-  guarde a nova (passo 2) e desative a antiga no portal.
+- Trocar a chave: gere outra no portal, guarde com `guardar-chave.sh` (substitui a anterior) e desative a antiga no portal.
 
 ## Levar para um servidor (Fase 5)
 As pastas `agentes/` são as mesmas; troca-se só quem chama o Claude (Agent SDK com chave de API, com aprovação do Pedro).
