@@ -25,11 +25,13 @@ def dem(i,st,**k):
     d={"id":f"d{i}","agente_id":"redator","cliente_id":"c1","tipo":"escrever_post","titulo":f"Pedido {i}","instrucoes":"4 posts da semana","entrada":{},"prioridade":"normal","status":st,"tentativas":1,"pego_por":"Mac do Pedro","pego_em":agora,"entregue_em":agora,"resultado":None,"arquivos":[],"erro":None,"aprovacao_id":None,"criado_por":uid,"criado_em":"2026-12-10T12:00:00Z","atualizado_em":agora}
     d.update(k); return d
 demandas=[dem(1,"na_fila",prioridade="alta"),dem(2,"em_producao"),dem(3,"entregue"),dem(4,"aguardando_cota"),dem(5,"erro",erro="Parou no meio 3 vezes.")]
-batimento=[{"chave_id":"k1","nome":"Mac do Pedro","visto_em":agora,"info":{"especialistas":["redator"]}}]
+batimento=[{"chave_id":"k1","nome":"Mac do Pedro","visto_em":agora,"info":{"especialistas":["redator"],"aprendizados":{"redator":{"total":4,"ultimos":["Hashtag de cidade só com localização confirmada","Em data comemorativa, uma ligação leve com o negócio basta"]}}}}]
+propostas=[{"id":"pr1","agente_id":"redator","habilidade":"legenda","motivo":"Evitar hashtag de cidade sem confirmação","texto_atual":"---\nname: legenda\n---\n\n# Legenda\n\n6. Hashtags: de 3 a 5.","texto_novo":"---\nname: legenda\n---\n\n# Legenda\n\n6. Hashtags: de 3 a 5, cidade só se confirmada.","demanda_id":None,"status":"pendente","comentario":None,"decidido_por":None,"decidido_em":None,"aplicada_em":None,"erro":None,"criado_em":agora},
+ {"id":"pr2","agente_id":"redator","habilidade":"carrossel","motivo":"Datas comemorativas","texto_atual":"a","texto_novo":"b","demanda_id":None,"status":"aplicada","comentario":"ok","decidido_por":uid,"decidido_em":agora,"aplicada_em":agora,"erro":None,"criado_em":agora}]
 chaves=[{"id":"k1","nome":"Mac do Pedro","ativo":True,"criado_em":"2026-12-10T12:00:00Z"}]
 autos=[{"id":"au1","nome":"Onboarding","descricao":"d","gatilho":{"tipo":"oportunidade_ganha"},"passos":[{"agente_id":"estrategista","acao":"gerar_briefing","autonomia":"aprovar"}],"ativo":False,"ultima_execucao":None,"execucoes":0}]
 TAB={"profiles":[{"id":uid,"email":"equipe@exemplo.test","nome":"Pedro","papel":"admin","suspenso":False,"permissoes":None}],"clientes":[cli,cli2],"posts":[post],"tarefas":[tarefa],"grupos_tarefa":grupos,"oportunidades":[opp],
- "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves}
+ "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves,"propostas_habilidade":propostas}
 def handle(route):
     url=route.request.url
     if "/auth/v1/user" in url: return route.fulfill(json=user)

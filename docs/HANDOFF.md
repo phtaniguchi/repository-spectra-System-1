@@ -102,8 +102,16 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 
 ### Fases
 1. ~~Fila no banco + portal.~~ Feita.
-2. Primeiro especialista no Mac (Redator, só texto). Instalado e online em 11/12/2026; falta o primeiro pedido real.
-3. Ciclo de aprendizado (retorno da fila → revisão → propostas de habilidade).
+2. ~~Primeiro especialista no Mac (Redator, só texto).~~ Feita; primeiros pedidos reais entregues em 11/12/2026.
+3. Ciclo de aprendizado — código pronto (migração `20261211120000_v2_aprendizado_especialistas.sql`, verificador 1.1.0):
+   - Cada decisão da fila (aprovado/ajuste/rejeitado + comentário) volta ao especialista uma única vez
+     (`especialista_retornos` / `especialista_retorno_feito`, coluna `demandas.retorno_em`). Aprovação sem comentário
+     só é registrada, sem chamar o Claude. Ele tira 0–2 aprendizados do ofício e, se for o caso, propõe habilidade.
+   - Propostas ficam em `propostas_habilidade` (equipe lê, só admin decide; máx. 5 pendentes por especialista).
+     Tela em Especialistas → "Propostas de habilidade" (diferença linha a linha, Aprovar/Rejeitar). A aprovada é
+     gravada no Mac na rodada seguinte (sem gastar cota), com commit no git da pasta.
+   - Os últimos aprendizados de cada especialista vão no sinal do Mac (`info.aprendizados`) e aparecem no cartão.
+   - O verificador 1.1.0 funciona também com o banco antigo (ignora as funções novas se não existirem).
 4. Estrategista e Designer (arte via HTML → PNG; envio de arquivos pelo Mac).
 5. Preparar migração para API.
 

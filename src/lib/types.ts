@@ -334,4 +334,15 @@ export interface Demanda {
   criado_em: string;
   atualizado_em: string;
 }
-export interface Batimento { chave_id: string; nome: string; visto_em: string; info: { especialistas?: string[]; [k: string]: unknown } }
+export interface Batimento {
+  chave_id: string; nome: string; visto_em: string;
+  info: { especialistas?: string[]; aprendizados?: Record<string, { total: number; ultimos: string[] }>; [k: string]: unknown };
+}
+/** Mudança de habilidade proposta por um especialista; só o administrador aprova. */
+export interface PropostaHabilidade {
+  id: string; agente_id: string; habilidade: string; motivo: string;
+  texto_atual: string | null; texto_novo: string; demanda_id: string | null;
+  status: "pendente" | "aprovada" | "rejeitada" | "aplicada" | "erro";
+  comentario: string | null; decidido_por: string | null; decidido_em: string | null;
+  aplicada_em: string | null; erro: string | null; criado_em: string;
+}

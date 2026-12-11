@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useRows } from "./db";
 import { sb } from "./supabase";
-import type { Aprovacao, Batimento, Demanda, StatusDemanda } from "./types";
+import type { Aprovacao, Batimento, Demanda, PropostaHabilidade, StatusDemanda } from "./types";
 
 /** Ordem combinada com o Pedro: Redator → Estrategista → Designer. */
 export const ESPECIALISTAS = ["redator", "estrategista", "designer"];
@@ -31,7 +31,9 @@ export function useMacs() {
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const online = rows.filter((r) => agora - new Date(r.visto_em).getTime() < ONLINE_MS);
   const prontos = new Set(rows.flatMap((r) => (Array.isArray(r.info?.especialistas) ? r.info.especialistas : [])));
-  return { macs: rows, online, prontos, loading, ultimo: rows[0]?.visto_em ?? null };
+  const aprendizados: Record<string, { total: number; ultimos: string[] }> = {};
+  for (const r of [...rows].reverse()) Object.assign(aprendizados, r.info?.aprendizados ?? {});
+  return { macs: rows, online, prontos, aprendizados, loading, ultimo: rows[0]?.visto_em ?? null };
 }
 
 export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "cliente_id" | "tipo" | "titulo" | "instrucoes" | "prioridade"> & { entrada?: Record<string, unknown> }) {
@@ -57,4 +59,32 @@ export async function ajusteParaEspecialista(a: Aprovacao, feedback: string): Pr
     entrada: { ...orig.entrada, demanda_anterior: orig.id, entrega_anterior: a.conteudo, ajuste_pedido: feedback },
   });
   return true;
+}
+
+export const usePropostas = () =>
+  useRows<PropostaHabilidade>("propostas_habilidade", (q) => q.select("*").order("criado_em", { ascending: false }).limit(100));
+
+export async function decidirProposta(id: string, status: "aprovada" | "rejeitada", comentario: string, por?: string) {
+  const { error } = await sb.from("propostas_habilidade")
+    .update({ status, comentario: comentario.trim() || null, decidido_por: por ?? null, decidido_em: new Date().toISOString() })
+    .eq("id", id).eq("status", "pendente");
+  if (error) throw error;
+}
+
+/** Diferença linha a linha (habilidades são textos curtos). */
+export function diffLinhas(antes: string, depois: string): { t: "=" | "+" | "-"; l: string }[] {
+  const a = antes.split("\n"), b = depois.split("\n");
+  const m = a.length, n = b.length;
+  const L: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out: { t: "=" | "+" | "-"; l: string }[] = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { out.push({ t: "=", l: a[i] }); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: "-", l: a[i++] });
+    else out.push({ t: "+", l: b[j++] });
+  }
+  while (i < m) out.push({ t: "-", l: a[i++] });
+  while (j < n) out.push({ t: "+", l: b[j++] });
+  return out;
 }

@@ -10,8 +10,11 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
 3. Havendo pedido, o especialista escreve (só pode ler a própria pasta: não edita arquivos, não roda comandos,
    não acessa a internet) e o **Revisor de compliance** confere. A entrega cai na **fila de aprovação** do portal.
 4. Aprendizados pequenos do ofício entram sozinhos em `aprendizados.md` (com histórico no git da pasta).
-   Mudanças de habilidade viram proposta em `propostas-de-habilidade.md`, para o Pedro decidir.
-5. Se a cota da assinatura acabar, o pedido fica "Aguardando cota" e volta a ser tentado em 1 hora.
+   Mudanças de habilidade viram **proposta no portal** (Especialistas → Propostas de habilidade); só o
+   administrador aprova, e a aprovada é gravada no Mac na rodada seguinte.
+5. Depois de entregar, o especialista recebe a decisão da equipe (aprovado, ajuste ou rejeitado, com o comentário)
+   e reflete sobre ela uma vez: é assim que ele aprende com o seu retorno.
+6. Se a cota da assinatura acabar, o pedido fica "Aguardando cota" e volta a ser tentado em 1 hora.
    **Nunca** usa chave de API: o verificador remove `ANTHROPIC_API_KEY` antes de chamar o Claude.
 
 ## Instalação (uma vez)

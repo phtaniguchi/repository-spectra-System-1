@@ -7,7 +7,7 @@ import {
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { levelOf } from "@/lib/game";
-import { useMacs } from "@/lib/especialistas";
+import { useMacs, usePropostas } from "@/lib/especialistas";
 import { Avatar, Bar } from "./ui";
 import { SpectraMark, SpectraName } from "./Brand";
 
@@ -62,6 +62,8 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const { me } = useAuth();
   const xp = useMyXp();
   const pend = usePendingApprovals();
+  const { rows: propostas } = usePropostas();
+  const propPend = me?.papel === "admin" ? propostas.filter((p) => p.status === "pendente").length : 0;
   const lv = levelOf(xp.total);
   const ic = { size: 18, strokeWidth: 1.8 };
   return (
@@ -96,7 +98,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         <span className="nav-label">AGENTES</span>
         <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />
-        <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" />
+        <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" badge={propPend || undefined} />
         <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />
         <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />
         <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />

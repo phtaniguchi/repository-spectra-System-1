@@ -9,6 +9,7 @@ import { ESPECIALISTAS, STATUS_DEMANDA, mudarDemanda, useDemandas, useMacs } fro
 import { fmtDateTime } from "@/lib/format";
 import type { Demanda, StatusDemanda } from "@/lib/types";
 import SpecialistRequest from "@/components/SpecialistRequest";
+import SkillProposals from "./SkillProposals";
 import { Avatar, Confirm, Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
 
 type Chave = { id: string; nome: string; ativo: boolean; criado_em: string };
@@ -101,7 +102,7 @@ export default function Specialists() {
   const { rows, loading } = useDemandas();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const { online, prontos, ultimo } = useMacs();
+  const { online, prontos, ultimo, aprendizados } = useMacs();
   const [st, setSt] = useState<"" | StatusDemanda>("");
   const [cl, setCl] = useState(params.get("cliente") ?? "");
   const [pedir, setPedir] = useState(false);
@@ -125,11 +126,20 @@ export default function Specialists() {
           const a = agentes.find((x) => x.id === id);
           if (!a) return null;
           const pronto = prontos.has(id);
+          const ap = aprendizados[id];
           return (
-            <div key={id} className="card row nowrap" style={{ opacity: pronto ? 1 : 0.7 }}>
-              <Avatar name={a.nome} color={a.cor} size={40} square />
-              <div className="grow"><b>{a.nome}</b><div className="small muted">{a.funcao}</div></div>
-              <span className={`pill ${pronto ? (a.ativo ? "ok" : "") : ""}`}>{!pronto ? "Em breve" : a.ativo ? "Pronto" : "Pausado"}</span>
+            <div key={id} className="card" style={{ opacity: pronto ? 1 : 0.7, gap: 8 }}>
+              <div className="row nowrap">
+                <Avatar name={a.nome} color={a.cor} size={40} square />
+                <div className="grow"><b>{a.nome}</b><div className="small muted">{a.funcao}</div></div>
+                <span className={`pill ${pronto ? (a.ativo ? "ok" : "") : ""}`}>{!pronto ? "Em breve" : a.ativo ? "Pronto" : "Pausado"}</span>
+              </div>
+              {pronto && (ap?.total ? (
+                <details className="small">
+                  <summary style={{ cursor: "pointer" }}><b>{ap.total}</b> aprendizado{ap.total === 1 ? "" : "s"} no ofício · ver os últimos</summary>
+                  <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{ap.ultimos.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                </details>
+              ) : <span className="small muted">Ainda sem aprendizados.</span>)}
             </div>);
         })}
       </section>
@@ -148,6 +158,7 @@ export default function Specialists() {
           Os pedidos feitos aos especialistas aparecem aqui, com a situação de cada um.
         </Empty>}
 
+      <SkillProposals />
       {isAdmin && <ChavesMac />}
       {pedir && <SpecialistRequest clienteId={cl || undefined} onClose={() => setPedir(false)} />}
     </main>
