@@ -49,3 +49,10 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
 
 ## Levar para um servidor (Fase 5)
 As pastas `agentes/` são as mesmas; troca-se só quem chama o Claude (Agent SDK com chave de API, com aprovação do Pedro).
+
+## Atualizar sem perder habilidades aprovadas
+Rode `bash especialistas/instalar.sh` de novo sempre que o repositório mudar. Ele junta os dois lados sem apagar nada:
+- mudou só no repositório → o Mac é atualizado;
+- mudou só no Mac (proposta aprovada no portal) → fica a do Mac, e ela é copiada para o repositório (faça commit);
+- mudou nos dois → fica a do Mac, a do repositório vai para `SKILL.md.do-repositorio` e aparece um aviso ⚠ até alguém juntar.
+Aprendizados (`aprendizados.md`) nunca são tocados.
