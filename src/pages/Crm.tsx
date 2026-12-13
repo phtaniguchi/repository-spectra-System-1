@@ -82,7 +82,7 @@ export default function Crm() {
       toast("Parceria conquistada! Espaço do cliente criado.", o.contratos?.some((c) => c.status === "Ativo") ? 200 : undefined);
       setGanhar(null);
       runPlaybooks("oportunidade_ganha", cid, { motivo: "Cliente novo vindo do CRM", servicos: o.servicos, notas: o.notas, contratos: o.contratos })
-        .then((r) => r.passos && toast(`Playbook de onboarding rodou: ${r.passos} passo(s) dos agentes.`)).catch((e) => toast(errMsg(e)));
+        .then((r) => r.passos && toast(`Automação de onboarding: ${r.passos} pedido(s) enviados aos especialistas do Mac.`)).catch((e) => toast(errMsg(e)));
       nav(`/clientes/${cid}`);
     } catch (e) { toast(errMsg(e)); }
   };

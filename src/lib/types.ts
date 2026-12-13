@@ -305,7 +305,7 @@ export interface Automacao {
   id: string;
   nome: string;
   descricao: string;
-  gatilho: { tipo: string; detalhe?: string };
+  gatilho: { tipo: string; detalhe?: string; frequencia?: "mensal" | "semanal" | "diaria"; dia?: number; diaSemana?: number; hora?: string };
   passos: { agente_id: string; acao: string; autonomia: Autonomia }[];
   ativo: boolean;
   ultima_execucao: string | null;

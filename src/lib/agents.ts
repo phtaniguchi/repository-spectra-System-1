@@ -1,6 +1,6 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
-import { emptyPost, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
+import { emptyPost, postStatus, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -64,12 +64,13 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
   if (cid && alvo && out.posts) {
     const p = out.posts[0];
     const et = alvo.etapas;
-    await patchDoc<Post>("posts", out.post_id!, { etapas: {
+    const etapas = {
       ...et,
-      roteiro: p.roteiro ? { ...et.roteiro, texto: p.roteiro, status: "Em aprovação" } : et.roteiro,
-      direcao: p.direcao ? { ...et.direcao, texto: p.direcao, status: "Em aprovação" } : et.direcao,
-      legenda: p.legenda ? { ...et.legenda, texto: p.legenda, status: "Em aprovação" } : et.legenda,
-    } });
+      roteiro: p.roteiro ? { ...et.roteiro, texto: p.roteiro, status: "Em aprovação" as const } : et.roteiro,
+      direcao: p.direcao ? { ...et.direcao, texto: p.direcao, status: "Em aprovação" as const } : et.direcao,
+      legenda: p.legenda ? { ...et.legenda, texto: p.legenda, status: "Em aprovação" as const } : et.legenda,
+    };
+    await patchDoc<Post>("posts", out.post_id!, { etapas, status: postStatus({ ...alvo, etapas }) });
     done.push("post atualizado");
   } else if (cid && out.posts?.length && ["gerar_calendario", "escrever_post", "reescrever_com_feedback"].includes(a.tipo)) {
     for (const p of out.posts) {
@@ -206,26 +207,16 @@ export const ACOES: Record<string, string> = {
 
 type Playbook = { id: string; nome?: string; passos: { agente_id: string; acao: string }[]; execucoes: number };
 
-/** Roda um playbook: cada passo recebe o resultado do anterior. */
-export async function runPlaybook(pb: Playbook, clienteId: string | null, entrada: Record<string, unknown>, gatilho = "manual") {
-  let anterior: unknown = null;
-  let n = 0;
-  for (const passo of pb.passos) {
-    const r = await runAgent(passo.agente_id, passo.acao, clienteId, { ...entrada, resultado_do_passo_anterior: anterior }, `playbook:${gatilho}`);
-    anterior = r.saida;
-    if (!r.aprovacao_id) await applyApproval({ id: r.execucao_id, execucao_id: r.execucao_id, agente_id: passo.agente_id, cliente_id: clienteId, tipo: passo.acao, titulo: r.saida.titulo ?? passo.acao,
-      resumo: r.saida.resumo ?? null, conteudo: r.saida as Record<string, unknown>, status: "aprovado", prioridade: "normal", feedback: null, decidido_por: null, decidido_em: null, criado_em: new Date().toISOString(), checagens: null }, true);
-    n++;
-  }
-  await sb.from("automacoes").update({ ultima_execucao: new Date().toISOString(), execucoes: (pb.execucoes ?? 0) + 1 }).eq("id", pb.id);
-  return n;
+/** "Executar agora": o banco cria os pedidos no Mac (um por cliente ativo quando o passo é de cliente e nenhum foi escolhido). */
+export async function runPlaybook(pb: Playbook, clienteId: string | null) {
+  const { data, error } = await sb.rpc("automacao_executar", { p_automacao: pb.id, p_cliente: clienteId });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
-/** Roda os playbooks ativos ligados a um gatilho de evento. */
-export async function runPlaybooks(gatilho: string, clienteId: string | null, entrada: Record<string, unknown>) {
-  const { data } = await sb.from("automacoes").select("*").eq("ativo", true);
-  const ativos = ((data ?? []) as (Playbook & { gatilho: { tipo: string } })[]).filter((a) => a.gatilho?.tipo === gatilho);
-  let passos = 0;
-  for (const pb of ativos) passos += await runPlaybook(pb, clienteId, entrada, gatilho);
-  return { playbooks: ativos.length, passos };
+/** Gatilhos do CRM: o banco cria os pedidos no Mac para as automações ligadas a este gatilho. */
+export async function runPlaybooks(gatilho: "oportunidade_criada" | "oportunidade_ganha", clienteId: string | null, entrada: Record<string, unknown>) {
+  const { data, error } = await sb.rpc("automacoes_evento", { p_gatilho: gatilho, p_cliente: clienteId, p_entrada: entrada });
+  if (error) throw error;
+  return { passos: Number(data ?? 0) };
 }
