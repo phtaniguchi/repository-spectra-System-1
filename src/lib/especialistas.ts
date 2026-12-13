@@ -44,7 +44,14 @@ export const TIPOS_MAC: Record<string, string[]> = {
 };
 
 export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "cliente_id" | "tipo" | "titulo" | "instrucoes" | "prioridade"> & { entrada?: Record<string, unknown> }) {
-  const { error } = await sb.from("demandas").insert({ ...d, entrada: d.entrada ?? {} });
+  let entrada = d.entrada ?? {};
+  if (d.tipo === "gerar_analise" && d.cliente_id && !entrada.materiais) {
+    // O Estrategista parte do que a equipe já escreveu nos campos da análise.
+    const { data } = await sb.from("analises").select("data").eq("cliente_id", d.cliente_id).eq("data->>materiais", "true").limit(1);
+    const mat = data?.[0]?.data as Record<string, unknown> | undefined;
+    if (mat) { const { clienteId: _c, materiais: _m, prints: _p, ...campos } = mat; entrada = { ...entrada, materiais: campos }; }
+  }
+  const { error } = await sb.from("demandas").insert({ ...d, entrada });
   if (error) throw error;
 }
 

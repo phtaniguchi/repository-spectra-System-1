@@ -474,6 +474,15 @@ async function prepararArquivos(d, chrome) {
   return { pasta, arquivos };
 }
 
+// ---------- campos da análise (Onboarding) ----------
+const CAMPOS_MATERIAIS = ["instagram", "perfil", "campanhas", "resultados", "complementos"];
+export function limparMateriais(m) {
+  if (!m || typeof m !== "object") return null;
+  const out = {};
+  for (const c of CAMPOS_MATERIAIS) if (typeof m[c] === "string" && m[c].trim()) out[c] = m[c].trim().slice(0, c === "instagram" ? 120 : 3000);
+  return Object.keys(out).length ? out : null;
+}
+
 // ---------- kit visual ----------
 const CAMPOS_TEXTO_KIT = ["essencia", "personalidade", "posicionamento", "tom", "linguagem", "hierarquiaCores", "escala", "conceitoLogo",
   "versoes", "protecao", "tamanhoMin", "elementos", "fotografia", "grade", "alinhamento", "quebras", "modelos", "observacoes"];
@@ -530,6 +539,11 @@ async function atenderPedido(chave, bin, d, chrome, arquivos) {
     return "erro";
   }
   const { aprendizados_oficio, proposta_habilidade, sugestao_habilidade, ...conteudo } = saida;
+
+  if (d.tipo === "gerar_analise") {
+    const mat = limparMateriais(conteudo.materiais);
+    if (mat) conteudo.materiais = mat; else delete conteudo.materiais;
+  }
 
   // Kit visual: só campos conhecidos; o logo identificado vira o id do arquivo da marca.
   if (d.tipo === "criar_kit_visual") {

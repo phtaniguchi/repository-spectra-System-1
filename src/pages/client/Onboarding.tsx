@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, Eye, Upload } from "lucide-react";
+import { Download, Eye, Send, Upload } from "lucide-react";
 import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
 import { onboardingSteps } from "@/lib/metrics";
 import { giveXp } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";
 import type { Analise, Briefing, MidiaItem } from "@/lib/types";
-import AgentButton from "@/components/AgentButton";
+import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { Empty, Field, Modal, Ring, Xp, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
@@ -27,7 +27,22 @@ export default function Onboarding() {
   const [alt, setAlt] = useState("");
   const [aberta, setAberta] = useState<Analise | null>(null);
   const [brief, setBrief] = useState(false);
-  useEffect(() => { if (matDoc) { setM({ ...matDoc }); setSalvo(true); } }, [matDoc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [pedindo, setPedindo] = useState(false);
+  const { online } = useMacs();
+  /** Salva os materiais e pede a análise ao Estrategista do Mac (assinatura, sem crédito pago). */
+  const pedirAnalise = async (titulo: string, instrucoes: string, entrada: Record<string, unknown>) => {
+    setPedindo(true);
+    try {
+      await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true);
+      const { clienteId: _c, materiais: _m, prints: _p, ...campos } = m;
+      await pedirAoEspecialista({ agente_id: "estrategista", cliente_id: c.id, tipo: "gerar_analise", prioridade: "normal", titulo: `${titulo}: ${c.nome}`, instrucoes,
+        entrada: { ...entrada, materiais: campos, servicos: c.servicos } });
+      toast(online.length ? "Pedido enviado ao Estrategista do Mac. A análise chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Estrategista começa quando o Mac do Pedro ligar.");
+    } catch (e) { toast(errMsg(e)); } finally { setPedindo(false); }
+  };
+  // Atualiza os campos quando o documento muda (ex.: o Estrategista preencheu), sem apagar o que está sendo digitado.
+  const matJson = JSON.stringify(matDoc ?? null);
+  useEffect(() => { if (matDoc && salvo) setM({ ...matDoc }); }, [matJson]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const steps = onboardingSteps(c, tarefas, briefings[0], analises);
   const done = steps.filter((s) => s.ok).length;
@@ -110,10 +125,10 @@ export default function Onboarding() {
           <span className="small muted">Até 8 prints, 5 MB cada.</span>
         </div>
         <div className="row" style={{ background: "var(--violet-soft)", borderRadius: 14, padding: 12 }}>
-          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Diagnóstico, público, mercado, tendências, oportunidades, posicionamento, plano de ação e fontes. O resultado passa pelo Revisor e entra na fila de aprovação.</span>
+          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Diagnóstico, público, mercado, tendências, oportunidades, posicionamento, plano de ação e fontes. Roda no Mac do Pedro (assinatura); passa pelo Revisor, entra na fila e, ao aprovar, preenche os campos vazios acima.</span>
           <span className="small" style={{ fontWeight: 600, color: salvo ? "var(--ok-ink)" : "var(--amber-ink)" }}>{salvo ? "✓ Materiais salvos" : "Alterações não salvas"}</span>
           <button className="btn" onClick={salvar}>Salvar materiais</button>
-          <AgentButton agente="estrategista" acao="gerar_analise" clienteId={c.id} entrada={() => ({ materiais: m, servicos: c.servicos })}>Gerar arquivo da análise</AgentButton>
+          <button className="btn primary" disabled={pedindo} onClick={() => pedirAnalise("Análise estratégica", "Escrever a análise de público, mercado e tendências e preencher os campos da análise.", {})}><Send size={16} />Gerar arquivo da análise</button>
         </div>
       </section>
 
@@ -123,7 +138,7 @@ export default function Onboarding() {
           <p className="small muted" style={{ margin: 0 }}>O agente recebe a versão escolhida, os materiais e os dados atuais e gera outra versão. A aprovada só muda quando você aprovar a nova.</p>
           <Field label="Versão a revisar"><select className="sel" value={ver} onChange={(e) => setVer(e.target.value)}><option value="">Selecione uma análise concluída</option>{analises.map((a) => <option key={a.id} value={a.id}>v{a.versao ?? 1} · {fmtDateTime(a.em)}</option>)}</select></Field>
           <Field label="Alterações desejadas"><textarea className="ta" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="Ex.: priorize o público local, ajuste o tom de voz e aprofunde as oportunidades…" /></Field>
-          <AgentButton className="btn" agente="estrategista" acao="gerar_analise" clienteId={c.id} disabled={!ver || !alt.trim()} entrada={() => ({ versao_anterior: analises.find((a) => a.id === ver)?.documento, alteracoes: alt, materiais: m })}>Gerar nova versão com alterações</AgentButton>
+          <button className="btn" disabled={pedindo || !ver || !alt.trim()} onClick={() => pedirAnalise("Nova versão da análise", alt, { versao_anterior: analises.find((a) => a.id === ver)?.documento, alteracoes: alt })}><Send size={16} />Gerar nova versão com alterações</button>
         </section>
         <section className="card">
           <p className="eb">DOCUMENTOS DO PROJETO</p><h2 className="h2">Análises geradas</h2>

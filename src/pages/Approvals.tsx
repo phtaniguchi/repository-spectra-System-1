@@ -85,6 +85,12 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
               <span className="small muted">{x.nome}</span>
             </a>))}</div> : null}
+          {out.materiais ? <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 6 }}>
+            <b>Campos da análise</b>
+            {(["instagram", "perfil", "campanhas", "resultados", "complementos"] as const).filter((cpo) => out.materiais?.[cpo]).map((cpo) => (
+              <div key={cpo} className="small"><b>{({ instagram: "Instagram", perfil: "Situação do perfil", campanhas: "Campanhas", resultados: "Resultados", complementos: "Complementos" })[cpo]}:</b> {out.materiais?.[cpo]}</div>))}
+            <span className="small muted">Ao aprovar, entram nos campos vazios da etapa de análise no Onboarding; o que a equipe já escreveu fica.</span>
+          </div> : null}
           {out.kit ? <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 8 }}>
             <b>Kit visual proposto</b>
             {out.kit.cores?.length ? <div className="row" style={{ gap: 8 }}>{out.kit.cores.map((x) => (

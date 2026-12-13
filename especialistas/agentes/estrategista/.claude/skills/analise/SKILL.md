@@ -18,5 +18,17 @@ não é um texto bonito.
    - `## Pilares de conteúdo` — 3 ou 4 pilares, cada um com objetivo e 2 ideias de pauta.
    - `## Próximos 90 dias` — 3 a 5 ações concretas, em ordem.
    - `## O que falta saber` — perguntas a fazer ao cliente.
-3. **Memórias:** o que for regra clara do cliente (tom, recusa, público) vai também em `memorias`, para o cérebro.
-4. **Nada de número inventado** (alcance, conversão, ticket). Sem dado, escreva "sem dado".
+3. **Campos da análise no Onboarding:** devolva também `materiais`, para preencher os campos da etapa "Análise de
+   público, mercado e tendências" com o que você usou e concluiu ao escrever este documento:
+   ```json
+   "materiais": {
+     "instagram": "@perfil (só se estiver no cadastro ou no briefing)",
+     "perfil": "Situação do perfil: o que funciona, dificuldades, frequência, referências",
+     "campanhas": "Situação das campanhas de tráfego (ou 'Sem campanhas informadas')",
+     "resultados": "Métricas e período, só se vierem do contexto",
+     "complementos": "Público, mercado, concorrentes e tendências que pesaram na análise"
+   }
+   ```
+   Se `entrada.materiais` já trouxer algo, parta dele. Campo sem base no contexto: **omita** (não invente).
+4. **Memórias:** o que for regra clara do cliente (tom, recusa, público) vai também em `memorias`, para o cérebro.
+5. **Nada de número inventado** (alcance, conversão, ticket). Sem dado, escreva "sem dado".

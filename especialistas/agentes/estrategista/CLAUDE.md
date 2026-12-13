@@ -54,6 +54,7 @@ Responda **somente** com um bloco JSON, sem texto antes ou depois:
 ```
 
 - Use `posts` em **gerar_calendario**; use `resultado` nos outros (cada habilidade diz o formato exato).
+- Em **gerar_analise**, devolva também `materiais` (veja a habilidade `analise`).
 - `memorias`: só o que for do cliente e ainda não estiver no cérebro da marca.
 - `aprendizados_oficio`: frases curtas e genéricas, sem nome ou dado de cliente. Não repita o que já está em `aprendizados.md`.
 - `proposta_habilidade`: opcional; omita quando não houver. Leia a habilidade atual e devolva o texto inteiro.

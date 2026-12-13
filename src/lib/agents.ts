@@ -23,6 +23,8 @@ export interface AgentOutput {
   kit?: Partial<KitVisual>;
   /** Arquivo da marca que o Designer identificou como logo. */
   logo_id?: string;
+  /** Campos da análise (Onboarding) que o Estrategista preencheu ao escrever o documento. */
+  materiais?: Partial<Record<"instagram" | "perfil" | "campanhas" | "resultados" | "complementos", string>>;
   uso_das_referencias?: { referencia: string; o_que_aproveitei?: string; como_ficou_proprio?: string }[];
 }
 
@@ -122,9 +124,22 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
   }
 
   if (cid && a.tipo === "gerar_analise") {
-    const list = await listDocs<{ versao?: number }>("analises", [["clienteId", cid]]);
-    await saveDoc("analises", { clienteId: cid, documento: out.resultado ?? "", versao: list.length + 1, aprovada: true, em: new Date().toISOString() });
+    const list = await listDocs<{ versao?: number; materiais?: boolean } & Record<string, unknown>>("analises", [["clienteId", cid]]);
+    const versoes = list.filter((x) => !x.materiais);
+    await saveDoc("analises", { clienteId: cid, documento: out.resultado ?? "", versao: Math.max(0, ...versoes.map((x) => x.versao ?? 0)) + 1, aprovada: true, em: new Date().toISOString(),
+      ...(out.materiais ? { materiaisUsados: out.materiais } : {}) });
     done.push("análise aprovada no Onboarding");
+    if (out.materiais) {
+      // Preenche só os campos ainda vazios: o que a equipe digitou não é trocado.
+      const mat = list.find((x) => x.materiais);
+      const patch: Record<string, string> = {};
+      for (const [campo, valor] of Object.entries(out.materiais)) if (valor && !String(mat?.[campo] ?? "").trim()) patch[campo] = valor;
+      if (Object.keys(patch).length) {
+        if (mat) await patchDoc("analises", mat.id, patch);
+        else await saveDoc("analises", { clienteId: cid, materiais: true, prints: [], ...patch }, `${cid}-materiais`);
+        done.push(`${Object.keys(patch).length} campo(s) da análise preenchidos`);
+      }
+    }
   }
 
   if (cid && a.tipo === "buscar_datas" && out.resultado) {
