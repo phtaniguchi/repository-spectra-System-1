@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
+import { acessoDaRota } from "@/lib/acesso";
 import { levelOf } from "@/lib/game";
 import { useMacs, usePropostas } from "@/lib/especialistas";
 import { Avatar, Bar } from "./ui";
@@ -64,6 +65,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const pend = usePendingApprovals();
   const { rows: propostas } = usePropostas();
   const propPend = me?.papel === "admin" ? propostas.filter((p) => p.status === "pendente").length : 0;
+  const ve = (to: string) => acessoDaRota(me, to) !== "nao";
   const lv = levelOf(xp.total);
   const ic = { size: 18, strokeWidth: 1.8 };
   return (
@@ -88,27 +90,27 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         <span className="nav-label">OPERAÇÃO</span>
         <Item to="/" end icon={<Home {...ic} />} label="Quartel-general" />
-        <Item to="/aprovacoes" icon={<Inbox {...ic} />} label="Fila de aprovação" badge={pend || undefined} />
-        <Item to="/crm" icon={<Target {...ic} />} label="CRM & oportunidades" />
-        <Item to="/clientes" icon={<Orbit {...ic} />} label="Clientes" />
-        <Item to="/conteudo" icon={<CalendarDays {...ic} />} label="Conteúdo diário" />
-        <Item to="/tarefas" icon={<ListChecks {...ic} />} label="Tarefas & rotina" />
-        <Item to="/arquivos" icon={<Folder {...ic} />} label="Arquivos" />
+        {ve("/aprovacoes") && <Item to="/aprovacoes" icon={<Inbox {...ic} />} label="Fila de aprovação" badge={pend || undefined} />}
+        {ve("/crm") && <Item to="/crm" icon={<Target {...ic} />} label="CRM & oportunidades" />}
+        {ve("/clientes") && <Item to="/clientes" icon={<Orbit {...ic} />} label="Clientes" />}
+        {ve("/conteudo") && <Item to="/conteudo" icon={<CalendarDays {...ic} />} label="Conteúdo diário" />}
+        {ve("/tarefas") && <Item to="/tarefas" icon={<ListChecks {...ic} />} label="Tarefas & rotina" />}
+        {ve("/arquivos") && <Item to="/arquivos" icon={<Folder {...ic} />} label="Arquivos" />}
       </div>
       <div className="nav-group">
-        <span className="nav-label">AGENTES</span>
-        <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />
-        <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" badge={propPend || undefined} />
-        <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />
-        <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />
-        <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />
-        <Item to="/agentes/designer" icon={<PenTool {...ic} />} label="Designer" />
+        {ve("/agentes") && <span className="nav-label">AGENTES</span>}
+        {ve("/agentes") && <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />}
+        {ve("/agentes/especialistas") && <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" badge={propPend || undefined} />}
+        {ve("/automacoes") && <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />}
+        {ve("/execucoes") && <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />}
+        {ve("/agentes/video") && <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />}
+        {ve("/agentes/designer") && <Item to="/agentes/designer" icon={<PenTool {...ic} />} label="Designer" />}
       </div>
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>
-        <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />
+        {ve("/margem") && <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />}
         <Item to="/jogo" icon={<Trophy {...ic} />} label="Sistema de jogo" />
-        <Item to="/equipe" icon={<Users {...ic} />} label="Equipe e acessos" />
+        {ve("/equipe") && <Item to="/equipe" icon={<Users {...ic} />} label="Equipe e acessos" />}
         <span className="nav-item locked"><Lock {...ic} />Inteligência<span style={{ marginLeft: "auto", fontSize: 10 }}>Em breve</span></span>
       </div>
 
@@ -163,12 +165,17 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
 export function Shell() {
   const [open, setOpen] = useState(false);
+  const { me } = useAuth();
+  const { pathname } = useLocation();
+  const acesso = acessoDaRota(me, pathname);
   return (
     <div className="shell">
       <Sidebar open={open} onNavigate={() => setOpen(false)} />
       <div className="content">
         <Topbar onMenu={() => setOpen((o) => !o)} />
-        <Outlet />
+        {acesso === "nao" ? <main className="main"><section className="card" style={{ maxWidth: 560 }}><p className="eb">ACESSO</p><h2 className="h2">Você não tem acesso a esta área.</h2>
+            <p className="small muted" style={{ margin: 0 }}>Peça ao Pedro para liberar em Equipe e acessos.</p><NavLink to="/" className="btn" style={{ alignSelf: "flex-start" }}>Voltar ao Quartel-general</NavLink></section></main>
+          : <>{acesso === "ver" && <div className="small" role="status" style={{ margin: "12px 28px 0", maxWidth: 1184, background: "#fff8e8", border: "1px solid #f2d99a", borderRadius: 12, padding: "8px 12px", color: "var(--amber-ink)" }}>Você só pode visualizar esta área. Para editar, peça ao Pedro em Equipe e acessos.</div>}<Outlet /></>}
         <footer className="row small muted" style={{ justifyContent: "space-between", padding: "12px 28px 28px", maxWidth: 1240 }}>
           <span>Feito para conectar ideias e resultados.</span><span style={{ letterSpacing: ".16em" }}>SPECTRA WORKSPACE</span>
         </footer>

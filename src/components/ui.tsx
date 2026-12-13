@@ -131,6 +131,6 @@ export const useToast = () => useContext(ToastCtx);
 
 export function errMsg(e: unknown) {
   const m = (e as { message?: string })?.message ?? String(e);
-  if (/sem_permissao|row-level|permission/i.test(m)) return "Você não tem permissão para isso.";
+  if (/sem_permissao|row-level|permission/i.test(m)) return "Você não tem permissão para isso (ou só pode visualizar esta área). Peça ao Pedro em Equipe e acessos.";
   return "Não deu certo: " + m;
 }
