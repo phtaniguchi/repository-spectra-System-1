@@ -6,13 +6,13 @@ Atualizado em 10/12/2026 (Fase 1 dos especialistas). Este documento passa o trab
 
 | Peça | Situação |
 |---|---|
-| Código | Ramo `redesign-agentes`, **PR #1 aberto** para a `main` (ainda não aprovado). React 18 + TypeScript + Vite. |
-| Site no ar (nova versão) | https://spectra-workspace.spectra-pedro.workers.dev — Cloudflare Worker `spectra-workspace`. **Ramo de produção temporariamente = `redesign-agentes`**; trocar para `main` depois do merge. |
+| Código | `main` é a versão oficial desde 13/12/2026 (PR #1 juntado). Trabalho novo: ramo + PR para a `main`. React 18 + TypeScript + Vite. |
+| Site no ar | **https://aceleradoraspectra.com.br** (e `www.`) — Cloudflare Worker `spectra-workspace`, publica sozinho a cada envio à `main`. O endereço `spectra-workspace.spectra-pedro.workers.dev` continua valendo (links antigos do portal). |
 | Banco | Supabase `lqlnsbnafbccyesdaqhj` ("Spectra Workspace", São Paulo, **plano gratuito**). Migrações em `supabase/migrations/` = o que está aplicado. |
-| Autenticação | Site URL e Redirect URL do Supabase já apontam para o endereço da Cloudflare. A conta do Pedro é a de administrador e já entrou. |
+| Autenticação | Site URL do Supabase = `https://aceleradoraspectra.com.br`; endereços de retorno permitidos: o domínio, `www.` e o `workers.dev`. E-mails saem de `nao-responda@aceleradoraspectra.com.br` (Resend). |
 | IA | Segredo `OPENAI_API_KEY` cadastrado na função; **sem** `ANTHROPIC_API_KEY`, então a função `agente` usa `gpt-4o`. **Nenhum agente rodou com IA real ainda.** |
-| Netlify | Site `spectra-workspace-app` ainda ligado à `main` (versão antiga). Desligar na virada. |
-| App antigo | Worker `aceleradoraspectra` (aceleradoraspectra.spectra-pedro.workers.dev), feito no ChatGPT, fora deste repositório. Era só teste do Pedro e da Luana: **não precisa migrar dados**. Desligar na virada. |
+| Netlify | Site `spectra-workspace-app` com publicações **paradas** ("Stopped builds") desde 13/12/2026; fica com a versão antiga congelada. Pode ser apagado quando o Pedro quiser. |
+| App antigo | Worker `aceleradoraspectra` (aceleradoraspectra.spectra-pedro.workers.dev), feito no ChatGPT, fora deste repositório. Era só teste do Pedro e da Luana. **Desligado** em 13/12/2026 (endereço fora do ar); código e dados guardados na Cloudflare, sem apagar. |
 | Design | Canvas com as 21 telas do redesign, no Claude do Pedro (peça o link a ele). |
 
 ## 2. Decisões já tomadas
@@ -161,9 +161,10 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 6. **Atendimento e comercial** — WhatsApp/DMs para os agentes de atendimento e SDR; captura de leads no CRM.
 7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac; 4 recompensas do jogo marcadas
    `breve: true` em `src/lib/game.ts` ainda não contam sozinhas.
-8. **Virada oficial** — aprovar o PR #1; trocar o ramo de produção da Cloudflare para `main`; desligar Netlify e o
-   worker antigo; domínio próprio (opcional); avaliar plano pago do Supabase (no gratuito o projeto **pausa após
-   ~7 dias sem uso** e não tem backup automático) e então lembrar da proteção contra senhas vazadas.
+8. ~~**Virada oficial**~~ — feita em 13/12/2026: domínio `aceleradoraspectra.com.br` no site, PR #1 na `main`,
+   Cloudflare publicando da `main`, Netlify parado, worker antigo desligado. Sobra: avaliar o plano pago do Supabase
+   (no gratuito o projeto **pausa após ~7 dias sem uso** e não tem backup automático) e então ligar a proteção contra
+   senhas vazadas.
 
 ## 5. Coisas que vale saber
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

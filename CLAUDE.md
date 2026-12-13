@@ -12,7 +12,7 @@ Antes de qualquer tarefa grande, leia `docs/HANDOFF.md` (estado atual, decisões
 - Antes de algo caro de desfazer (mudar banco de produção, apagar dados, trocar hospedagem), mostre o plano e espere o "ok".
 
 ## Regras que não mudam
-- **Nunca enviar para a `main` sem aprovação.** Trabalhe em ramos e PRs. A `main` ainda guarda a versão antiga.
+- **Nunca enviar para a `main` sem aprovação.** Trabalhe em ramos e PRs. A `main` é a versão oficial: cada envio a ela publica em aceleradoraspectra.com.br.
 - **O banco do Supabase é de produção** (já tem a conta do Pedro). Mudanças de schema: nova migração em
   `supabase/migrations/AAAAMMDDHHMMSS_nome.sql`, mostrar ao Pedro, aplicar, e manter o arquivo no repositório.
 - **Não criar contas de teste no Auth de produção.** O primeiro cadastro vira admin e os seguintes ficam
