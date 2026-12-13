@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Você foi convidado para a equipe</title></head>
+<body style="margin:0;padding:0;background:#f5f3ee;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;color:#15131d;">
+<!-- Modelo de e-mail da Spectra para o Supabase Auth. Colar em Authentication → Emails → Invite user. Assunto: Você foi convidado para o Spectra Workspace -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f3ee;padding:32px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<tr><td style="background:#15131d;border-radius:18px 18px 0 0;padding:22px 28px;">
+  <span style="font-family:'Space Grotesk',Inter,Helvetica,Arial,sans-serif;font-weight:700;font-size:20px;letter-spacing:4px;color:#ffffff;">SPECTRA</span>
+  <span style="display:block;font-size:11px;letter-spacing:3px;color:#b9b3cc;margin-top:2px;">WORKSPACE</span>
+</td></tr>
+<tr><td style="background:#ffffff;border-radius:0 0 18px 18px;padding:32px 28px;">
+  <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;color:#6a45c9;font-weight:700;">CONVITE</p>
+  <h1 style="margin:0 0 16px;font-family:'Space Grotesk',Inter,Helvetica,Arial,sans-serif;font-size:24px;line-height:1.2;color:#15131d;">Você foi convidado para a equipe</h1>
+  <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#3d3a48;">A Spectra convidou <b>{{ .Email }}</b> para o Spectra Workspace, a plataforma onde a equipe e os agentes trabalham juntos. Clique no botão para aceitar e criar sua senha.</p>
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#6a45c9;border-radius:12px;">
+    <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">Aceitar convite</a>
+  </td></tr></table>
+  <p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#6f6b7b;">Se o botão não abrir, copie este endereço no navegador:<br>
+    <a href="{{ .ConfirmationURL }}" style="color:#6a45c9;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+  <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#6f6b7b;">Não esperava este convite? Pode ignorar este e-mail.</p>
+</td></tr>
+<tr><td align="center" style="padding:18px 8px;font-size:12px;color:#8d889a;">Spectra – Aceleradora de Resultados · Socorro/SP<br>Este é um e-mail automático, não precisa responder.</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>
