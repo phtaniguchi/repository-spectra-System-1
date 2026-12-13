@@ -1,0 +1,57 @@
+# Spectra Workspace — instruções para o Claude Code
+
+Plataforma interna da **Spectra – Aceleradora de Resultados** (agência de marketing de Socorro/SP).
+Dono: Pedro Taniguchi (administrador). Sócia: Luana. A visão é uma **agência 100% agente**: os agentes de IA
+fazem o trabalho; a equipe decide, ensina e mede.
+
+Antes de qualquer tarefa grande, leia `docs/HANDOFF.md` (estado atual, decisões e próximos passos).
+
+## Como falar com o Pedro
+- **Sempre em português do Brasil**, inclusive mensagens de commit e textos da interface.
+- Linguagem simples, sem jargão técnico desnecessário. Ele decide o produto; explique o impacto, não a implementação.
+- Antes de algo caro de desfazer (mudar banco de produção, apagar dados, trocar hospedagem), mostre o plano e espere o "ok".
+
+## Regras que não mudam
+- **Nunca enviar para a `main` sem aprovação.** Trabalhe em ramos e PRs. A `main` ainda guarda a versão antiga.
+- **O banco do Supabase é de produção** (já tem a conta do Pedro). Mudanças de schema: nova migração em
+  `supabase/migrations/AAAAMMDDHHMMSS_nome.sql`, mostrar ao Pedro, aplicar, e manter o arquivo no repositório.
+- **Não criar contas de teste no Auth de produção.** O primeiro cadastro vira admin e os seguintes ficam
+  "pendente"; contas de teste poluem a equipe.
+- **Nunca gravar segredos no repositório.** A chave publicável do Supabase (`sb_publishable_…`) pode ficar no código;
+  chaves de IA, `service_role` e senhas ficam só nos segredos do Supabase / Keychain do Mac.
+- **Agentes nunca publicam nada para cliente sem passar pela fila de aprovação** e pelo Revisor de compliance.
+- **Nunca trocar para chave de API paga por conta própria** quando a cota da assinatura acabar: pausar e perguntar ao Pedro.
+- Tabelas de documento têm `cliente_id` **gerado** a partir de `data->>'clienteId'`: nunca escreva `cliente_id` direto.
+- Atualizações parciais de documento passam por `merge_doc` (lista fechada de tabelas na função; inclua a tabela nova lá).
+- Toda tabela nova: RLS ligado com `is_team()` (ou `is_admin()` para configuração), índice em `cliente_id` e realtime se a tela precisar.
+- Seja honesto na interface: função que ainda não existe aparece como "em breve" ou desativada, nunca simulada.
+
+## Comandos
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm run typecheck    # tem que passar sem erro antes de qualquer commit
+npm run build        # tsc + vite build → dist/
+npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as telas com dados simulados
+python3 scripts/teste-modais.py                                    # abre os modais principais
+```
+Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
+
+## Mapa do código
+- `src/App.tsx` — rotas e porteiro (carregando → login → pendente → app; `/p/:token` é o portal público).
+- `src/lib/` — `supabase.ts` (cliente), `db.ts` (leitura/escrita de documentos + realtime), `types.ts` (todos os modelos),
+  `auth.tsx` (sessão, perfil, recuperação de senha), `hooks.ts`, `agents.ts` (chama a função `agente` e aplica aprovações),
+  `game.ts` (XP, níveis, recompensas), `tasks.ts` (recorrência mensal), `metrics.ts`, `format.ts` (datas pt-BR/Brasília).
+- `src/components/` — `Shell.tsx` (menu e topo), `ui.tsx` (componentes base), `Brand.tsx` (logos oficiais vetorizados),
+  modais de oportunidade, cliente, post e tarefas.
+- `src/pages/` — uma página por área; `client/` são as abas do cliente; `agents/` são central, automações, execuções, vídeo e designer.
+- `src/styles/app.css` — tokens de design (tinta `#15131d`, papel `#f5f3ee`, violeta `#6a45c9`, âmbar `#f2b23a`; Inter + Space Grotesk).
+- `supabase/functions/agente` — executa um agente (contexto do cliente + cérebro da marca → modelo → revisor → fila).
+  `supabase/functions/ia` — função simples da v1.
+- `supabase/migrations/` — schema completo; `supabase/seed.sql` — 11 agentes e 6 automações.
+- `public/legacy/` — versão anterior (HTML único), servida em `/legacy`.
+- `docs/inventario-v1.md` — mapa de todas as telas e botões do app original (referência para não perder funcionalidade).
+
+## Hospedagem
+Cloudflare Workers com arquivos estáticos (`wrangler.jsonc`, `public/_redirects`, `public/_headers`).
+Publica sozinho a cada envio ao ramo de produção configurado na Cloudflare. Detalhes em `docs/HANDOFF.md`.

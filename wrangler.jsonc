@@ -1,0 +1,9 @@
+{
+  // Hospedagem na Cloudflare (Workers com arquivos estáticos)
+  "name": "spectra-workspace",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

@@ -1,0 +1,27 @@
+import { today, thisMonth } from "./format";
+import { clientEnergy } from "./game";
+import { postStatus, type Analise, type Briefing, type Cliente, type Post, type Tarefa } from "./types";
+
+export const isLate = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada && !!t.data && t.data < today();
+export const isToday = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada && t.data === today();
+export const isOpen = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada;
+
+export function onboardingSteps(c: Cliente, tarefas: Tarefa[], briefing?: Briefing, analises: Analise[] = []) {
+  const aprovada = analises.some((a) => a.aprovada);
+  return [
+    { k: "01", n: "Espaço do cliente", d: "Cadastro criado e vinculado ao projeto.", ok: !!c.nome },
+    { k: "02", n: "Escopo nas tarefas", d: `${tarefas.length} tarefa(s) cadastrada(s) para este cliente.`, ok: tarefas.length > 0 },
+    { k: "03", n: "Briefing e contexto", d: "Respostas, nicho e contexto do projeto salvos.", ok: !!briefing?.respostas?.trim() },
+    { k: "04", n: "Público, mercado e posicionamento", d: aprovada ? "Análise aprovada para os calendários." : "Materiais preparados. Gere a análise para concluir.", ok: aprovada },
+  ];
+}
+
+export function energyOf(c: Cliente, tarefas: Tarefa[], posts: Post[], briefing?: Briefing, analises: Analise[] = []) {
+  const st = onboardingSteps(c, tarefas, briefing, analises);
+  const ob = (st.filter((s) => s.ok).length / st.length) * 100;
+  const mes = posts.filter((p) => (p.mes ?? p.data?.slice(0, 7)) === thisMonth());
+  const cal = mes.length ? (mes.filter((p) => postStatus(p) === "Aprovado").length / mes.length) * 100 : 0;
+  const abertas = tarefas.filter(isOpen);
+  const prazo = abertas.length ? (abertas.filter((t) => !isLate(t)).length / abertas.length) * 100 : 100;
+  return { energia: clientEnergy(ob, cal, prazo), onboarding: Math.round(ob), calendario: Math.round(cal), prazo: Math.round(prazo) };
+}
