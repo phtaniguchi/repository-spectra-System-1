@@ -155,7 +155,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 4. ~~**E-mail próprio (SMTP)**~~ — ligado em 13/12/2026: domínio `aceleradoraspectra.com.br` (Registro.br, DNS na
    Cloudflare), Resend verificado (região São Paulo), SMTP do Supabase com remetente
    `nao-responda@aceleradoraspectra.com.br`, limite de 30 e-mails/hora e os 5 modelos de `supabase/templates/`
-   colados no painel. Passo a passo em `docs/email-proprio.md`. Falta o teste real do "Esqueci minha senha".
+   colados no painel. Passo a passo em `docs/email-proprio.md`. Testado em 13/12/2026: o "Esqueci minha senha" chegou com remetente, visual e link certos.
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
    visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.
 6. **Atendimento e comercial** — WhatsApp/DMs para os agentes de atendimento e SDR; captura de leads no CRM.
