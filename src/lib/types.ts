@@ -203,10 +203,17 @@ export interface PedidoVideo {
 export interface KitVisual {
   clienteId: string;
   modo?: "Criar do zero" | "Evoluir identidade atual" | "Preservar identidade atual";
+  /** Direcionamento salvo para o Designer (lido a cada pedido de kit). */
+  direcionamento?: string;
+  /** Material oficial já existente (logo, manual, kit antigo): o Designer analisa e preenche o kit. */
+  arquivosMarca?: MidiaItem[];
+  /** Referências: só direção, nunca cópia. Arquivos enviados e links colados. */
+  refsArquivos?: MidiaItem[];
+  refsLinks?: string[];
   referencias?: string; manter?: string; evitar?: string;
   essencia?: string; personalidade?: string; posicionamento?: string; tom?: string; linguagem?: string;
   cores?: { hex: string; nome?: string; proporcao?: number }[]; hierarquiaCores?: string;
-  fontes?: { familia: string; pesos?: string; uso?: string }[]; escala?: string;
+  fontes?: { familia: string; pesos?: string; uso?: string; web?: string }[]; escala?: string;
   logoId?: string; conceitoLogo?: string; versoes?: string; protecao?: string; tamanhoMin?: string;
   elementos?: string; fotografia?: string;
   grade?: string; alinhamento?: string; quebras?: string; modelos?: string;

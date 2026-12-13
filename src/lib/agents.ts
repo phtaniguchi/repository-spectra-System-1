@@ -1,6 +1,6 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
-import { emptyPost, type Aprovacao, type Arquivo, type Briefing, type Post } from "./types";
+import { emptyPost, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -19,6 +19,11 @@ export interface AgentOutput {
   artes?: { id: string; nome: string; formato: string; html?: string }[];
   /** Post de onde veio o pedido de arte. */
   post_id?: string;
+  /** Kit visual proposto pelo Designer do Mac (só campos conhecidos, já conferidos no Mac). */
+  kit?: Partial<KitVisual>;
+  /** Arquivo da marca que o Designer identificou como logo. */
+  logo_id?: string;
+  uso_das_referencias?: { referencia: string; o_que_aproveitei?: string; como_ficou_proprio?: string }[];
 }
 
 const ERROS: Record<string, string> = {
@@ -71,6 +76,24 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
       await saveDoc("posts", post);
     }
     done.push(`${out.posts.length} post(s) no calendário`);
+  }
+
+  if (cid && a.tipo === "criar_kit_visual" && out.kit) {
+    // Preenche só os campos que o Designer decidiu; arquivos, links, direcionamento e o resto ficam como estão.
+    const lista = await listDocs<KitVisual>("kits_visuais", [["clienteId", cid]]);
+    const atual = lista[0];
+    const permitidos: (keyof KitVisual)[] = ["essencia", "personalidade", "posicionamento", "tom", "linguagem", "cores", "hierarquiaCores", "fontes", "escala",
+      "conceitoLogo", "versoes", "protecao", "tamanhoMin", "elementos", "fotografia", "grade", "alinhamento", "quebras", "modelos", "usosIncorretos", "observacoes"];
+    const patch: Partial<KitVisual> = {};
+    for (const campo of permitidos) if (out.kit[campo] !== undefined) (patch as Record<string, unknown>)[campo] = out.kit[campo];
+    if (out.logo_id && !atual?.logoId) patch.logoId = out.logo_id;
+    if (atual) await patchDoc<KitVisual>("kits_visuais", atual.id, patch);
+    else await saveDoc<KitVisual>("kits_visuais", { clienteId: cid, ...patch }, `${cid}-kit`);
+    done.push(`kit visual preenchido (${Object.keys(patch).length} campo(s))`);
+    if (out.artes?.length) {
+      for (const arte of out.artes) await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: `${arte.nome}.png`, tipo: "image/png", pasta: "Marca", assetId: arte.id, em: new Date().toISOString() });
+      done.push("prancha em Arquivos (Marca)");
+    }
   }
 
   if (cid && a.tipo === "criar_arte" && out.artes?.length) {
@@ -137,6 +160,7 @@ export const ACOES: Record<string, string> = {
   reescrever_com_feedback: "Reescrever com o ajuste do cliente",
   gerar_sistema_visual: "Propor sistema visual",
   criar_arte: "Criar arte (PNG)",
+  criar_kit_visual: "Criar kit visual",
   preparar_pedido: "Preparar pedido de edição",
   sugerir_otimizacao: "Sugerir otimização de campanha",
   ajustar_verba: "Ajustar verba de anúncio",

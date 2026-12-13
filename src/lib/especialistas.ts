@@ -40,7 +40,7 @@ export function useMacs() {
 export const TIPOS_MAC: Record<string, string[]> = {
   redator: ["escrever_post", "reescrever_com_feedback"],
   estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas"],
-  designer: ["criar_arte"],
+  designer: ["criar_arte", "criar_kit_visual"],
 };
 
 export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "cliente_id" | "tipo" | "titulo" | "instrucoes" | "prioridade"> & { entrada?: Record<string, unknown> }) {
@@ -94,4 +94,17 @@ export function diffLinhas(antes: string, depois: string): { t: "=" | "+" | "-";
   while (i < m) out.push({ t: "-", l: a[i++] });
   while (j < n) out.push({ t: "+", l: b[j++] });
   return out;
+}
+
+/** Pede ao Designer do Mac para analisar os arquivos da marca e montar o kit. Não duplica pedido que ainda está na fila. */
+export async function pedirKitVisual(clienteId: string, clienteNome: string, motivo: string, foco?: "logo" | "elementos") {
+  const { data } = await sb.from("demandas").select("id").eq("agente_id", "designer").eq("tipo", "criar_kit_visual")
+    .eq("cliente_id", clienteId).eq("status", "na_fila").limit(1);
+  if (data?.length) return false;
+  await pedirAoEspecialista({
+    agente_id: "designer", cliente_id: clienteId, tipo: "criar_kit_visual", prioridade: "normal",
+    titulo: `${foco === "logo" ? "Logo" : foco === "elementos" ? "Elementos" : "Kit visual"}: ${clienteNome}`,
+    instrucoes: motivo, entrada: foco ? { foco } : {},
+  });
+  return true;
 }

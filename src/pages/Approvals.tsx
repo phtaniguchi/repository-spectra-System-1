@@ -85,6 +85,19 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
               <span className="small muted">{x.nome}</span>
             </a>))}</div> : null}
+          {out.kit ? <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 8 }}>
+            <b>Kit visual proposto</b>
+            {out.kit.cores?.length ? <div className="row" style={{ gap: 8 }}>{out.kit.cores.map((x) => (
+              <div key={x.hex} className="col" style={{ gap: 2, alignItems: "center" }}><span style={{ width: 44, height: 44, borderRadius: 8, background: x.hex, border: "1px solid var(--line)" }} />
+                <span className="small">{x.hex}</span><span className="small muted">{x.nome}{x.proporcao != null ? ` · ${x.proporcao}%` : ""}</span></div>))}</div> : null}
+            {out.kit.fontes?.length ? <div className="small"><b>Fontes:</b> {out.kit.fontes.map((f) => `${f.familia}${f.web && f.web !== f.familia ? ` (no Google: ${f.web})` : ""}${f.uso ? ` — ${f.uso}` : ""}`).join(" · ")}</div> : null}
+            {(["essencia", "personalidade", "posicionamento", "tom", "conceitoLogo", "elementos", "fotografia", "observacoes"] as const).filter((cpo) => out.kit?.[cpo]).map((cpo) => (
+              <div key={cpo} className="small"><b>{({ essencia: "Essência", personalidade: "Personalidade", posicionamento: "Posicionamento", tom: "Tom de voz", conceitoLogo: "Logo", elementos: "Elementos", fotografia: "Fotografia", observacoes: "A validar" })[cpo]}:</b> {String(out.kit?.[cpo])}</div>))}
+            {out.kit.usosIncorretos?.length ? <div className="small"><b>Usos incorretos:</b> {out.kit.usosIncorretos.join("; ")}</div> : null}
+            {out.logo_id && <div className="small row"><b>Logo identificado:</b><img src={blobUrl(out.logo_id)} alt="Logo identificado" style={{ height: 36, background: "#fff" }} /></div>}
+            {out.uso_das_referencias?.length ? <div className="small"><b>Como usou as referências (só direção):</b><ul style={{ margin: "4px 0 0" }}>{out.uso_das_referencias.map((r, i) => <li key={i}>{r.referencia}: {r.o_que_aproveitei} → {r.como_ficou_proprio}</li>)}</ul></div> : null}
+            <span className="small muted">Ao aprovar, estes campos entram no kit do cliente (aba Visual); o resto do kit fica como está.</span>
+          </div> : null}
           {out.posts?.length ? <div className="col">{out.posts.map((p, i) => (
             <div key={i} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
               <div className="row small muted">{fmtDay(p.data)} · {p.hora} · {p.canal} · {p.formato}</div><b>{p.titulo}</b>

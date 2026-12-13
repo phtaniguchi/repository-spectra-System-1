@@ -26,7 +26,7 @@ AVISOS=0
 sincronizar() {
   local pasta="$1" alvo="$2" base="$2/.instalado" rel
   mkdir -p "$base"
-  { (cd "$pasta" && find . -type f) ; (cd "$alvo" && find . -type f -not -path "./.git/*" -not -path "./.instalado/*"); } \
+  { (cd "$pasta" && find . -type f) ; (cd "$alvo" && find . -type f -not -path "./.git/*" -not -path "./.instalado/*" -not -path "./.referencias/*"); } \
     | sed 's#^\./##' | grep -v -x -e "aprendizados.md" -e "propostas-de-habilidade.md" -e ".gitignore" | grep -v -e "\.DS_Store$" -e "\.do-repositorio$" | sort -u |
   while IFS= read -r rel; do
     local r="$pasta/$rel" m="$alvo/$rel" b="$base/$rel"
@@ -64,6 +64,7 @@ for pasta in "$ORIGEM"/agentes/*/; do
   [ -f "$alvo/aprendizados.md" ] || { [ -f "$pasta/aprendizados.md" ] && cp "$pasta/aprendizados.md" "$alvo/"; }
   sincronizar "$pasta" "$alvo"
   grep -qx ".instalado/" "$alvo/.gitignore" 2>/dev/null || printf '.instalado/\n*.do-repositorio\n' >> "$alvo/.gitignore"
+  grep -qx ".referencias/" "$alvo/.gitignore" 2>/dev/null || printf '.referencias/\n' >> "$alvo/.gitignore"
   if [ ! -d "$alvo/.git" ]; then git -C "$alvo" init -q; fi
   git -C "$alvo" config user.name "Especialista $nome"
   git -C "$alvo" config user.email "especialista@spectra.local"
