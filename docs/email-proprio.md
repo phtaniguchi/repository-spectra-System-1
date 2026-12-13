@@ -41,3 +41,12 @@ site da plataforma na virada oficial.
    abre a tela "Crie sua senha nova". Não criar contas de teste.
 
 Depois de ligado, avisar o Claude para conferir e atualizar o HANDOFF.
+
+## Receber e-mail: contato@aceleradoraspectra.com.br
+Ligado em 13/12/2026 pelo **Email Routing da Cloudflare** (gratuito): o que chega em `contato@` é encaminhado para o
+e-mail pessoal do Pedro (destino verificado na Cloudflare; o endereço não fica neste repositório público).
+- DNS: 3 registros MX `route1/2/3.mx.cloudflare.net`, TXT `cf2024-1._domainkey` (DKIM da Cloudflare) e o SPF da raiz
+  trocado de `v=spf1 -all` para `v=spf1 include:_spf.mx.cloudflare.net ~all`.
+- O envio pelo Resend não depende desse SPF (usa o DKIM `resend._domainkey` e o subdomínio `send`).
+- Qualquer outro endereço do domínio é descartado (regra "Catch-all → Drop").
+- `contato@` é o e-mail citado nas páginas de privacidade, termos e exclusão de dados (exigidas pela Meta).
