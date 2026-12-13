@@ -139,7 +139,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
 
 > **Ordem combinada com o Pedro (13/12/2026):** (a) ~~religar no Mac os botões que ainda usam a IA paga~~ feito;
-> (b) ~~permissões por área~~ feito (migração `20261213042506_v2_permissoes_por_area.sql`, funções `acesso`, `acesso_completo`, `acesso_cliente_arquivos`; portal em `src/lib/acesso.ts`); (c) ~~agendador no servidor~~ feito; (d) e-mail próprio (preparado; falta o domínio). **Depois, lembrar o Pedro** de fazer:
+> (b) ~~permissões por área~~ feito (migração `20261213042506_v2_permissoes_por_area.sql`, funções `acesso`, `acesso_completo`, `acesso_cliente_arquivos`; portal em `src/lib/acesso.ts`); (c) ~~agendador no servidor~~ feito; (d) e-mail próprio (preparado; domínio comprado, falta ligar o Resend). **Depois, lembrar o Pedro** de fazer:
 > "para crescer" (Meta, atendimento/comercial, Fase 5), a virada oficial (item 8) e os menores (item 7).
 
 1. **Testar os agentes de verdade** com 1–2 clientes reais e calibrar prompts e autonomia.
@@ -153,8 +153,8 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    Analista → Estrategista → ajuste). Exige app da Meta com permissões aprovadas — começar o pedido cedo.
    Hoje os botões aparecem desativados em `src/pages/client/Social.tsx`.
 4. **E-mail próprio (SMTP)** — preparado, esperando domínio: modelos em português com a marca em
-   `supabase/templates/` e passo a passo em `docs/email-proprio.md` (Resend + SMTP do Supabase). A Spectra ainda
-   não tem domínio; quando tiver, o Pedro segue o passo a passo e o Claude confere. Até lá, o envio padrão do
+   `supabase/templates/` e passo a passo em `docs/email-proprio.md` (Resend + SMTP do Supabase). Domínio comprado em 13/12/2026:
+   `aceleradoraspectra.com.br` (Registro.br); o Pedro segue o passo a passo e o Claude confere. Até lá, o envio padrão do
    Supabase só entrega para quem é da equipe do projeto no Supabase.
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
    visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.

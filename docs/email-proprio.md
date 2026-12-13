@@ -4,22 +4,25 @@ Hoje os e-mails da plataforma (confirmação de cadastro e "Esqueci minha senha"
 remetente genérico, poucos envios por hora e, no plano gratuito, entrega só para quem é da equipe do projeto no
 Supabase. Com o e-mail próprio, eles saem de um endereço da Spectra, com a marca e em português.
 
-**Falta um domínio.** Sem domínio verificado, o Resend só entrega para o dono da conta. Quando a Spectra tiver um
-domínio (ex.: registrar um `.com.br` no Registro.br), siga os passos abaixo. O mesmo domínio serve para o site
-da plataforma na virada oficial.
+**Domínio:** `aceleradoraspectra.com.br` (comprado em 13/12/2026 no Registro.br). O mesmo domínio serve para o
+site da plataforma na virada oficial.
 
 ## Passo a passo (feito pelo Pedro)
 
-1. **Domínio** — registrar o domínio (Registro.br ou Cloudflare). Se possível, usar a Cloudflare para o DNS:
-   ela já hospeda a plataforma.
+1. **DNS na Cloudflare** — a plataforma roda na Cloudflare, e para ela usar o domínio o DNS precisa estar lá.
+   Cloudflare → Add a domain → `aceleradoraspectra.com.br` → plano Free. Ela mostra 2 servidores de nome
+   (`…ns.cloudflare.com`). No Registro.br: domínio → DNS → "Alterar servidores DNS" → colar os dois. A troca leva
+   de minutos a algumas horas; a Cloudflare avisa por e-mail quando o domínio estiver ativo.
 2. **Conta no Resend** — criar em resend.com (gratuito até 3.000 e-mails por mês, 100 por dia).
-3. **Verificar o domínio** — no Resend: Domains → Add domain → usar um subdomínio de envio, por exemplo
-   `envio.seudominio.com.br`. O Resend mostra 3 registros de DNS (MX, TXT/SPF e TXT/DKIM): copiar cada um no
-   painel de DNS e esperar o "Verified".
+3. **Verificar o domínio** — no Resend: Domains → Add domain → `aceleradoraspectra.com.br`, região São Paulo
+   (sa-east-1) se aparecer. O Resend mostra os registros de DNS (DKIM, e MX e SPF no subdomínio `send`).
+   Com o DNS já na Cloudflare, o Resend oferece o botão de configurar sozinho na Cloudflare; senão, copiar cada
+   registro em Cloudflare → DNS → Records (nos registros, deixar a nuvem laranja **desligada**, "DNS only").
+   Esperar o "Verified". Não mexe em nenhuma caixa de e-mail futura do domínio.
 4. **Chave** — no Resend: API Keys → Create (permissão "Sending access", só para esse domínio). Copiar a chave.
    **Ela é uma senha:** não mandar no chat, não colocar no repositório.
 5. **Ligar no Supabase** — painel do projeto → Authentication → Emails → SMTP Settings → Enable custom SMTP:
-   - Sender email: `nao-responda@envio.seudominio.com.br`
+   - Sender email: `nao-responda@aceleradoraspectra.com.br`
    - Sender name: `Spectra Workspace`
    - Host: `smtp.resend.com` · Port: `465` · Username: `resend` · Password: a chave do passo 4
 6. **Limite** — Authentication → Rate Limits → "Rate limit for sending emails": subir para 30 por hora.
