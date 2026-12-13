@@ -44,8 +44,7 @@ export default function Conectar() {
           {ativas.map((c, i) => <div key={i} className="row" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}><CheckCircle2 size={18} color="var(--ok, #2f7d5b)" /><b className="grow">{c.rede === "instagram" ? <Instagram size={14} /> : <Facebook size={14} />} {c.usuario ? `@${c.usuario}` : c.nome}</b><span className="small muted">conectada</span></div>)}
           <button className="btn primary" disabled={!!indo} onClick={() => ir("facebook")}><Facebook size={16} />{indo === "facebook" ? "Abrindo o Facebook…" : "Conectar pelo Facebook"}</button>
           <span className="small muted">Use esta opção se o seu Instagram está ligado a uma página do Facebook. Na tela do Facebook, marque a página e o Instagram da sua marca.</span>
-          <button className="btn" disabled={!!indo} onClick={() => ir("instagram")}><Instagram size={16} />{indo === "instagram" ? "Abrindo o Instagram…" : "Conectar pelo Instagram"}</button>
-          <span className="small muted">Para contas comerciais ou de criador do Instagram sem página do Facebook.</span>
+          <span className="small muted">Seu Instagram não está ligado a uma página do Facebook? Fale com a equipe da Spectra: a conexão direta pelo Instagram chega em breve.</span>
           <span className="small muted">Dúvidas sobre os dados? Veja a <a href="/privacidade">política de privacidade</a>.</span>
         </section>
       </main>

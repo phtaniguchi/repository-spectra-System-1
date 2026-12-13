@@ -149,9 +149,24 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    o próximo passo nasce quando o anterior é entregue (gatilho em `demandas`), com `resultado_do_passo_anterior`.
    "Executar agora" = `automacao_executar`; CRM = `automacoes_evento`; ajuste no portal = gatilho em `post_conversa`.
    Passos de agentes fora do Mac (SDR, Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
-3. **Conexão com a Meta** (Instagram/Facebook): publicar posts aprovados, ler métricas e anúncios (ciclo de performance:
-   Analista → Estrategista → ajuste). Exige app da Meta com permissões aprovadas — começar o pedido cedo.
-   Hoje os botões aparecem desativados em `src/pages/client/Social.tsx`.
+3. **Conexão com a Meta** (Instagram/Facebook) — **parte 1 (conectar) feita em 13/12/2026**, testada com a conta do Pedro
+   (página Agência Spectra + @spectra_aceleradora conectadas). Modelo igual ao do PodePostar: cada cliente conecta
+   a própria conta (nem todos estão no portfólio da Spectra).
+   - App da Meta **Spectra Workspace** (ID 4236329296656936, portfólio "Agência Spectra"), em **modo de desenvolvimento**:
+     só funciona com contas que têm papel no app até a Meta aprovar (App Review + verificação da empresa com CNPJ).
+     Retorno do login: `https://lqlnsbnafbccyesdaqhj.supabase.co/functions/v1/meta-oauth`. Políticas em
+     `/privacidade`, `/termos`, `/exclusao-de-dados` (arquivos em `public/`, no ar quando chegarem à `main`).
+   - Segredos da função: `META_APP_ID`, `META_APP_SECRET` (o Pedro cola; nunca no repositório).
+   - Fluxo: aba Redes → Via Facebook → login da Meta → função `meta-oauth` troca o código por chaves de longa duração
+     → janela "Escolha as contas" (um login traz as páginas de todos os clientes que a pessoa administra; marca-se só
+     as deste cliente, o resto é descartado). Link público `/conectar/<token do portal>` para o próprio cliente conectar.
+   - Banco (migração `20261213231108_v2_conexao_meta`): `meta_conexoes` e `meta_historico` (a equipe lê),
+     `meta_tokens` e `meta_oauth_estados` (ninguém lê pela tela; só o servidor).
+   - **Via Instagram (sem página)**: em breve. Apps novos da Meta não têm mais o login próprio do Instagram; precisa
+     do "login unificado" (configuração do Login do Facebook para Empresas). A função já tem o código antigo do
+     Instagram, que precisa ser adaptado.
+   - Próximas partes: leitura diária de métricas para o Analista; publicação dos posts aprovados (só depois da fila
+     de aprovação + Revisor de compliance; testar primeiro no Instagram da Spectra); pedido de análise à Meta.
 4. ~~**E-mail próprio (SMTP)**~~ — ligado em 13/12/2026: domínio `aceleradoraspectra.com.br` (Registro.br, DNS na
    Cloudflare), Resend verificado (região São Paulo), SMTP do Supabase com remetente
    `nao-responda@aceleradoraspectra.com.br`, limite de 30 e-mails/hora e os 5 modelos de `supabase/templates/`

@@ -89,11 +89,11 @@ function ContasMeta({ clienteId }: { clienteId: string }) {
       {!ativas.length && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 10 }}><b className="grow">Nenhuma conta conectada <span className="small" style={{ fontWeight: 400, color: "var(--amber-ink)" }}>· publicação manual e relatórios sem números reais</span></b></div>}
       <div className="row">
         <button className="btn sm" disabled={!!indo} onClick={() => ir("facebook")}><Facebook size={14} />{indo === "facebook" ? "Abrindo…" : "Via Facebook"}</button>
-        <button className="btn sm" disabled={!!indo} onClick={() => ir("instagram")}><Instagram size={14} />{indo === "instagram" ? "Abrindo…" : "Via Instagram"}</button>
+        <button className="btn sm" disabled title="A Meta mudou o login só pelo Instagram para apps novos; estamos adaptando."><Instagram size={14} />Via Instagram · em breve</button>
         <span className="grow" />
         <button className="btn sm" disabled={portal === undefined} onClick={copiarLink}><Copy size={14} />Link para o cliente conectar</button>
       </div>
-      <span className="small muted"><b>Via Facebook</b>: entra quem administra a página (traz a página e o Instagram ligado a ela). <b>Via Instagram</b>: para contas profissionais sem página. Enquanto a Meta não aprova o app, só funciona com contas de quem tem papel no app da Spectra.</span>
+      <span className="small muted"><b>Via Facebook</b>: entra quem administra a página (traz a página e o Instagram ligado a ela). <b>Via Instagram</b> (em breve): para contas profissionais sem página. Enquanto a Meta não aprova o app, só funciona com contas de quem tem papel no app da Spectra.</span>
       <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setVerHist((v) => !v)}>{verHist ? "Esconder histórico" : `Histórico de conexões (${historico.length})`}</button>
       {verHist && (historico.length ? historico.map((h) => (
         <div key={h.id} className="row small" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
