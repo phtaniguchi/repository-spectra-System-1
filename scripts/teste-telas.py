@@ -34,7 +34,9 @@ kit={"id":"c1-kit","data":{"clienteId":"c1","modo":"Preservar identidade atual",
 chaves=[{"id":"k1","nome":"Mac do Pedro","ativo":True,"criado_em":"2026-12-10T12:00:00Z"}]
 autos=[{"id":"au1","nome":"Onboarding","descricao":"d","gatilho":{"tipo":"oportunidade_ganha"},"passos":[{"agente_id":"estrategista","acao":"gerar_briefing","autonomia":"aprovar"}],"ativo":False,"ultima_execucao":None,"execucoes":0}]
 TAB={"profiles":[{"id":uid,"email":"equipe@exemplo.test","nome":"Pedro","papel":"admin","suspenso":False,"permissoes":None}],"clientes":[cli,cli2],"posts":[post],"tarefas":[tarefa],"grupos_tarefa":grupos,"oportunidades":[opp],
- "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves,"propostas_habilidade":propostas,"kits_visuais":[kit]}
+ "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves,"propostas_habilidade":propostas,"kits_visuais":[kit],"config":[{"id":"pastas-c1","data":{"clienteId":"c1","pastas":["Campanha de Natal"]}}],
+ "arquivos":[{"id":"ar1","data":{"clienteId":"c1","nome":"natal.png","tipo":"image/png","pasta":"Campanha de Natal","assetId":"natal.png","em":"2026-12-09T20:00:00Z"}}],
+ "captacoes":[{"id":"cp1","data":{"clienteId":"c1","nome":"Gravação dezembro","brutos":[],"editados":[],"status":"Organizando","em":"2026-12-09T20:00:00Z"}}]}
 def handle(route):
     url=route.request.url
     if "/auth/v1/user" in url: return route.fulfill(json=user)

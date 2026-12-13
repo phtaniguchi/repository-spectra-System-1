@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ExternalLink, FolderPlus, Upload, X } from "lucide-react";
+import { ExternalLink, FolderPlus, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
@@ -31,6 +31,8 @@ export default function Files() {
   const [nome, setNome] = useState("");
   const [ren, setRen] = useState<Doc<Arquivo> | null>(null);
   const [del, setDel] = useState<string[] | null>(null);
+  const [delPasta, setDelPasta] = useState<string | null>(null);
+  const [delCap, setDelCap] = useState<Doc<Captacao> | null>(null);
   const list = useMemo(() => arquivos.filter((a) => !pasta || a.pasta === pasta).filter((a) => !q || a.nome.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (b.em ?? "").localeCompare(a.em ?? "")), [arquivos, pasta, q]);
 
@@ -53,6 +55,7 @@ export default function Files() {
   };
   const criarPasta = async () => {
     if (!nome.trim()) return;
+    if (novaPasta === "final" && pastas.some((p) => p.toLowerCase() === nome.trim().toLowerCase())) { toast("Já existe uma pasta com esse nome."); return; }
     try {
       if (novaPasta === "final") {
         const atual = await getDoc<{ pastas?: string[] }>("config", `pastas-${cid}`);
@@ -60,6 +63,24 @@ export default function Files() {
       } else await saveDoc<Captacao>("captacoes", { clienteId: cid, nome: nome.trim(), brutos: [], editados: [], status: "Organizando", em: new Date().toISOString() });
       setNome(""); setNovaPasta(null); toast("Pasta criada.");
     } catch (e) { toast(errMsg(e)); }
+  };
+  /** Só pastas criadas pela equipe saem; as padrão ficam. Os arquivos da pasta vão para "Novos arquivos" (nada é apagado). */
+  const excluirPasta = async (nomePasta: string) => {
+    if (PADRAO.includes(nomePasta) || !extras.includes(nomePasta)) { setDelPasta(null); return; }
+    try {
+      const dentro = arquivos.filter((a) => a.pasta === nomePasta);
+      for (const a of dentro) await patchDoc<Arquivo>("arquivos", a.id, { pasta: "Novos arquivos" });
+      const atual = await getDoc<{ pastas?: string[] }>("config", `pastas-${cid}`);
+      await saveDoc("config", { clienteId: cid, pastas: (atual?.pastas ?? []).filter((x) => x !== nomePasta) }, `pastas-${cid}`);
+      if (pasta === nomePasta) setPasta("");
+      toast(dentro.length ? `Pasta excluída. ${dentro.length} arquivo(s) foram para "Novos arquivos".` : "Pasta excluída.");
+    } catch (e) { toast(errMsg(e)); } finally { setDelPasta(null); }
+  };
+  const excluirCaptacao = async (c: Doc<Captacao>) => {
+    try {
+      if (c.brutos.length || c.editados.length) { toast("Essa pasta de captação tem material; ela não pode ser excluída."); return; }
+      await deleteDoc("captacoes", c.id); toast("Pasta de captação excluída.");
+    } catch (e) { toast(errMsg(e)); } finally { setDelCap(null); }
   };
   const capUpload = async (c: Doc<Captacao>, files: FileList | null, campo: "brutos" | "editados") => {
     if (!files) return;
@@ -99,8 +120,11 @@ export default function Files() {
               <label className="btn primary" style={{ cursor: "pointer" }}><Upload size={16} />Enviar arquivos<input type="file" hidden multiple onChange={(e) => enviar(e.target.files, pasta || "Novos arquivos")} /></label></div>
             <div className="grid g7">
               <button onClick={() => setPasta("")} className="col" style={{ alignItems: "flex-start", gap: 2, borderRadius: 14, padding: 12, cursor: "pointer", background: !pasta ? "var(--ink)" : "var(--soft)", color: !pasta ? "#fff" : "var(--text)", border: "1px solid var(--line)" }}><b className="small">Todos</b><span className="small">{arquivos.length} arquivo(s)</span></button>
-              {pastas.map((p) => { const n = arquivos.filter((a) => a.pasta === p).length; return (
-                <button key={p} onClick={() => setPasta(p)} className="col" style={{ alignItems: "flex-start", gap: 2, borderRadius: 14, padding: 12, cursor: "pointer", background: pasta === p ? "var(--ink)" : p === "Novos arquivos" && n ? "#fff8e8" : "var(--soft)", color: pasta === p ? "#fff" : "var(--text)", border: "1px solid var(--line)" }}><b className="small">{p}</b><span className="small">{n} arquivo(s)</span></button>); })}
+              {pastas.map((p) => { const n = arquivos.filter((a) => a.pasta === p).length; const criada = !PADRAO.includes(p); return (
+                <div key={p} style={{ position: "relative", display: "flex" }}>
+                  <button onClick={() => setPasta(p)} className="col" style={{ flex: 1, alignItems: "flex-start", gap: 2, borderRadius: 14, padding: 12, paddingRight: criada ? 40 : 12, cursor: "pointer", background: pasta === p ? "var(--ink)" : p === "Novos arquivos" && n ? "#fff8e8" : "var(--soft)", color: pasta === p ? "#fff" : "var(--text)", border: "1px solid var(--line)" }}><b className="small">{p}</b><span className="small">{n} arquivo(s)</span></button>
+                  {criada && <button className="btn sm icon" aria-label={`Excluir a pasta ${p}`} title="Excluir pasta" onClick={() => setDelPasta(p)} style={{ position: "absolute", top: 8, right: 8 }}><Trash2 size={14} /></button>}
+                </div>); })}
             </div>
             <div className="row"><input className="in" style={{ flex: "1 1 240px", width: "auto" }} aria-label="Buscar arquivos" placeholder="Buscar arquivo…" value={q} onChange={(e) => setQ(e.target.value)} />
               <label className="row small"><input type="checkbox" checked={!!list.length && list.every((a) => sel.includes(a.id))} onChange={(e) => setSel(e.target.checked ? list.map((a) => a.id) : [])} />Selecionar itens exibidos</label></div>
@@ -126,7 +150,8 @@ export default function Files() {
             {caps.map((c) => (
               <div key={c.id} className="card soft" style={{ padding: 14 }}>
                 <div className="row"><b className="grow">{c.nome}</b><span className="small muted">{fmtDateTime(c.em)}</span>
-                  <select className="sel" style={{ width: 170, minHeight: 34 }} aria-label="Situação da captação" value={c.status ?? "Organizando"} onChange={(e) => status(c, e.target.value as Captacao["status"])}><option>Organizando</option><option>Com o editor</option><option>Em revisão</option></select></div>
+                  <select className="sel" style={{ width: 170, minHeight: 34 }} aria-label="Situação da captação" value={c.status ?? "Organizando"} onChange={(e) => status(c, e.target.value as Captacao["status"])}><option>Organizando</option><option>Com o editor</option><option>Em revisão</option></select>
+                  <button className="btn sm icon" aria-label={`Excluir a pasta de captação ${c.nome}`} disabled={!!(c.brutos.length || c.editados.length)} title={c.brutos.length || c.editados.length ? "Só dá para excluir pasta de captação vazia" : "Excluir pasta"} onClick={() => setDelCap(c)}><Trash2 size={14} /></button></div>
                 <div className="grid g2">
                   {(["brutos", "editados"] as const).map((campo) => (
                     <div key={campo} className="col" style={{ background: "#fff", borderRadius: 12, padding: 10 }}>
@@ -144,6 +169,8 @@ export default function Files() {
         <Field label="Nome da pasta"><input className="in" value={nome} onChange={(e) => setNome(e.target.value)} /></Field></Modal>}
       {ren && <Modal title="Renomear arquivo" onClose={() => setRen(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setRen(null)}>Cancelar</button><button className="btn dark" onClick={async () => { await patchDoc<Arquivo>("arquivos", ren.id, { nome }); setRen(null); toast("Arquivo renomeado."); }}>Salvar</button></>}>
         <Field label="Nome"><input className="in" value={nome} onChange={(e) => setNome(e.target.value)} /></Field></Modal>}
+      {delPasta && <Confirm danger text={`Excluir a pasta "${delPasta}"?${((n) => n === 1 ? ' O arquivo dela vai para "Novos arquivos" (não é apagado).' : n ? ` Os ${n} arquivos dela vão para "Novos arquivos" (não são apagados).` : "")(arquivos.filter((a) => a.pasta === delPasta).length)}`} yes="Excluir pasta" onNo={() => setDelPasta(null)} onYes={() => excluirPasta(delPasta)} />}
+      {delCap && <Confirm danger text={`Excluir a pasta de captação "${delCap.nome}"?`} yes="Excluir pasta" onNo={() => setDelCap(null)} onYes={() => excluirCaptacao(delCap)} />}
       {del && <Confirm danger text={`Excluir ${del.length} arquivo(s)? Não dá para desfazer.`} yes="Excluir" onNo={() => setDel(null)} onYes={() => excluir(del)} />}
     </main>
   );
