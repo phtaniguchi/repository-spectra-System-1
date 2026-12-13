@@ -47,13 +47,12 @@ Segredos da função (Supabase → Edge Functions → Secrets):
 
 ## Acesso
 
+No ar em **https://aceleradoraspectra.com.br** (Cloudflare, publica sozinho a cada envio à `main`).
 O primeiro cadastro vira administrador; os seguintes ficam pendentes até serem aprovados em **Equipe**.
 
 ## Ainda não ligado (honesto)
 
 - Conexão oficial com Meta (Instagram/Facebook) para publicar e ler métricas — botões aparecem desativados.
-- Gatilhos por agenda/portal das automações precisam de um agendador no servidor; hoje rodam por evento no app ou em "Executar agora".
-- Permissões por área são salvas, mas ainda não restringem o acesso.
 - Fila do editor de vídeo ainda não está ligada ao app do Mac.
 - 4 recompensas do jogo marcadas "em breve" ainda não contam sozinhas.
-- Dados do app antigo (workers.dev) não foram migrados.
+- Dados do app antigo (worker `aceleradoraspectra`, hoje desligado) não foram migrados.

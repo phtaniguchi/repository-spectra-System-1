@@ -8,8 +8,9 @@ export const sb = createClient(SUPA_URL, SUPA_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 });
 
+// Arquivo do bucket "midias" pelo id; um endereço completo (ex.: foto de perfil da Meta) passa direto.
 export const blobUrl = (id?: string | null) =>
-  id ? `${SUPA_URL}/storage/v1/object/public/midias/${encodeURIComponent(id)}` : "";
+  !id ? "" : /^https?:\/\//.test(id) ? id : `${SUPA_URL}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "").slice(0, 20);

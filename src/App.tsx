@@ -33,6 +33,7 @@ const Margin = lazy(() => import("@/pages/Margin"));
 const Game = lazy(() => import("@/pages/Game"));
 const Team = lazy(() => import("@/pages/Team"));
 const Portal = lazy(() => import("@/pages/Portal"));
+const Conectar = lazy(() => import("@/pages/Conectar"));
 
 function Gate() {
   const { session, me, loading, recovery } = useAuth();
@@ -85,6 +86,7 @@ export default function App() {
     <ToastProvider>
       <Routes>
         <Route path="/p/:token" element={<Suspense fallback={<div className="loading">Abrindo seu universo…</div>}><Portal /></Suspense>} />
+        <Route path="/conectar/:token" element={<Suspense fallback={<div className="loading">Carregando…</div>}><Conectar /></Suspense>} />
         <Route path="*" element={<AuthProvider><Gate /></AuthProvider>} />
       </Routes>
     </ToastProvider>

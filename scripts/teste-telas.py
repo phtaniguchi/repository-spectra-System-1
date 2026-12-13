@@ -37,11 +37,17 @@ TAB={"profiles":[{"id":uid,"email":"equipe@exemplo.test","nome":"Pedro","papel":
  "agentes":agentes,"aprovacoes":aprov,"agente_execucoes":execs,"automacoes":autos,"xp_eventos":[{"id":"x1","user_id":uid,"tipo":"aprovar","pontos":5,"ref":None,"cliente_id":None,"criado_em":"2026-12-09T20:00:00Z"}],"marca_memoria":[],"demandas":demandas,"especialistas_batimento":batimento,"especialistas_chaves":chaves,"propostas_habilidade":propostas,"kits_visuais":[kit],"config":[{"id":"pastas-c1","data":{"clienteId":"c1","pastas":["Campanha de Natal"]}}],
  "arquivos":[{"id":"ar1","data":{"clienteId":"c1","nome":"natal.png","tipo":"image/png","pasta":"Campanha de Natal","assetId":"natal.png","em":"2026-12-09T20:00:00Z"}}],
  "captacoes":[{"id":"cp1","data":{"clienteId":"c1","nome":"Gravação dezembro","brutos":[],"editados":[],"status":"Organizando","em":"2026-12-09T20:00:00Z"}}]}
+TAB["meta_conexoes"]=[{"id":"mc1","cliente_id":"c1","rede":"instagram","via":"facebook","conta_id":"20","nome":"Spectra","usuario":"spectra_aceleradora","foto_url":None,"pagina_id":"10","status":"ativa","token_expira_em":None,"pelo_cliente":False,"conectado_em":agora},
+ {"id":"mc2","cliente_id":"c1","rede":"facebook","via":"facebook","conta_id":"10","nome":"Spectra Aceleradora","usuario":None,"foto_url":None,"pagina_id":None,"status":"expirada","token_expira_em":"2026-12-01T00:00:00Z","pelo_cliente":True,"conectado_em":agora}]
+TAB["meta_historico"]=[{"id":"h1","rede":"instagram","conta":"spectra_aceleradora","evento":"conectado","detalhe":"via Facebook","pelo_cliente":False,"em":agora}]
+TAB["portal_acessos"]=[{"token":"tok","ativo":True}]
+RPC={"meta_candidatas":{"cliente_id":"c1","cliente":"Spectra","via":"facebook","status":"autorizado","contas":[{"id":"fb:10","rede":"facebook","conta_id":"10","nome":"Spectra Aceleradora","ja_ligada":True},{"id":"ig:20","rede":"instagram","conta_id":"20","nome":"Spectra","usuario":"spectra_aceleradora","pagina_id":"10","ja_ligada":False},{"id":"fb:99","rede":"facebook","conta_id":"99","nome":"Outro cliente","ja_ligada":False}]},
+ "meta_conectar_dados":{"cliente":{"id":"c1","nome":"Spectra"},"conexoes":[{"rede":"instagram","usuario":"spectra_aceleradora","status":"ativa"}]}}
 def handle(route):
     url=route.request.url
     if "/auth/v1/user" in url: return route.fulfill(json=user)
     if "/auth/v1/" in url: return route.fulfill(json=sess)
-    if "/rest/v1/rpc/" in url: return route.fulfill(json=None)
+    if "/rest/v1/rpc/" in url: return route.fulfill(json=RPC.get(url.split("/rpc/")[1].split("?")[0]))
     if "/rest/v1/" in url:
         t=url.split("/rest/v1/")[1].split("?")[0]
         rows=TAB.get(t,[])
