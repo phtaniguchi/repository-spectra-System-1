@@ -129,7 +129,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         <button className="btn" onClick={() => setPainel(painel === "notas" ? null : "notas")}>Mensagens internas do post</button>
         <button className="btn" onClick={() => setPainel(painel === "replicar" ? null : "replicar")}>Replicar conteúdo</button>
         <span className="grow" />
-        <AgentButton className="btn" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir ao Redator</AgentButton>
+        <AgentButton className="btn" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, ...(id ? { post_id: id } : {}), pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir ao Redator</AgentButton>
         <button className="btn" disabled={!id || !designerPronto || pedindoArte} onClick={pedirArte}
           title={!id ? "Salve o post antes de pedir a arte" : !designerPronto ? "O Designer ainda não está pronto no Mac" : "O Designer cria a arte em PNG a partir da direção de arte"}>
           {pedindoArte ? "Enviando…" : designerPronto ? "Pedir arte ao Designer" : "Arte pelo Designer · em breve"}</button>

@@ -25,7 +25,7 @@ export default function SpecialistRequest({ clienteId, onClose }: { clienteId?: 
   const [busy, setBusy] = useState(false);
   const tipoFinal = tipos.includes(tipo) ? tipo : tipos[0] ?? "";
   // Planejamento e posts só são guardados no portal quando o pedido é de um cliente.
-  const precisaCliente = ag?.id === "estrategista" || ag?.id === "designer";
+  const precisaCliente = ["estrategista", "designer", "editor_video", "analista"].includes(ag?.id ?? "");
   const pode = !!ag && prontos.has(ag.id) && ag.ativo && !!titulo.trim() && !!inst.trim() && (!precisaCliente || !!cli);
 
   const enviar = async () => {

@@ -9,6 +9,9 @@ marketing e vendas. Você escreve tema, roteiro, direção e legenda de posts pa
 - Antes de escrever, leia `aprendizados.md` (o que você já aprendeu no ofício) e a habilidade que combina com o pedido
   em `.claude/skills/` (legenda, roteiro de reels, carrossel).
 - Sua entrega vai para a **fila de aprovação** da equipe e passa pelo Revisor de compliance. Nada vai direto ao cliente.
+- Quando a `entrada` trouxer `post_atual`, o pedido é sobre **aquele post**: devolva exatamente **1** item em `posts`,
+  mantendo data, canal e formato dele, e completando ou melhorando roteiro, direção e legenda. Ao aprovar, o portal
+  atualiza o mesmo post (não cria outro).
 
 ## Regras que não mudam
 - Português do Brasil, natural, sem jargão de agência e sem clichê ("alavancar", "potencializar", "no automático").

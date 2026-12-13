@@ -4,7 +4,7 @@ import { sb } from "./supabase";
 import type { Aprovacao, Batimento, Demanda, PropostaHabilidade, StatusDemanda } from "./types";
 
 /** Ordem combinada com o Pedro: Redator → Estrategista → Designer. */
-export const ESPECIALISTAS = ["redator", "estrategista", "designer"];
+export const ESPECIALISTAS = ["redator", "estrategista", "designer", "gerente", "financeiro", "editor_video", "analista"];
 
 export const STATUS_DEMANDA: Record<StatusDemanda, [string, string]> = {
   na_fila: ["Na fila", "violet"],
@@ -39,9 +39,15 @@ export function useMacs() {
 /** Tarefas que cada especialista sabe fazer no Mac (as outras ações do agente seguem pela API). */
 export const TIPOS_MAC: Record<string, string[]> = {
   redator: ["escrever_post", "reescrever_com_feedback"],
-  estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas"],
+  estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas", "extrair_memoria"],
   designer: ["criar_arte", "criar_kit_visual"],
+  gerente: ["planejar_semana"],
+  financeiro: ["preparar_cobranca"],
+  editor_video: ["preparar_pedido"],
+  analista: ["analisar_resultados"],
 };
+/** Pedidos que o Mac faz: nunca vão para a IA paga. */
+export const rodaNoMac = (agente: string, acao: string) => (TIPOS_MAC[agente] ?? []).includes(acao);
 
 export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "cliente_id" | "tipo" | "titulo" | "instrucoes" | "prioridade"> & { entrada?: Record<string, unknown> }) {
   let entrada = d.entrada ?? {};

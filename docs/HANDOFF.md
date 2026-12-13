@@ -125,9 +125,23 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      e tarefa `criar_arte`. Portal: botão "Pedir arte ao Designer" no post; fila mostra as artes; aprovar → Arquivos
      ("A usar") + etapa Mídia do post. Observação: `--blink-settings=scriptEnabled=false` quebra o screenshot do
      headless shell; por isso a proteção é a CSP injetada.
+4b. **Kit visual, análise e botões no Mac (13/12/2026, verificador 1.5.0):**
+   - Designer faz `criar_kit_visual` (migração `20261213030718_v2_designer_kit_visual.sql`): arquivos da marca e
+     referências (arquivo e link) são baixados para `.referencias/<demanda>` na pasta do Designer (links viram foto
+     pelo navegador sem janela; rede local recusada) e apagados ao fim. Ao aprovar, preenche só os campos do kit.
+   - Estrategista devolve `materiais` em `gerar_analise`; ao aprovar, preenchem os campos vazios do Onboarding.
+   - `AgentButton` manda ao Mac tudo o que está em `TIPOS_MAC` (`rodaNoMac`). Novos especialistas: gerente
+     (planejar_semana), financeiro (preparar_cobranca), editor_video (preparar_pedido), analista
+     (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento, SDR e tráfego seguem pela IA paga.
+   - Pedido do Redator feito de dentro de um post (`post_id`) atualiza o mesmo post ao aprovar.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
+
+> **Ordem combinada com o Pedro (13/12/2026):** (a) ~~religar no Mac os botões que ainda usam a IA paga~~ feito;
+> (b) permissões por área; (c) agendador no servidor; (d) e-mail próprio. **Depois, lembrar o Pedro** de fazer:
+> "para crescer" (Meta, atendimento/comercial, Fase 5), a virada oficial (item 8) e os menores (item 7).
+
 1. **Testar os agentes de verdade** com 1–2 clientes reais e calibrar prompts e autonomia.
 2. **Agendador no servidor** — automações por data ("todo dia 20", "toda segunda") e por evento do portal hoje só
    rodam com o app aberto ou em "Executar agora" (`src/pages/agents/Automations.tsx`, `runPlaybooks` em `src/lib/agents.ts`).

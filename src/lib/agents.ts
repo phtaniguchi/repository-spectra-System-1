@@ -59,7 +59,19 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
     done.push(`${out.memorias.length} regra(s) no cérebro da marca`);
   }
 
-  if (cid && out.posts?.length && ["gerar_calendario", "escrever_post", "reescrever_com_feedback"].includes(a.tipo)) {
+  // Pedido feito de dentro de um post: atualiza esse post em vez de criar outro.
+  const alvo = out.post_id && out.posts?.length === 1 && a.tipo !== "gerar_calendario" ? await getDoc<Post>("posts", out.post_id) : null;
+  if (cid && alvo && out.posts) {
+    const p = out.posts[0];
+    const et = alvo.etapas;
+    await patchDoc<Post>("posts", out.post_id!, { etapas: {
+      ...et,
+      roteiro: p.roteiro ? { ...et.roteiro, texto: p.roteiro, status: "Em aprovação" } : et.roteiro,
+      direcao: p.direcao ? { ...et.direcao, texto: p.direcao, status: "Em aprovação" } : et.direcao,
+      legenda: p.legenda ? { ...et.legenda, texto: p.legenda, status: "Em aprovação" } : et.legenda,
+    } });
+    done.push("post atualizado");
+  } else if (cid && out.posts?.length && ["gerar_calendario", "escrever_post", "reescrever_com_feedback"].includes(a.tipo)) {
     for (const p of out.posts) {
       const base = emptyPost(cid, p.data);
       const post: Post = {

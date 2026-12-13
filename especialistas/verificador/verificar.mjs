@@ -12,7 +12,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSAO = "1.4.0";
+const VERSAO = "1.5.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const LOG = join(HOME, "logs", "verificador.log");
@@ -24,7 +24,7 @@ const KEYCHAIN_SERVICO = "spectra-especialistas";
 const MAX_POR_RODADA = 3;
 const LIMITE_CLAUDE_MS = 15 * 60 * 1000;
 // Especialistas prontos neste Mac (ordem combinada: Redator → Estrategista → Designer).
-const PRONTOS = (process.env.SPECTRA_ESPECIALISTAS ?? "redator,estrategista,designer").split(",").map((s) => s.trim()).filter(Boolean);
+const PRONTOS = (process.env.SPECTRA_ESPECIALISTAS ?? "redator,estrategista,designer,gerente,financeiro,editor_video,analista").split(",").map((s) => s.trim()).filter(Boolean);
 
 mkdirSync(join(HOME, "logs"), { recursive: true });
 function log(...partes) {
@@ -126,6 +126,11 @@ const ROTULOS = {
   gerar_analise: "Escrever a análise estratégica (habilidade analise)",
   buscar_datas: "Levantar as datas estratégicas (habilidade datas-comemorativas)",
   criar_arte: "Criar a(s) arte(s) em HTML (habilidades html-da-arte e arte-estatica ou carrossel-arte)",
+  extrair_memoria: "Tirar do briefing as regras da marca para o cérebro (habilidade memoria-da-marca)",
+  planejar_semana: "Planejar a semana da equipe (habilidade planejar-semana)",
+  preparar_cobranca: "Preparar as cobranças do mês (habilidade preparar-cobranca)",
+  preparar_pedido: "Completar o pedido de edição de vídeo (habilidade pedido-de-edicao)",
+  analisar_resultados: "Montar o relatório de resultados (habilidade relatorio-resultados)",
   criar_kit_visual: "Analisar a identidade existente e criar o kit visual (habilidade kit-visual; formato de resposta dela)",
 };
 
@@ -539,6 +544,9 @@ async function atenderPedido(chave, bin, d, chrome, arquivos) {
     return "erro";
   }
   const { aprendizados_oficio, proposta_habilidade, sugestao_habilidade, ...conteudo } = saida;
+
+  // Pedido feito de dentro de um post: a entrega volta para o mesmo post.
+  if (d.agente_id === "redator" && typeof d.entrada?.post_id === "string") conteudo.post_id = d.entrada.post_id;
 
   if (d.tipo === "gerar_analise") {
     const mat = limparMateriais(conteudo.materiais);
