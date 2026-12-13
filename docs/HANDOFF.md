@@ -139,13 +139,16 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
 
 > **Ordem combinada com o Pedro (13/12/2026):** (a) ~~religar no Mac os botões que ainda usam a IA paga~~ feito;
-> (b) ~~permissões por área~~ feito (migração `20261213042506_v2_permissoes_por_area.sql`, funções `acesso`, `acesso_completo`, `acesso_cliente_arquivos`; portal em `src/lib/acesso.ts`); (c) agendador no servidor; (d) e-mail próprio. **Depois, lembrar o Pedro** de fazer:
+> (b) ~~permissões por área~~ feito (migração `20261213042506_v2_permissoes_por_area.sql`, funções `acesso`, `acesso_completo`, `acesso_cliente_arquivos`; portal em `src/lib/acesso.ts`); (c) ~~agendador no servidor~~ feito; (d) e-mail próprio. **Depois, lembrar o Pedro** de fazer:
 > "para crescer" (Meta, atendimento/comercial, Fase 5), a virada oficial (item 8) e os menores (item 7).
 
 1. **Testar os agentes de verdade** com 1–2 clientes reais e calibrar prompts e autonomia.
-2. **Agendador no servidor** — automações por data ("todo dia 20", "toda segunda") e por evento do portal hoje só
-   rodam com o app aberto ou em "Executar agora" (`src/pages/agents/Automations.tsx`, `runPlaybooks` em `src/lib/agents.ts`).
-   Opções: `pg_cron` + função, ou Cron Trigger da Cloudflare.
+2. ~~**Agendador no servidor**~~ feito (migração `20261213044152_v2_agendador_automacoes.sql`): `pg_cron` roda
+   `rodar_automacoes_agendadas()` a cada 5 min (horário de Brasília; agenda estruturada `frequencia/dia/diaSemana/hora`;
+   cada ocorrência dispara uma vez, só até 30 min depois). Todo passo vira demanda para o Mac (nunca API paga);
+   o próximo passo nasce quando o anterior é entregue (gatilho em `demandas`), com `resultado_do_passo_anterior`.
+   "Executar agora" = `automacao_executar`; CRM = `automacoes_evento`; ajuste no portal = gatilho em `post_conversa`.
+   Passos de agentes fora do Mac (SDR, Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
 3. **Conexão com a Meta** (Instagram/Facebook): publicar posts aprovados, ler métricas e anúncios (ciclo de performance:
    Analista → Estrategista → ajuste). Exige app da Meta com permissões aprovadas — começar o pedido cedo.
    Hoje os botões aparecem desativados em `src/pages/client/Social.tsx`.

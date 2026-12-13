@@ -66,7 +66,8 @@ begin
     when 'gerar_calendario' then jsonb_build_object('periodo', jsonb_build_object('inicio', prox, 'fim', (prox + interval '1 month - 1 day')::date),
       'instrucao', 'Calendário do mês seguinte. Devolva cada post em ''posts'', com tema, roteiro, direção e legenda completos.')
     when 'preparar_cobranca' then jsonb_build_object('mes', to_char(hoje, 'YYYY-MM'), 'clientes', coalesce((
-      select jsonb_agg(jsonb_build_object('cliente', cl.data->>'nome', 'mensalidade', cl.data->'meta'->'mensalidade') order by cl.data->>'nome')
+      select jsonb_agg(jsonb_build_object('cliente', cl.data->>'nome', 'mensalidade', coalesce(cl.data->'meta'->'mensalidade', cl.data->'mrr'),
+          'contratos', (select jsonb_agg(ct) from jsonb_array_elements(coalesce(cl.data->'contratos', '[]'::jsonb)) ct where ct->>'status' = 'Ativo')) order by cl.data->>'nome')
         from public.clientes cl where coalesce((cl.data->>'excluido')::boolean, false) = false and coalesce(cl.data->>'status', 'Ativo') = 'Ativo'), '[]'::jsonb))
     when 'planejar_semana' then jsonb_build_object('tarefas_abertas', coalesce((
       select jsonb_agg(jsonb_build_object('titulo', t.data->>'titulo', 'cliente', cl.data->>'nome', 'data', t.data->>'data', 'status', t.data->>'status') order by t.data->>'data')
@@ -161,6 +162,9 @@ begin
   if new.data->>'lado' <> 'cliente' then return new; end if;
   select id, cliente_id, data into p from public.posts where id = new.post_id;
   if p.id is null or p.data->>'status' <> 'Ajuste' then return new; end if;
+  -- já tem um pedido de ajuste deste post esperando ou em produção: não cria outro
+  if exists (select 1 from public.demandas where entrada->>'post_id' = p.id and entrada ? 'ajuste_pedido'
+             and status in ('na_fila', 'em_producao', 'aguardando_cota')) then return new; end if;
   for a in select id from public.automacoes where ativo and gatilho->>'tipo' = 'ajuste_portal' loop
     perform public._disparar_automacao(a.id, p.cliente_id, jsonb_build_object(
       'post_id', p.id, 'post_atual', p.data, 'ajuste_pedido', coalesce(new.data->>'texto', 'Pedido de ajuste.'),
