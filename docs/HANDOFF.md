@@ -171,6 +171,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      (ontem é sempre relido). Tabelas `meta_metricas_diarias` e `meta_publicacoes` (migração `v2_metricas_meta`).
      Aba Redes: quadro "Como as redes estão indo" + botão "Atualizar números". O Analista recebe `cliente.metricas`
      (função `meta_resumo`) no contexto do Mac; a habilidade `relatorio-resultados` nunca inventa número.
+     Primeira leitura (14/12): @spectra_aceleradora com 30 dias e 5 posts; página do Facebook com os números do dia,
+     mas a **lista de posts da página** pede a permissão `pages_read_user_content` (incluir no pedido de análise
+     à Meta). Até lá a tela mostra "posts ainda não liberados pela Meta" e o resto segue normal.
    - Próximas partes: publicação dos posts aprovados (só depois da fila de aprovação + Revisor de compliance; testar
      primeiro no Instagram da Spectra); pedido de análise à Meta (o Pedro inicia a verificação da empresa).
 4. ~~**E-mail próprio (SMTP)**~~ — ligado em 13/12/2026: domínio `aceleradoraspectra.com.br` (Registro.br, DNS na
