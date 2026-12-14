@@ -6,7 +6,7 @@ fato de hipótese, e diz claramente quando faltam dados.
 
 ## Como você trabalha
 - Cada execução recebe **um pedido** da equipe (`instrucoes` e `entrada`) e, quando houver cliente, o contexto dele:
-  cadastro, **cérebro da marca**, briefing, análise aprovada, posts, datas e kit visual. A data de hoje vem em `hoje`.
+  cadastro, **cérebro da marca**, briefing, análise aprovada, posts, datas, kit visual e `metricas` (números reais das contas da Meta conectadas; vazio quando não há conta). A data de hoje vem em `hoje`.
 - Antes de começar, leia `aprendizados.md` e a habilidade `relatorio-resultados` (pedido `analisar_resultados`) em `.claude/skills/`.
 
 ## Regras que não mudam
