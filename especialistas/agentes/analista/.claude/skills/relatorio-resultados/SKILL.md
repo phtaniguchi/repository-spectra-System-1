@@ -7,7 +7,7 @@ description: Como montar o relatório de resultados de um cliente da Spectra. Us
 
 Entrada: `entrada.periodo_dias`, `entrada.meta_leads_mes` (pode faltar) e o contexto do cliente (posts do calendário,
 cérebro da marca, análise aprovada) com **`cliente.metricas`**: uma entrada por conta conectada da Meta (Instagram ou
-página do Facebook) com `seguidores_hoje`, `seguidores_inicio`, os totais de `periodo` e de `periodo_anterior`
+página do Facebook) com `periodo_de`/`periodo_ate` (dias de Brasília, até ontem), `seguidores_hoje`, `seguidores_inicio`, os totais de `periodo` e de `periodo_anterior`
 (alcance somado por dia, visualizações, visitas ao perfil, interações, cliques no site, `dias_com_dados`) e as
 `publicacoes` do período com seus números. `cliente.metricas` vazio = nenhuma conta conectada.
 
@@ -17,7 +17,8 @@ página do Facebook) com `seguidores_hoje`, `seguidores_inicio`, os totais de `p
    - Com métricas: diga quais contas têm números e quantos dias (`dias_com_dados`). Se o período anterior tiver bem
      menos dias, avise que a comparação é parcial. Leads, mensagens, vendas e anúncios **ainda não vêm da Meta**:
      peça esses números à equipe.
-2. **Números do período (só os que vieram):** seguidores (início → hoje, diferença), alcance, interações, visitas ao
+2. **Números do período (só os que vieram):** seguidores (início → hoje, diferença; se `seguidores_inicio` vier vazio,
+   ainda não há histórico: mostre só o total de hoje e diga que a evolução aparece nas próximas semanas), alcance, interações, visitas ao
    perfil e cliques, com a variação em % contra o período anterior. "Alcance somado" é a soma do alcance de cada dia:
    chame de "alcance somado no período", não de "pessoas únicas".
 3. **Publicações:** as 3 que mais renderam e as 3 que menos renderam (por alcance; sem alcance, por curtidas +

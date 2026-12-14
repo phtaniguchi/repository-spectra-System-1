@@ -159,7 +159,9 @@ function NumerosMeta({ clienteId, conexoes }: { clienteId: string; conexoes: Met
           <div key={m.id} className="col" style={{ gap: 10, borderTop: "1px solid var(--line-2)", paddingTop: 12 }}>
             <div className="row nowrap"><Avatar name={m.usuario || m.nome} photo={m.foto_url} size={28} />
               <b className="grow">{m.rede === "instagram" ? <Instagram size={14} /> : <Facebook size={14} />} {m.usuario ? `@${m.usuario}` : m.nome}</b>
-              {m.metricas_erro && <span className="small" style={{ color: "var(--danger, #b4382f)" }} title={m.metricas_erro}>última leitura com erro</span>}
+              {m.metricas_erro && (m.metricas_erro.startsWith("Posts não lidos")
+                ? <span className="small" style={{ color: "var(--amber-ink)" }} title={m.metricas_erro}>números ok · posts ainda não liberados pela Meta</span>
+                : <span className="small" style={{ color: "var(--danger, #b4382f)" }} title={m.metricas_erro}>última leitura com erro</span>)}
               {m.status === "expirada" && <span className="small" style={{ color: "var(--amber-ink)" }}>conexão venceu: conecte de novo</span>}</div>
             {!meus.length ? <span className="small muted">Sem números ainda para esta conta.</span> : <>
               <div className="grid g4" style={{ gap: 8 }}>

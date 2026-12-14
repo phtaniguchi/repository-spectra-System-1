@@ -165,8 +165,14 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    - **Via Instagram (sem página)**: em breve. Apps novos da Meta não têm mais o login próprio do Instagram; precisa
      do "login unificado" (configuração do Login do Facebook para Empresas). A função já tem o código antigo do
      Instagram, que precisa ser adaptado.
-   - Próximas partes: leitura diária de métricas para o Analista; publicação dos posts aprovados (só depois da fila
-     de aprovação + Revisor de compliance; testar primeiro no Instagram da Spectra); pedido de análise à Meta.
+   - **Parte 2 (métricas) feita em 14/12/2026**: função `meta-metricas` (só lê, `verify_jwt` desligado; confere quem
+     chamou) lê todo dia às 6h de Brasília (cron `spectra-metricas-meta`, 9h UTC, via `pg_net` com a senha
+     `meta_metricas_cron` guardada no Vault). Primeira leitura de cada conta busca 30 dias; depois só os dias que faltam
+     (ontem é sempre relido). Tabelas `meta_metricas_diarias` e `meta_publicacoes` (migração `v2_metricas_meta`).
+     Aba Redes: quadro "Como as redes estão indo" + botão "Atualizar números". O Analista recebe `cliente.metricas`
+     (função `meta_resumo`) no contexto do Mac; a habilidade `relatorio-resultados` nunca inventa número.
+   - Próximas partes: publicação dos posts aprovados (só depois da fila de aprovação + Revisor de compliance; testar
+     primeiro no Instagram da Spectra); pedido de análise à Meta (o Pedro inicia a verificação da empresa).
 4. ~~**E-mail próprio (SMTP)**~~ — ligado em 13/12/2026: domínio `aceleradoraspectra.com.br` (Registro.br, DNS na
    Cloudflare), Resend verificado (região São Paulo), SMTP do Supabase com remetente
    `nao-responda@aceleradoraspectra.com.br`, limite de 30 e-mails/hora e os 5 modelos de `supabase/templates/`

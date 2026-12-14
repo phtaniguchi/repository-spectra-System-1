@@ -79,7 +79,8 @@ async function publicacoesInstagram(c: Conexao, token: string) {
 }
 
 async function publicacoesFacebook(c: Conexao, token: string) {
-  const d = await graph(`${c.conta_id}/posts`, { fields: "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", limit: "25" }, token);
+  // published_posts pede só pages_read_engagement (o /posts exige pages_read_user_content, que o app não tem).
+  const d = await graph(`${c.conta_id}/published_posts`, { fields: "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", limit: "25" }, token);
   const limite = Date.now() - 30 * 864e5;
   return (d.data ?? []).filter((p: { created_time: string }) => Date.parse(p.created_time) >= limite).map((p: Record<string, any>) => ({
     conexao_id: c.id, cliente_id: c.cliente_id, rede: "facebook", midia_id: p.id, publicado_em: p.created_time, tipo: "POST",
@@ -107,10 +108,17 @@ async function lerConta(c: Conexao) {
       linhas.push({ conexao_id: c.id, cliente_id: c.cliente_id, rede: c.rede, dia, ...m, seguidores: dia === ontem ? seguidores : null, coletado_em: new Date().toISOString() });
     }
     if (linhas.length) { const { error } = await db.from("meta_metricas_diarias").upsert(linhas, { onConflict: "conexao_id,dia" }); if (error) throw error; }
-    const pubs = c.rede === "instagram" ? await publicacoesInstagram(c, token) : await publicacoesFacebook(c, token);
-    if (pubs.length) { const { error } = await db.from("meta_publicacoes").upsert(pubs, { onConflict: "conexao_id,midia_id" }); if (error) throw error; }
-    await db.from("meta_conexoes").update({ metricas_em: new Date().toISOString(), metricas_erro: null }).eq("id", c.id);
-    return { conta: c.usuario || c.nome, dias: linhas.length, publicacoes: pubs.length };
+    // Posts: se a Meta recusar, os números da conta continuam valendo; o aviso fica em metricas_erro.
+    let pubs: unknown[] = [], avisoPosts: string | null = null;
+    try {
+      pubs = c.rede === "instagram" ? await publicacoesInstagram(c, token) : await publicacoesFacebook(c, token);
+      if (pubs.length) { const { error } = await db.from("meta_publicacoes").upsert(pubs, { onConflict: "conexao_id,midia_id" }); if (error) throw error; }
+    } catch (e) {
+      if (e instanceof ErroMeta && e.codigo === 190) throw e;
+      avisoPosts = "Posts não lidos: " + String((e as Error).message ?? e).slice(0, 250);
+    }
+    await db.from("meta_conexoes").update({ metricas_em: new Date().toISOString(), metricas_erro: avisoPosts }).eq("id", c.id);
+    return { conta: c.usuario || c.nome, dias: linhas.length, publicacoes: pubs.length, ...(avisoPosts ? { aviso: avisoPosts } : {}) };
   } catch (e) {
     const msg = String((e as Error).message ?? e).slice(0, 300);
     if (e instanceof ErroMeta && e.codigo === 190) {
