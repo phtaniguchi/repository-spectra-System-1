@@ -26,6 +26,7 @@ create table if not exists public.meta_metricas_diarias (
 );
 create index if not exists meta_metricas_diarias_cliente_idx on public.meta_metricas_diarias (cliente_id, dia desc);
 alter table public.meta_metricas_diarias enable row level security;
+drop policy if exists "equipe le metricas" on public.meta_metricas_diarias;
 create policy "equipe le metricas" on public.meta_metricas_diarias for select to authenticated using (public.acesso('clientes'));
 
 -- 2. Publicações e seus números (atualizados enquanto a publicação tiver até 30 dias)
@@ -52,6 +53,7 @@ create table if not exists public.meta_publicacoes (
 );
 create index if not exists meta_publicacoes_cliente_idx on public.meta_publicacoes (cliente_id, publicado_em desc);
 alter table public.meta_publicacoes enable row level security;
+drop policy if exists "equipe le publicacoes" on public.meta_publicacoes;
 create policy "equipe le publicacoes" on public.meta_publicacoes for select to authenticated using (public.acesso('clientes'));
 
 do $$ begin
@@ -168,7 +170,7 @@ grant execute on function public.especialista_pegar(text, text[]) to anon, authe
 --    A função confere a senha por _meta_cron_ok (só o servidor chama).
 do $$ begin
   if not exists (select 1 from vault.secrets where name = 'meta_metricas_cron') then
-    perform vault.create_secret(encode(gen_random_bytes(24), 'hex'), 'meta_metricas_cron', 'Senha do cron das métricas da Meta');
+    perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'meta_metricas_cron', 'Senha do cron das métricas da Meta');
   end if;
 end $$;
 
