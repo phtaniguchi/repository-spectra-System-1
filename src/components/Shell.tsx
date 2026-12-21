@@ -7,6 +7,7 @@ import {
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { acessoDaRota } from "@/lib/acesso";
+import { contarFila } from "@/lib/fila";
 import { levelOf } from "@/lib/game";
 import { useMacs, usePropostas } from "@/lib/especialistas";
 import { Avatar, Bar } from "./ui";
@@ -42,13 +43,14 @@ function useMyXp() {
 function usePendingApprovals() {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const run = async () => {
-      const { count } = await sb.from("aprovacoes").select("id", { count: "exact", head: true }).eq("status", "pendente");
-      setN(count ?? 0);
-    };
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let vivo = true;
+    const run = () => { contarFila().then((x) => { if (vivo) setN(x); }).catch(() => { /* sem acesso: fica sem contador */ }); };
+    const depois = () => { clearTimeout(t); t = setTimeout(run, 400); };
     run();
-    const ch = sb.channel(`aprov-count-${uid()}`).on("postgres_changes", { event: "*", schema: "public", table: "aprovacoes" }, run).subscribe();
-    return () => { sb.removeChannel(ch); };
+    const ch = sb.channel(`aprov-count-${uid()}`).on("postgres_changes", { event: "*", schema: "public", table: "aprovacoes" }, depois)
+      .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, depois).subscribe();
+    return () => { vivo = false; clearTimeout(t); sb.removeChannel(ch); };
   }, []);
   return n;
 }
@@ -90,7 +92,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         <span className="nav-label">OPERAÇÃO</span>
         <Item to="/" end icon={<Home {...ic} />} label="Quartel-general" />
-        {ve("/aprovacoes") && <Item to="/aprovacoes" icon={<Inbox {...ic} />} label="Fila de aprovação" badge={pend || undefined} />}
+        {ve("/aprovacoes") && <Item to="/aprovacoes" icon={<Inbox {...ic} />} label="Aprovações" badge={pend || undefined} />}
         {ve("/crm") && <Item to="/crm" icon={<Target {...ic} />} label="CRM & oportunidades" />}
         {ve("/clientes") && <Item to="/clientes" icon={<Orbit {...ic} />} label="Clientes" />}
         {ve("/conteudo") && <Item to="/conteudo" icon={<CalendarDays {...ic} />} label="Conteúdo diário" />}
@@ -127,7 +129,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
 }
 
 const CRUMBS: [RegExp, string][] = [
-  [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Fila de aprovação"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
+  [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Aprovações"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
   [/^\/clientes/, "Clientes"], [/^\/conteudo/, "Conteúdo diário"], [/^\/tarefas/, "Tarefas & rotina"], [/^\/arquivos/, "Arquivos"],
   [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Especialistas"], [/^\/agentes/, "Central de agentes"],
   [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/jogo/, "Sistema de jogo"], [/^\/equipe/, "Equipe e acessos"],
@@ -155,7 +157,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
         <span className="xp"><Zap size={14} />+{xp.hoje} XP hoje</span>
         <button className="btn icon" aria-label="Atualizar indicadores" onClick={() => { setSyncing(true); window.dispatchEvent(new Event("atualizar")); setTimeout(() => setSyncing(false), 900); }}><RefreshCw size={18} /></button>
-        <NavLink to="/aprovacoes" className="btn icon" aria-label={`Fila de aprovação, ${pend} pendentes`} style={{ position: "relative" }}>
+        <NavLink to="/aprovacoes" className="btn icon" aria-label={`Aprovações, ${pend} pendentes`} style={{ position: "relative" }}>
           <Bell size={18} />{pend > 0 && <span style={{ position: "absolute", top: -6, right: -6, background: "var(--violet)", color: "#fff", fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "2px 6px" }}>{pend}</span>}
         </NavLink>
       </div>

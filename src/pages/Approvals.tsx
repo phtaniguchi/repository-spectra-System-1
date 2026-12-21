@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
+import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
-import { useAgentes, useAprovacoes, useClientes, useXp } from "@/lib/hooks";
+import { useAgentes, useAprovacoes, useClientes, useFila, useXp } from "@/lib/hooks";
+import { etapasAbertas, nomeAgente, type Cartao } from "@/lib/fila";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
 import { giveXp, RECOMPENSAS } from "@/lib/game";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
-import { fmtDateTime, fmtDay } from "@/lib/format";
-import type { Aprovacao, Memoria } from "@/lib/types";
+import { addDays, fmtDateTime, fmtDay, plural, thisMonth, today, TZ } from "@/lib/format";
+import { ETAPAS_POST, type Aprovacao, type Doc, type Memoria, type Post } from "@/lib/types";
+import AprovarPost, { CATS } from "@/components/AprovarPost";
+import { capaDoPost, PilulaData } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
 import { Avatar, Empty, Field, Seg, Xp, errMsg, useToast } from "@/components/ui";
-
-const CATS: Memoria["categoria"][] = ["regra", "tom", "recusa", "compliance", "publico", "oferta", "posicionamento", "aprendizado"];
 
 function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const { me } = useAuth();
@@ -56,7 +58,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       }
       toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "Ajuste enviado ao especialista do Mac." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.", pts);
       onDone();
-    } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
+    } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
 
   return (
@@ -142,43 +144,103 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   );
 }
 
+/** Um post esperando decisão. A janela com a arte grande e as etapas abre no clique. */
+function CartaoPost({ c, onOpen }: { c: Cartao; onOpen: () => void }) {
+  const { ativos: clientes } = useClientes();
+  const { rows: agentes } = useAgentes();
+  const cli = clientes.find((x) => x.id === c.clienteId);
+  const capa = capaDoPost(c.post), abertas = etapasAbertas(c);
+  const alerta = c.entregas.some((e) => e.a.prioridade === "alta");
+  const quem = [...new Set(abertas.map((k) => agentes.find((x) => x.id === c.etapas[k]?.agente_id)?.nome ?? nomeAgente(c.etapas[k]?.agente_id)))].join(" e ");
+  return (
+    <button className={`cartao-post ${alerta ? "alerta" : ""}`} onClick={onOpen}>
+      <span className="cartao-capa" style={capa ? { backgroundImage: `url(${blobUrl(capa)})` } : undefined}>
+        <span className="pill">{c.post.formato} · {c.post.canal}</span>{alerta && <span className="pill bad"><AlertTriangle size={12} />Alerta do revisor</span>}</span>
+      <span className="col" style={{ padding: 14, gap: 10, flex: 1 }}>
+        <span className="row nowrap small"><Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={26} /><b className="grow">{cli?.nome ?? "Cliente"}</b></span>
+        <b style={{ fontSize: 16, lineHeight: 1.3, overflowWrap: "anywhere" }}>{c.post.titulo || "Sem título"}</b>
+        <span className="row" style={{ gap: 6 }}><PilulaData p={c.post} />{!c.postId && <span className="pill violet">Post novo</span>}</span>
+        <span className="row" style={{ gap: 5 }}>{ETAPAS_POST.map((e) => { const st = c.post.etapas[e.k].status; const on = abertas.includes(e.k);
+          return <span key={e.k} className={`pill ${on ? "warn" : st === "Aprovado" ? "ok" : ""}`} style={on || st === "Aprovado" ? undefined : { opacity: .55 }}>{!on && st === "Aprovado" && <Check size={11} aria-label="aprovado" />}{e.n}</span>; })}</span>
+        <span className="row nowrap small muted" style={{ marginTop: "auto" }}><span className="grow">Por {quem}</span><b style={{ color: "var(--violet-ink)" }}>Revisar {plural(abertas.length, "etapa", "etapas")}</b></span>
+      </span>
+    </button>
+  );
+}
+
+/** Datas de post a que uma entrega se refere (vazio = a entrega não é de um post). */
+function datasDe(a: Aprovacao, posts: Doc<Post>[]): string[] {
+  const out = a.conteudo as AgentOutput;
+  const doPost = out.post_id ? posts.find((p) => p.id === out.post_id)?.data : undefined;
+  if (doPost) return [doPost];
+  if (out.publicacao?.quando) return [new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(out.publicacao.quando))];
+  return (out.posts ?? []).map((p) => p.data).filter((d): d is string => !!d);
+}
+
 export default function Approvals() {
+  const [sp, setSp] = useSearchParams();
   const [tab, setTab] = useState<"pendente" | "decididos">("pendente");
-  const [agente, setAgente] = useState("");
-  const [cliente, setCliente] = useState("");
-  const { rows, loading } = useAprovacoes();
+  const { cartoes, outras, total: pend, posts, demandas, loading } = useFila();
+  const { rows: todas } = useAprovacoes();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
   const { rows: xp } = useXp();
   const { me } = useAuth();
   const toast = useToast();
-  const list = rows.filter((a) => (tab === "pendente" ? a.status === "pendente" : a.status !== "pendente"))
-    .filter((a) => !agente || a.agente_id === agente).filter((a) => !cliente || a.cliente_id === cliente)
-    .sort((a, b) => (a.prioridade === "alta" ? -1 : 0) - (b.prioridade === "alta" ? -1 : 0));
-  const pend = rows.filter((a) => a.status === "pendente").length;
+  const [cliente, agente, de, ate, aberto] = ["cliente", "agente", "de", "ate", "post"].map((k) => sp.get(k) ?? "");
+  const mudar = (v: Record<string, string>) => setSp((x) => { for (const [k, y] of Object.entries(v)) if (y) x.set(k, y); else x.delete(k); return x; }, { replace: true });
+
+  const comData = !!(de || ate);
+  const naData = (d?: string) => !comData || (!!d && (!de || d >= de) && (!ate || d <= ate));
+  const doFiltro = (a: Aprovacao) => (!agente || a.agente_id === agente) && (!cliente || a.cliente_id === cliente) && (!comData || datasDe(a, posts).some(naData));
+  const lista = cartoes.filter((c) => (!cliente || c.clienteId === cliente) && naData(c.post.data) && (!agente || etapasAbertas(c).some((k) => c.etapas[k]?.agente_id === agente)));
+  const publicacoes = outras.filter((a) => a.tipo === "revisar_publicacao" && doFiltro(a));
+  const resto = outras.filter((a) => a.tipo !== "revisar_publicacao" && doFiltro(a)).sort((a, b) => (a.prioridade === "alta" ? 0 : 1) - (b.prioridade === "alta" ? 0 : 1));
+  const decididos = todas.filter((a) => a.status !== "pendente" && doFiltro(a));
+  const filtrando = !!(cliente || agente || comData);
+  const mostrados = lista.length + publicacoes.length + resto.length;
+  const hoje = today(), fimMes = `${thisMonth()}-${String(new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
+  const atalhos = [{ n: "Qualquer data", de: "", ate: "" }, { n: "Hoje", de: hoje, ate: hoje }, { n: "Próximos 7 dias", de: hoje, ate: addDays(hoje, 6) }, { n: "Este mês", de: `${thisMonth()}-01`, ate: fimMes }];
+
+  const pos = lista.findIndex((c) => c.chave === aberto);
+  // Link vindo do post: abre mesmo que os filtros escondam o cartão.
+  const cartao = lista[pos] ?? cartoes.find((c) => c.chave === aberto) ?? null;
+  const ir = (passo: number) => { const alvo = lista[passo ? (pos + passo + lista.length) % lista.length : lista.findIndex((c) => c.chave !== aberto)]; mudar({ post: alvo?.chave ?? "" }); };
 
   const onDone = async () => {
-    const restantes = rows.filter((a) => a.status === "pendente").length - 1;
-    const hoje = new Date().toDateString();
-    const jaGanhou = xp.some((x) => x.user_id === me?.id && x.tipo === "caixa_zero" && new Date(x.criado_em).toDateString() === hoje);
-    if (restantes <= 0 && !jaGanhou) { await giveXp("caixa_zero"); toast("Fila zerada!", 10); }
+    const dia = new Date().toDateString();
+    const jaGanhou = xp.some((x) => x.user_id === me?.id && x.tipo === "caixa_zero" && new Date(x.criado_em).toDateString() === dia);
+    if (pend <= 1 && !jaGanhou) { await giveXp("caixa_zero"); toast("Fila zerada!", 10); }
   };
 
   return (
     <main className="main">
       <section className="page-head">
-        <div className="grow"><p className="eb">O HUMANO NO CIRCUITO</p><h1 className="h1">Fila de aprovação.</h1><p className="muted" style={{ margin: 0 }}>Tudo o que os agentes fizeram e precisa da sua decisão. Cada ajuste explicado vira regra no cérebro da marca.</p></div>
-        <div className="card" style={{ padding: "12px 16px", flexDirection: "row", alignItems: "center", gap: 14 }}><div><div className="eb">PENDENTES</div><div style={{ fontSize: 26, fontWeight: 700 }}>{pend}</div></div><Xp>Fila zerada +10 XP</Xp></div>
+        <div className="grow"><p className="eb">O HUMANO NO CIRCUITO</p><h1 className="h1">Aprovações.</h1><p className="muted" style={{ margin: 0 }}>Cada etapa que um agente termina chega aqui. Aprove, peça ajuste e siga para a próxima.</p></div>
+        <div className="card" style={{ padding: "12px 16px", flexDirection: "row", alignItems: "center", gap: 14 }}><div><div className="eb">ESPERANDO VOCÊ</div><div style={{ fontSize: 26, fontWeight: 700 }}>{pend}</div></div><Xp>Fila zerada +10 XP</Xp></div>
       </section>
-      <section className="row">
-        <Seg label="Situação" value={tab} onChange={setTab} options={[{ k: "pendente", n: `Pendentes ${pend}` }, { k: "decididos", n: "Decididos" }]} />
-        <select className="sel" style={{ width: 200 }} aria-label="Filtrar agente" value={agente} onChange={(e) => setAgente(e.target.value)}><option value="">Todos os agentes</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select>
-        <select className="sel" style={{ width: 220 }} aria-label="Filtrar cliente" value={cliente} onChange={(e) => setCliente(e.target.value)}><option value="">Todos os clientes</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+      <section className="card" style={{ padding: 14 }}>
+        <div className="row">
+          <Seg label="Situação" value={tab} onChange={setTab} options={[{ k: "pendente", n: `Para decidir ${pend}` }, { k: "decididos", n: "Decididos" }]} />
+          <select className="sel" style={{ width: 230 }} aria-label="Filtrar cliente" value={cliente} onChange={(e) => mudar({ cliente: e.target.value })}><option value="">Todos os clientes</option>{clientes.map((c) => { const n = cartoes.filter((x) => x.clienteId === c.id).length + outras.filter((x) => x.cliente_id === c.id).length; return <option key={c.id} value={c.id}>{c.nome}{n ? ` (${n})` : ""}</option>; })}</select>
+          <select className="sel" style={{ width: 190 }} aria-label="Filtrar agente" value={agente} onChange={(e) => mudar({ agente: e.target.value })}><option value="">Todos os agentes</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select>
+          {filtrando && <button className="btn sm ghost" onClick={() => mudar({ cliente: "", agente: "", de: "", ate: "" })}><X size={14} />Limpar filtros</button>}
+        </div>
+        <div className="row"><b className="small">Data do post</b>
+          {atalhos.map((x) => <button key={x.n} className={`chip ${de === x.de && ate === x.ate ? "on" : ""}`} aria-pressed={de === x.de && ate === x.ate} onClick={() => mudar({ de: x.de, ate: x.ate })}>{x.n}</button>)}
+          <label className="row nowrap small">de<input className="in" type="date" style={{ width: 150, minHeight: 36 }} aria-label="Data do post, de" value={de} onChange={(e) => mudar({ de: e.target.value })} /></label>
+          <label className="row nowrap small">até<input className="in" type="date" style={{ width: 150, minHeight: 36 }} aria-label="Data do post, até" value={ate} onChange={(e) => mudar({ ate: e.target.value })} /></label>
+        </div>
       </section>
-      {loading ? <div className="loading">Carregando…</div> : list.length ? list.map((a) => <Item key={a.id} a={a} onDone={onDone} />) :
-        <Empty title={tab === "pendente" ? "Nada esperando você." : "Nenhuma decisão ainda."} action={<Link className="btn primary" to="/agentes">Pedir trabalho a um agente</Link>}>
-          {tab === "pendente" ? "Quando um agente terminar algo que precisa de aprovação, aparece aqui." : "As decisões tomadas ficam registradas aqui."}
-        </Empty>}
+
+      {loading ? <div className="loading">Carregando…</div> : tab === "decididos" ? (decididos.length ? decididos.map((a) => <Item key={a.id} a={a} onDone={onDone} />) : <Empty title="Nenhuma decisão encontrada.">As decisões sobre as entregas dos agentes ficam registradas aqui.</Empty>) : <>
+        {!!publicacoes.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Prontos para ir ao ar</h2>{publicacoes.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
+        {!!lista.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Posts <span className="muted">{lista.length}</span></h2><div className="cartoes-post">{lista.map((c) => <CartaoPost key={c.chave} c={c} onOpen={() => mudar({ post: c.chave })} />)}</div></section>}
+        {!!resto.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Outras entregas <span className="muted">{resto.length}</span></h2>{resto.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
+        {!mostrados && (filtrando && pend ? <Empty title="Nada com esses filtros." action={<button className="btn" onClick={() => mudar({ cliente: "", agente: "", de: "", ate: "" })}>Limpar filtros</button>}>{plural(pend, "item espera", "itens esperam")} decisão fora deles.</Empty>
+          : <Empty title="Nada esperando você." action={<Link className="btn primary" to="/agentes">Pedir trabalho a um agente</Link>}>Quando um agente terminar uma etapa, ela aparece aqui.</Empty>)}
+      </>}
+      {aberto && !loading && <AprovarPost key={aberto} cartao={cartao} demandas={demandas} posicao={pos + 1} total={lista.length} onIr={ir} onClose={() => mudar({ post: "" })} onDecidiu={onDone} />}
     </main>
   );
 }

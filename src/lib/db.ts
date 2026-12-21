@@ -70,6 +70,14 @@ export async function deleteDoc(table: DocTable, id: string): Promise<void> {
   fail(error);
 }
 
+/** Recarrega na hora as listas destas tabelas, sem esperar o aviso do banco. */
+export const recarregar = (...tabelas: string[]) => window.dispatchEvent(new CustomEvent("recarregar", { detail: tabelas }));
+const aoRecarregar = (tabela: string, f: () => void) => {
+  const g = (e: Event) => { if ((e as CustomEvent<string[]>).detail.includes(tabela)) f(); };
+  window.addEventListener("recarregar", g);
+  return () => window.removeEventListener("recarregar", g);
+};
+
 /** Lista em tempo real: recarrega quando a tabela muda. */
 export function useDocs<T>(table: DocTable, filters: Filter[] = [], enabled = true) {
   const [items, setItems] = useState<Doc<T>[]>([]);
@@ -100,7 +108,8 @@ export function useDocs<T>(table: DocTable, filters: Filter[] = [], enabled = tr
     const ch = sb.channel(`rt-${table}-${uid()}`)
       .on("postgres_changes", opts, () => { clearTimeout(timer); timer = setTimeout(run, 150); })
       .subscribe();
-    return () => { alive = false; clearTimeout(timer); sb.removeChannel(ch); };
+    const solta = aoRecarregar(table, run);
+    return () => { alive = false; clearTimeout(timer); solta(); sb.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, key, enabled]);
 
@@ -130,7 +139,8 @@ export function useRows<T>(table: string, build?: (q: ReturnType<typeof sb.from>
     const ch = sb.channel(`rt-${table}-${uid()}`)
       .on("postgres_changes", { event: "*", schema: "public", table }, () => { clearTimeout(timer); timer = setTimeout(run, 150); })
       .subscribe();
-    return () => { alive = false; clearTimeout(timer); sb.removeChannel(ch); };
+    const solta = aoRecarregar(table, run);
+    return () => { alive = false; clearTimeout(timer); solta(); sb.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, ...deps]);
   return { rows, loading, error };

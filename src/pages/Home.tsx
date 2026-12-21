@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Bot } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getDoc, useDocs, patchDoc } from "@/lib/db";
-import { useAgentes, useAprovacoes, useClientes, useExecucoes, useOportunidades, usePosts, useTarefas, useXp } from "@/lib/hooks";
+import { useAgentes, useClientes, useExecucoes, useFila, useOportunidades, useTarefas, useXp } from "@/lib/hooks";
 import { fmtBRL, fmtDateTime, fmtDay, fmtLongToday, fmtUSD, thisMonth, today } from "@/lib/format";
 import { CONQUISTAS, energyColor, levelOf } from "@/lib/game";
 import { energyOf, isLate, isOpen, isToday } from "@/lib/metrics";
@@ -21,10 +21,10 @@ export default function Home() {
   const { ativos: clientes } = useClientes();
   const { items: opps } = useOportunidades();
   const { items: tarefas } = useTarefas();
-  const { items: posts } = usePosts();
+  const { posts, cartoes, outras, total: naFila } = useFila();
+  const alertas = [...cartoes.flatMap((c) => c.entregas.map((e) => e.a)), ...outras].filter((a) => a.prioridade === "alta").length;
   const { items: briefings } = useDocs<Briefing>("briefings");
   const { items: analises } = useDocs<Analise>("analises");
-  const { rows: fila } = useAprovacoes("pendente");
   const { rows: execs } = useExecucoes(200);
   const { rows: agentes } = useAgentes();
   const { rows: xp } = useXp();
@@ -56,7 +56,7 @@ export default function Home() {
   })), [clientes, tarefas, posts, briefings, analises]);
 
   const missoes = [
-    { t: fila.length ? (fila.length === 1 ? "Decidir o item da fila" : `Decidir os ${fila.length} itens da fila`) : "Fila de aprovação zerada", xp: fila.length ? `+${fila.length * 5} XP` : "Feito", to: "/aprovacoes", pct: fila.length ? 0 : 100, d: "Agentes esperando sua decisão" },
+    { t: naFila ? (naFila === 1 ? "Decidir o item da fila" : `Decidir os ${naFila} itens da fila`) : "Fila de aprovação zerada", xp: naFila ? `+${naFila * 5} XP` : "Feito", to: "/aprovacoes", pct: naFila ? 0 : 100, d: "Agentes esperando sua decisão" },
     { t: "Ensinar um agente", xp: "+10 XP", to: "/aprovacoes", pct: 0, d: "Peça um ajuste explicando o porquê: vira regra no cérebro da marca" },
     atrasadas.length
       ? { t: (atrasadas.length === 1 ? "Resgatar 1 tarefa atrasada" : `Resgatar ${atrasadas.length} tarefas atrasadas`), xp: "Energia +", to: "/tarefas", pct: 0, d: atrasadas.slice(0, 3).map((t) => t.titulo).join(", ") }
@@ -107,7 +107,7 @@ export default function Home() {
 
       <section className="grid g5" aria-label="Indicadores">
         {[
-          { to: "/aprovacoes", v: fila.length, n: "na fila de aprovação", d: `${fila.filter((f) => f.prioridade === "alta").length} com alerta de compliance`, warn: fila.length > 0 },
+          { to: "/aprovacoes", v: naFila, n: "na fila de aprovação", d: `${alertas} com alerta de compliance`, warn: naFila > 0 },
           { to: "/tarefas", v: abertas.length, n: "tarefas a fazer", d: `${atrasadas.length} atrasadas · ${hoje.length} para hoje`, warn: atrasadas.length > 0 },
           { to: "/crm", v: contatos.length, n: "contatos para ativar", d: "Retornos para hoje ou atrasados" },
           { to: "/conteudo", v: revisar.length, n: "conteúdos para revisar", d: "Em aprovação ou ajuste neste mês" },

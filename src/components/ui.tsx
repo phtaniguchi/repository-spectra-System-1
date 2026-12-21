@@ -3,27 +3,34 @@ import { X } from "lucide-react";
 import { blobUrl } from "@/lib/supabase";
 import { initials } from "@/lib/format";
 
-export function Modal({ title, eyebrow, onClose, children, footer, size, sub }: {
-  title: ReactNode; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: "wide" | "mid"; sub?: ReactNode;
+export function Modal({ title, eyebrow, onClose, children, footer, size, sub, solto }: {
+  title: ReactNode; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: "wide" | "mid" | "post"; sub?: ReactNode;
+  /** A janela traz o próprio cabeçalho e rodapé (telas do post). */
+  solto?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    ref.current?.querySelector<HTMLElement>("input,select,textarea,button:not([aria-label='Fechar janela'])")?.focus();
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+  // Só ao abrir: repetir a cada atualização da tela tiraria o cursor de quem está digitando.
+  useEffect(() => {
+    const alvo = solto ? ref.current : ref.current?.querySelector<HTMLElement>("input,select,textarea,button:not([aria-label='Fechar janela'])");
+    alvo?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} className={`modal ${size ?? ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
-        <div className="modal-head">
+      <div ref={ref} tabIndex={-1} className={`modal ${size ?? ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
+        {!solto && <div className="modal-head">
           <div className="grow">
             {eyebrow && <p className="eb">{eyebrow}</p>}
             <h2 style={{ fontSize: 28 }}>{title}</h2>
             {sub && <div className="muted" style={{ marginTop: 4 }}>{sub}</div>}
           </div>
           <button className="btn icon" aria-label="Fechar janela" onClick={onClose}><X size={18} /></button>
-        </div>
+        </div>}
         {children}
         {footer && <div className="row" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 14 }}>{footer}</div>}
       </div>
