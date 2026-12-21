@@ -55,7 +55,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const [rep, setRep] = useState<string[]>([]);
   const [repMidia, setRepMidia] = useState(false);
   const [del, setDel] = useState(false);
-  const [publicar, setPublicar] = useState<string | null>(null);
+  const [publicar, setPublicar] = useState<{ id: string; modo?: "horario" | "ja" } | null>(null);
   // Estável entre as teclas digitadas: a janela devolve o foco ao primeiro campo quando esta função muda.
   const fechar = useCallback(() => { if (!publicar) onClose(); }, [publicar, onClose]);
   const { items: notas } = useDocs<Mensagem>("mensagens", [["clienteId", p.clienteId]]);
@@ -141,7 +141,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const irEtapa = (n: number) => setEtapa(ETAPAS_POST[Math.max(0, Math.min(4, ETAPAS_POST.findIndex((e) => e.k === etapa) + n))].k);
 
   // A janela de publicar abre por cima, fora desta (Esc fecha só a de cima).
-  const janelaPublicar = publicar && <PublicarPost id={publicar} post={p} onClose={() => setPublicar(null)} onPedido={() => setP((x) => ({ ...x, publicacao: "Programação automática" }))} />;
+  const janelaPublicar = publicar && <PublicarPost id={publicar.id} post={p} modoInicial={publicar.modo} onClose={() => setPublicar(null)} onPedido={() => setP((x) => ({ ...x, publicacao: "Programação automática" }))}
+    onData={(d) => { base.current = { ...base.current, ...d }; setP((x) => ({ ...x, ...d })); }} />;
+  const abrirPublicar = async (modo?: "horario" | "ja") => { const salvo = await salvar(false); if (salvo) setPublicar({ id: salvo, modo }); };
 
   return (<>
     <Modal size="post" solto title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}>
@@ -154,9 +156,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
           <input type="time" aria-label="Horário do conteúdo" disabled={programado} value={p.hora ?? ""} onChange={(e) => setP({ ...p, hora: e.target.value })} /></span>
         <button className="btn icon" aria-label="Fechar janela" onClick={fechar}><X size={18} /></button>
       </header>
-      {programado && <div className="faixa"><Lock size={14} aria-hidden="true" />A caminho das redes. Para mudar a data, cancele antes em "Publicar nas redes".</div>}
+      {programado && <div className="faixa"><Lock size={14} aria-hidden="true" /><span className="grow">A caminho das redes. Para mudar a data, cancele antes esta programação.</span><button className="btn sm" onClick={() => id && setPublicar({ id })}>Ver ou cancelar</button></div>}
       {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações.</span><Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
-      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && <div className="faixa ok">Post aprovado. Agora é só publicar nas redes.</div>}
+      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && <div className="faixa ok">Post aprovado. <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
 
       <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>
@@ -227,14 +229,18 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         <button className="btn icon" aria-label="Etapa anterior" title="Etapa anterior" disabled={ETAPAS_POST[0].k === etapa} onClick={() => irEtapa(-1)}><ChevronLeft size={16} /></button>
         <button className="btn ghost" disabled={ETAPAS_POST[4].k === etapa} onClick={() => irEtapa(1)}>Próxima etapa<ChevronRight size={16} /></button>
         <span className="grow" />
-        <select className="sel" style={{ width: 180 }} aria-label="Publicação do conteúdo" disabled={programado} value={programado ? "Programação automática" : p.publicacao} onChange={(e) => setP({ ...p, publicacao: e.target.value as Post["publicacao"] })}>{PUBLICACAO.filter((s) => !["Programação automática", "Publicar agora"].includes(s) || s === p.publicacao || (programado && s === "Programação automática")).map((s) => <option key={s}>{s}</option>)}</select>
+        <select className="sel" style={{ width: 180 }} aria-label="Publicação do conteúdo" disabled={programado} value={programado ? "Programação automática" : p.publicacao} onChange={(e) => {
+          const v = e.target.value as Post["publicacao"];
+          // Estas duas passam pela janela: escolher contas, revisão e aprovação final.
+          if (v === "Programação automática") abrirPublicar("horario"); else if (v === "Publicar agora") abrirPublicar("ja"); else setP({ ...p, publicacao: v });
+        }}>{PUBLICACAO.map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn icon" aria-label="Formato e redes" title="Formato e redes" aria-pressed={painel === "formato"} onClick={() => setPainel(painel === "formato" ? null : "formato")}><SlidersHorizontal size={17} /></button>
         <button className="btn icon" aria-label="Mensagens internas do post" title="Mensagens internas" aria-pressed={painel === "notas"} onClick={() => setPainel(painel === "notas" ? null : "notas")}><MessageCircle size={17} /></button>
         <button className="btn icon" aria-label="Replicar conteúdo" title="Replicar para outros clientes" aria-pressed={painel === "replicar"} onClick={() => setPainel(painel === "replicar" ? null : "replicar")}><CopyPlus size={17} /></button>
         {id && <button className="btn icon danger" aria-label="Excluir conteúdo" title="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} /></button>}
         <span className="grow" />
         <button className="btn" onClick={() => salvar(false, true)} disabled={!id && !p.etapas.tema.texto.trim()} title="Manda para a aba Aprovações as etapas prontas que ainda não foram">Enviar para aprovação</button>
-        <button className="btn" onClick={async () => { const salvo = id ? await salvar(false) : null; if (salvo) setPublicar(salvo); }} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
+        <button className="btn" onClick={() => abrirPublicar()} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
         <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
         {onNext && id && <button className="btn icon" aria-label="Salvar e abrir o próximo conteúdo" title="Salvar e abrir o próximo conteúdo" onClick={async () => { if (await salvar(false)) onNext(); }}><ChevronRight size={18} /></button>}
       </footer>
