@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, ExternalLink, Loader2, Send } from "lucide-react";
+import { blobUrl } from "@/lib/supabase";
+import { useMetaConexoes } from "@/lib/meta";
+import { useMacs } from "@/lib/especialistas";
+import { fmtDateTime } from "@/lib/format";
+import { cancelarEnvio, contaRecusa, FORMATO_ENVIO, formatoDoPost, pedirPublicacao, pendencias, quandoDoPost, repetirEnvio, STATUS_ENVIO, useEnvios, type PublicacaoPedida } from "@/lib/publicar";
+import type { Post } from "@/lib/types";
+import { Facebook, Instagram } from "./RedeIcone";
+import { Modal, errMsg, useToast } from "./ui";
+
+const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook size={16} /> : <Instagram size={16} />);
+
+/** O que vai ao ar, exatamente como o Revisor viu. Usado na fila de aprovação. */
+export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendente: boolean }) {
+  const passou = !p.quando || new Date(p.quando) <= new Date();
+  return (
+    <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 10 }}>
+      <div className="row small" style={{ gap: 8 }}><b>{FORMATO_ENVIO[p.formato]}</b>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}
+        <span className="muted">{p.quando ? `para ${fmtDateTime(p.quando)}` : "sem horário marcado"}</span></div>
+      <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>{p.midias.map((m, i) => m.tipo.startsWith("video/")
+        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" aria-label={`Vídeo ${i + 1}`} style={{ width: 200, borderRadius: 10, background: "#000" }} />
+        : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" style={{ width: 180, borderRadius: 10, border: "1px solid var(--line)" }} /></a>)}</div>
+      {p.legenda && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{p.legenda}</div>}
+      {pendente && <span className="small" style={{ color: "var(--amber-ink)", fontWeight: 600 }}>{passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}.`}</span>}
+    </div>
+  );
+}
+
+/** Janela "Publicar nas redes" de um post já salvo. */
+export default function PublicarPost({ id, post, onClose, onPedido }: { id: string; post: Post; onClose: () => void; onPedido: () => void }) {
+  const toast = useToast();
+  const { conexoes, carregando } = useMetaConexoes(post.clienteId);
+  const { rows: envios, loading } = useEnvios(id);
+  const { online } = useMacs();
+  const [fora, setFora] = useState<string[] | null>(null); // contas desmarcadas
+  const alvo = quandoDoPost(post);
+  const futuro = !!alvo && alvo.getTime() > Date.now() + 60_000;
+  const [modo, setModo] = useState<"horario" | "ja">(futuro ? "horario" : "ja");
+  const [busy, setBusy] = useState(false);
+  const falta = pendencias(post);
+  const ativos = envios.filter((e) => e.status !== "cancelado");
+  const contas = conexoes.filter((c) => c.status !== "desconectada");
+  const motivo = (cid: string) => { const c = contas.find((x) => x.id === cid)!; return ativos.some((e) => e.conexao_id === cid) ? "já tem publicação deste post" : contaRecusa(c, post); };
+  const redesDoPost = post.redes.map((r) => r.toLowerCase());
+  const marcada = (cid: string, rede: string) => !motivo(cid) && (fora ? !fora.includes(cid) : redesDoPost.includes(rede));
+  const escolhidas = contas.filter((c) => marcada(c.id, c.rede));
+  const alternar = (cid: string) => { const agora = contas.filter((c) => !marcada(c.id, c.rede)).map((c) => c.id); setFora(agora.includes(cid) ? agora.filter((x) => x !== cid) : [...agora, cid]); };
+
+  const pedir = async () => {
+    setBusy(true);
+    try {
+      await pedirPublicacao(id, post, escolhidas, modo === "horario" ? alvo : null);
+      toast(online.length ? "Enviado ao Revisor. Em alguns minutos aparece na fila de aprovação." : "Pedido guardado. O Revisor confere quando o Mac do Pedro ligar.");
+      onPedido();
+    } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
+  };
+  const fazer = async (f: (id: string) => Promise<void>, eid: string, ok: string) => { try { await f(eid); toast(ok); } catch (e) { toast(errMsg(e)); } };
+
+  return (
+    <Modal eyebrow={`${FORMATO_ENVIO[formatoDoPost(post)]} · ${post.canal}`.toUpperCase()} title="Publicar nas redes." onClose={onClose}
+      footer={<><span className="grow" /><button className="btn" onClick={onClose}>Fechar</button>
+        <button className="btn primary" disabled={busy || loading || !!falta.length || !escolhidas.length} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
+      {!!ativos.length && <section className="col" aria-label="Publicações deste post">
+        <b>Publicações deste post</b>
+        {ativos.map((e) => { const [n, cor] = STATUS_ENVIO[e.status]; return (
+          <div key={e.id} className="col" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, gap: 6 }}>
+            <div className="row"><Icone rede={e.rede} /><b className="grow">{e.conta}</b><span className={`pill ${cor}`}>{n}</span></div>
+            <div className="row small muted"><span className="grow">{e.publicado_em ? `Saiu em ${fmtDateTime(e.publicado_em)}` : e.quando ? `Para ${fmtDateTime(e.quando)}` : "Sai assim que for aprovada"}</span>
+              {e.status === "aguardando_aprovacao" && <Link className="btn sm" to="/aprovacoes">Abrir a fila</Link>}
+              {e.link && <a className="btn sm" href={e.link} target="_blank" rel="noreferrer"><ExternalLink size={14} />Ver o post</a>}
+              {e.status === "erro" && <button className="btn sm" onClick={() => fazer(repetirEnvio, e.id, "Vou tentar de novo.")}>Tentar de novo</button>}
+              {["em_revisao", "aguardando_aprovacao", "agendado", "erro"].includes(e.status) && <button className="btn sm danger" onClick={() => fazer(cancelarEnvio, e.id, "Publicação cancelada.")}>Cancelar</button>}</div>
+            {e.erro && <span className="small" style={{ color: "var(--danger)" }}>{e.erro}</span>}
+          </div>); })}
+      </section>}
+
+      {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}</div>}
+
+      <div className="field">Contas
+        {carregando ? <span className="small muted">Carregando…</span> : contas.length ? contas.map((c) => { const m = motivo(c.id); return (
+          <label key={c.id} className="row small"><input type="checkbox" disabled={!!m} checked={marcada(c.id, c.rede)} onChange={() => alternar(c.id)} /><Icone rede={c.rede} />{c.usuario ? `@${c.usuario}` : c.nome}{m && <span className="muted">({m})</span>}</label>); })
+          : <span className="small">Nenhuma conta conectada. <Link to={`/clientes/${post.clienteId}/redes`}>Conectar na aba Redes</Link></span>}
+      </div>
+      <div className="field">Quando
+        <label className="row small"><input type="radio" name="quando" disabled={!futuro} checked={modo === "horario"} onChange={() => setModo("horario")} />{alvo ? `No horário do post: ${fmtDateTime(alvo.toISOString())}${futuro ? "" : " (já passou)"}` : "No horário do post (o post está sem data)"}</label>
+        <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Assim que for aprovado na fila</label>
+      </div>
+      <span className="small muted">Nada vai ao ar agora. O Revisor confere a versão final, você aprova na fila e só então o post é publicado. Se o post mudar depois disso, a publicação é cancelada.</span>
+      {escolhidas.some((c) => c.rede === "facebook") && <span className="small muted">Facebook: enquanto o app da Spectra estiver em modo de desenvolvimento na Meta, o post pode aparecer só para quem administra o app.</span>}
+    </Modal>
+  );
+}

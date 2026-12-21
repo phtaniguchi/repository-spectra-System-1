@@ -23,7 +23,7 @@ function PostCard({ p, onOpen, compact }: { p: Doc<Post>; onOpen: () => void; co
         <span className="small muted">{fmtDay(p.data)} · {p.hora}</span><b className="small" style={{ fontSize: 14 }}>{p.titulo || "Sem título"}</b>
         <div className="row nowrap" style={{ gap: 3 }} aria-label={`Etapas aprovadas: ${ETAPAS_POST.filter((e) => p.etapas[e.k].status === "Aprovado").length} de 5`}>
           {ETAPAS_POST.map((e) => <span key={e.k} style={{ flex: 1, height: 5, borderRadius: 3, background: COR[p.etapas[e.k].status] }} />)}</div>
-        <span className="small" style={{ color: COR[st], fontWeight: 600 }}>{st}{p.geradoPorAgente ? " · feito por agente" : ""}</span>
+        <span className="small" style={{ color: COR[st], fontWeight: 600 }}>{p.publicacao === "Publicado" ? "Publicado" : p.publicacao === "Programação automática" ? `${st} · a caminho das redes` : st}{p.geradoPorAgente ? " · feito por agente" : ""}</span>
       </div>
     </button>
   );

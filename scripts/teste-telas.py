@@ -47,14 +47,35 @@ TAB["meta_historico"]=[{"id":"h1","rede":"instagram","conta":"spectra_acelerador
 TAB["portal_acessos"]=[{"token":"tok","ativo":True}]
 RPC={"meta_candidatas":{"cliente_id":"c1","cliente":"Spectra","via":"facebook","status":"autorizado","contas":[{"id":"fb:10","rede":"facebook","conta_id":"10","nome":"Spectra Aceleradora","ja_ligada":True},{"id":"ig:20","rede":"instagram","conta_id":"20","nome":"Spectra","usuario":"spectra_aceleradora","pagina_id":"10","ja_ligada":False},{"id":"fb:99","rede":"facebook","conta_id":"99","nome":"Outro cliente","ja_ligada":False}]},
  "meta_conectar_dados":{"cliente":{"id":"c1","nome":"Spectra"},"conexoes":[{"rede":"instagram","usuario":"spectra_aceleradora","status":"ativa"}]}}
+# Publicação nas redes: um post pronto (p2), um já com publicações (p3) e um item na fila de aprovação
+import copy as _cp, struct as _st, zlib as _zl
+def _png(w,h):
+    c=lambda t,d: _st.pack(">I",len(d))+t+d+_st.pack(">I",_zl.crc32(t+d))
+    return b"\x89PNG\r\n\x1a\n"+c(b"IHDR",_st.pack(">IIBBBBB",w,h,8,2,0,0,0))+c(b"IDAT",_zl.compress((b"\0"+b"\x6a\x45\xc9"*w)*h))+c(b"IEND",b"")
+PNG=_png(1080,1350)
+_amanha=str(_hoje+_dt.timedelta(days=1))
+def _pronto(i):
+    p=_cp.deepcopy(post); p["id"]=i; d=p["data"]; d.update(titulo=f"Post pronto {i}",data=_amanha,mes=_amanha[:7],status="Aprovado")
+    for e in d["etapas"].values(): e["status"]="Aprovado"
+    d["etapas"]["legenda"]["texto"]="Legenda final do post."; d["etapas"]["midia"]["itens"]=[{"id":"arte.png","nome":"arte.png","tipo":"image/png"}]; return p
+TAB["posts"]+=[_pronto("p2"),_pronto("p3")]
+TAB["meta_envios"]=[{"id":f"en{i}","grupo":"g1","cliente_id":"c1","post_id":"p3","conexao_id":cx,"rede":rd,"conta":ct,"formato":"imagem","quando":agora,"status":s,"aprovado_em":agora,"link":lk,"publicado_em":agora if s=="publicado" else None,"erro":er,"criado_em":agora}
+ for i,(cx,rd,ct,s,lk,er) in enumerate([("mc1","instagram","@spectra_aceleradora","publicado","https://instagram.com/p/x",None),("mc2","facebook","Spectra Aceleradora","erro",None,"A conta não está conectada. Reconecte na aba Redes e tente de novo.")])]
+aprov.append({"id":"a4","execucao_id":None,"agente_id":"qa","cliente_id":"c1","tipo":"revisar_publicacao","titulo":"Publicar: Post pronto","resumo":"Versão final revisada.","conteudo":{"publicacao":{"grupo":"g2","contas":[{"rede":"instagram","conta":"@spectra_aceleradora"}],"formato":"imagem","legenda":"Legenda final do post.","midias":[{"id":"arte.jpg","tipo":"image/jpeg"}],"capa_id":None,"quando":_amanha+"T13:00:00Z"}},"checagens":[{"regra":"Sem promessas","ok":True}],"status":"pendente","prioridade":"normal","feedback":None,"decidido_por":None,"decidido_em":None,"criado_em":agora})
+CHAMADAS=[]
 def handle(route):
     url=route.request.url
+    if route.request.method!="GET": CHAMADAS.append((url.split(".co")[1], route.request.post_data if "/rpc/" in url or "/rest/" in url else None))
+    if "/storage/v1/" in url:
+        if route.request.method=="OPTIONS" or route.request.method=="POST": return route.fulfill(json={"Key":"ok"}, headers={"access-control-allow-origin":"*","access-control-allow-headers":"*"})
+        return route.fulfill(body=PNG, content_type="image/png", headers={"access-control-allow-origin":"*"})
     if "/auth/v1/user" in url: return route.fulfill(json=user)
     if "/auth/v1/" in url: return route.fulfill(json=sess)
     if "/rest/v1/rpc/" in url: return route.fulfill(json=RPC.get(url.split("/rpc/")[1].split("?")[0]))
     if "/rest/v1/" in url:
         t=url.split("/rest/v1/")[1].split("?")[0]
         rows=TAB.get(t,[])
+        if t=="meta_envios" and "post_id=eq." in url: rows=[r for r in rows if "post_id=eq."+r["post_id"] in url]
         if "id=eq." in url and t in ("profiles",):
             return route.fulfill(json=rows[0])
         if route.request.method in ("POST","PATCH","DELETE"): return route.fulfill(json=[] , status=201)

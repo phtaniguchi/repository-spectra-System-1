@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Bold, Copy, Italic, Upload, X } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Bold, Copy, Italic, Send, Upload, X } from "lucide-react";
 import { deleteDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { fmtDateTime } from "@/lib/format";
 import { APROV, ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, postStatus, type Aprov, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
 import AgentButton from "./AgentButton";
+import PublicarPost from "./PublicarPost";
 import { Bar, Confirm, Field, Modal, Xp, errMsg, useToast } from "./ui";
 
 const corAprov: Record<Aprov, string> = { Rascunho: "", "Em aprovação": "warn", Ajuste: "bad", Aprovado: "ok" };
@@ -45,6 +46,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const [rep, setRep] = useState<string[]>([]);
   const [repMidia, setRepMidia] = useState(false);
   const [del, setDel] = useState(false);
+  const [publicar, setPublicar] = useState<string | null>(null);
+  // Estável entre as teclas digitadas: a janela devolve o foco ao primeiro campo quando esta função muda.
+  const fechar = useCallback(() => { if (!publicar) onClose(); }, [publicar, onClose]);
   const { items: notas } = useDocs<Mensagem>("mensagens", [["clienteId", p.clienteId]]);
   const { items: biblioteca } = useDocs<Arquivo>("arquivos", [["clienteId", p.clienteId]]);
   const cli = clientes.find((c) => c.id === p.clienteId);
@@ -109,15 +113,19 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     } catch (e) { toast(errMsg(e)); }
   };
 
-  return (
-    <Modal size="wide" eyebrow={`${cli?.nome ?? ""} / ${p.canal}`.toUpperCase()} title={`${p.titulo || "Novo conteúdo"}.`} onClose={onClose}
+  // A janela de publicar abre por cima, fora desta (Esc fecha só a de cima).
+  const janelaPublicar = publicar && <PublicarPost id={publicar} post={p} onClose={() => setPublicar(null)} onPedido={() => setP((x) => ({ ...x, publicacao: "Programação automática" }))} />;
+
+  return (<>
+    <Modal size="wide" eyebrow={`${cli?.nome ?? ""} / ${p.canal}`.toUpperCase()} title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}
       footer={<>
-        <select className="sel" style={{ width: 200 }} aria-label="Publicação do conteúdo" value={p.publicacao} onChange={(e) => setP({ ...p, publicacao: e.target.value as Post["publicacao"] })}>{PUBLICACAO.map((s) => <option key={s}>{s}</option>)}</select>
+        <select className="sel" style={{ width: 200 }} aria-label="Publicação do conteúdo" value={p.publicacao} onChange={(e) => setP({ ...p, publicacao: e.target.value as Post["publicacao"] })}>{PUBLICACAO.filter((s) => !["Programação automática", "Publicar agora"].includes(s) || s === p.publicacao).map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn" onClick={() => todas("Em aprovação")}>Enviar todas para aprovação</button>
         <button className="btn" style={{ color: "var(--ok-ink)" }} onClick={() => todas("Aprovado")}>Aprovar todas as etapas</button>
         {id && <button className="btn danger" onClick={() => setDel(true)}>Excluir conteúdo</button>}
         <span className="grow" />
         <button className="btn" onClick={() => { const i = ETAPAS_POST.findIndex((e) => e.k === etapa); setEtapa(ETAPAS_POST[(i + 1) % 5].k); }}>Próxima etapa</button>
+        <button className="btn" onClick={async () => { const salvo = id ? await salvar(false) : null; if (salvo) setPublicar(salvo); }} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
         <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
         {onNext && <button className="btn" onClick={async () => { if (await salvar(false)) onNext(); }}>Próximo conteúdo →</button>}
       </>}>
@@ -186,7 +194,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
               <Field label="Canal do conteúdo"><select className="sel" value={p.canal} onChange={(e) => setP({ ...p, canal: e.target.value as Post["canal"] })}><option>Feed</option><option>Stories</option></select></Field>
               <div className="field">Formato do conteúdo{FORMATOS.map((f) => <label key={f} className="row small"><input type="radio" name="fmt" checked={p.formato === f} onChange={() => setP({ ...p, formato: f })} />{f} <span className="muted">{f === "Estático" ? "Mídia única" : f === "Carrossel" ? "Múltiplos slides" : "Vídeo vertical"}</span></label>)}</div>
               <div className="field">Redes sociais{REDES_POST.map((r) => <label key={r} className="row small"><input type="checkbox" checked={p.redes.includes(r)} onChange={(e) => setP({ ...p, redes: e.target.checked ? [...p.redes, r] : p.redes.filter((x) => x !== r) })} />{r}</label>)}</div>
-              <span className="small muted">Esta seleção define os canais do planejamento. A publicação automática depende da conexão oficial das contas (aba Redes sociais).</span>
+              <span className="small muted">Esta seleção define os canais do planejamento. Para publicar no Instagram e no Facebook, use o botão "Publicar nas redes"; as outras redes continuam manuais.</span>
             </>}
             {painel === "notas" && <>
               <span className="small muted">Alinhamentos da equipe. Não aparecem no portal do cliente.</span>
@@ -206,5 +214,6 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       <span className="small muted">Posts escritos pelos agentes chegam aqui depois de passar pelo Revisor de compliance. <Xp>+20 XP se o cliente aprovar de primeira</Xp></span>
       {del && id && <Confirm danger text="Excluir este conteúdo?" yes="Excluir conteúdo" onNo={() => setDel(false)} onYes={async () => { await deleteDoc("posts", id); toast("Conteúdo excluído."); onClose(); }} />}
     </Modal>
-  );
+    {janelaPublicar}
+  </>);
 }

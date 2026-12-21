@@ -1,0 +1,31 @@
+"""Fluxo "Publicar nas redes" com dados simulados. Rode depois de iniciar o vite preview na porta 4173."""
+import sys, os
+sys.argv=["x","/__none__"]
+src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-telas.py")).read().split("with sync_playwright() as p:")[0]
+exec(src)
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":1000})
+    ctx.route("**/*.supabase.co/**", handle)
+    ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
+    ctx.add_init_script(f"localStorage.setItem('sb-lqlnsbnafbccyesdaqhj-auth-token', {json.dumps(json.dumps(sess))});")
+    pg=ctx.new_page(); errs=[]
+    pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
+    def abrir(post):
+        pg.goto(BASE+"/clientes/c1/conteudo?post="+post); pg.get_by_role("button", name="Publicar nas redes").click(); pg.wait_for_timeout(900)
+        return pg.get_by_role("dialog", name="Publicar nas redes.")
+    # rascunho: não deixa publicar e diz o que falta
+    d=abrir("p1"); assert "Aprovar: Tema" in d.inner_text(); assert d.get_by_role("button", name="Enviar para revisão").is_disabled(); pg.screenshot(path="/tmp/shots/publicar-rascunho.png")
+    # digitar no post não perde o foco
+    pg.keyboard.press("Escape"); tema=pg.get_by_label("Tema do conteúdo *"); tema.click(); pg.keyboard.press("End"); pg.keyboard.type("abc"); assert tema.input_value().endswith("abc"), tema.input_value()
+    # pronto: converte para JPEG e pede
+    d=abrir("p2"); pg.screenshot(path="/tmp/shots/publicar-pronto.png"); CHAMADAS.clear()
+    d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
+    corpo=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(corpo)==1, CHAMADAS
+    assert corpo[0]["p_conexoes"]==["mc1"] and corpo[0]["p_midias"][0]["tipo"]=="image/jpeg" and corpo[0]["p_midias"][0]["id"].endswith(".jpg") and corpo[0]["p_quando"], corpo
+    # já publicado / com erro
+    d=abrir("p3"); t=d.inner_text(); assert "Ver o post" in t and "Tentar de novo" in t; assert d.get_by_role("button", name="Enviar para revisão").is_disabled(); pg.screenshot(path="/tmp/shots/publicar-situacao.png")
+    # fila de aprovação
+    pg.goto(BASE+"/aprovacoes"); a=pg.locator("article", has_text="Publicar: Post pronto"); a.wait_for(); assert "Ao aprovar, o post fica agendado" in a.inner_text() and "Pedir ajuste" not in a.inner_text()
+    a.screenshot(path="/tmp/shots/publicar-fila.png"); CHAMADAS.clear(); a.get_by_role("button", name="Aprovar e publicar").click(); pg.wait_for_timeout(800)
+    assert any("/aprovacoes" in u and '"aprovado"' in (c or "") for u,c in CHAMADAS), CHAMADAS
+    print("ERRS", errs); assert not errs; print("Publicar nas redes: tudo certo"); b.close()

@@ -9,6 +9,7 @@ import { giveXp, RECOMPENSAS } from "@/lib/game";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
 import { fmtDateTime, fmtDay } from "@/lib/format";
 import type { Aprovacao, Memoria } from "@/lib/types";
+import { PreviaPublicacao } from "@/components/PublicarPost";
 import { Avatar, Empty, Field, Seg, Xp, errMsg, useToast } from "@/components/ui";
 
 const CATS: Memoria["categoria"][] = ["regra", "tom", "recusa", "compliance", "publico", "oferta", "posicionamento", "aprendizado"];
@@ -18,7 +19,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const toast = useToast();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const [open, setOpen] = useState(a.prioridade === "alta");
+  const [open, setOpen] = useState(a.prioridade === "alta" || a.tipo === "revisar_publicacao");
   const [mode, setMode] = useState<null | "ajuste" | "rejeitar">(null);
   const [fb, setFb] = useState("");
   const [vira, setVira] = useState(true);
@@ -30,6 +31,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const out = a.conteudo as AgentOutput;
   const rapido = Date.now() - new Date(a.criado_em).getTime() < 4 * 3600e3;
   const pend = a.status === "pendente";
+  const publica = a.tipo === "revisar_publicacao";
 
   const decide = async (status: Aprovacao["status"]) => {
     if (status !== "aprovado" && !fb.trim()) { toast("Explique o motivo: é assim que o agente aprende."); return; }
@@ -37,7 +39,8 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
     try {
       let feito = "";
       if (status === "aprovado") feito = await applyApproval(a);
-      await sb.from("aprovacoes").update({ status, feedback: fb || null, decidido_por: me?.id, decidido_em: new Date().toISOString() }).eq("id", a.id);
+      const { error } = await sb.from("aprovacoes").update({ status, feedback: fb || null, decidido_por: me?.id, decidido_em: new Date().toISOString() }).eq("id", a.id);
+      if (error) throw error;
       if (a.execucao_id) await sb.from("agente_execucoes").update({ status: status === "aprovado" ? "concluida" : "cancelada" }).eq("id", a.execucao_id);
       await giveXp(rapido ? "aprovar_rapido" : "aprovar", a.id, a.cliente_id);
       let pts = RECOMPENSAS[rapido ? "aprovar_rapido" : "aprovar"].pts;
@@ -104,6 +107,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
             {out.uso_das_referencias?.length ? <div className="small"><b>Como usou as referências (só direção):</b><ul style={{ margin: "4px 0 0" }}>{out.uso_das_referencias.map((r, i) => <li key={i}>{r.referencia}: {r.o_que_aproveitei} → {r.como_ficou_proprio}</li>)}</ul></div> : null}
             <span className="small muted">Ao aprovar, estes campos entram no kit do cliente (aba Visual); o resto do kit fica como está.</span>
           </div> : null}
+          {out.publicacao && <PreviaPublicacao p={out.publicacao} pendente={pend} />}
           {out.posts?.length ? <div className="col">{out.posts.map((p, i) => (
             <div key={i} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
               <div className="row small muted">{fmtDay(p.data)} · {p.hora} · {p.canal} · {p.formato}</div><b>{p.titulo}</b>
@@ -117,9 +121,9 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
 
       {pend && !mode && (
         <div className="row">
-          <button className="btn ok" disabled={busy} onClick={() => decide("aprovado")}><Check size={16} />Aprovar <Xp>+{rapido ? 10 : 5}</Xp></button>
-          <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>
-          <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />Rejeitar</button>
+          <button className="btn ok" disabled={busy} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : "Aprovar"} <Xp>+{rapido ? 10 : 5}</Xp></button>
+          {!publica && <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>}
+          <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />{publica ? "Não publicar" : "Rejeitar"}</button>
           {rapido && <span className="small muted">Decidir em até 4h vale bônus.</span>}
         </div>
       )}
