@@ -201,6 +201,13 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    senhas vazadas.
 
 ## 5. Coisas que vale saber
+- **Aprovação por etapa** (pedido do Pedro em 21/12/2026): aprovar, pedir ajuste e recusar acontecem só na aba Aprovações
+  (`src/pages/Approvals.tsx` + `src/components/AprovarPost.tsx`). A tela do post só mostra a situação e tem "Enviar para aprovação".
+  - `src/lib/fila.ts` junta as entregas dos agentes (`aprovacoes`) e as etapas enviadas pela equipe em um cartão por post.
+    As decisões por etapa ficam em `aprovacoes.conteudo.decisoes`; a entrega fecha quando não sobra etapa aberta.
+  - Post novo proposto por agente só entra no calendário na primeira decisão. Mudar uma etapa aprovada manda ela de volta para a fila.
+  - O portal do cliente só mostra o post como aprovado depois das 5 etapas aprovadas (`resumoPortal` em `src/lib/types.ts`).
+  - A regra vale nas telas; o banco ainda não impede outra forma de aprovar. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /
   `IA_MODELO_OPENAI`; custo estimado por `IA_PRECO_ENTRADA`/`IA_PRECO_SAIDA` (US$/milhão de tokens, padrão 3/15).

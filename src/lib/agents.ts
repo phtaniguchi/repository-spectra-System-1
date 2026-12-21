@@ -1,7 +1,8 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
 import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
-import { emptyPost, postStatus, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
+import { idDaProposta, postDaProposta } from "./fila";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -76,25 +77,12 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
       direcao: p.direcao ? { ...et.direcao, texto: p.direcao, status: "Em aprovação" as const } : et.direcao,
       legenda: p.legenda ? { ...et.legenda, texto: p.legenda, status: "Em aprovação" as const } : et.legenda,
     };
-    await patchDoc<Post>("posts", out.post_id!, { etapas, status: postStatus({ ...alvo, etapas }) });
+    await patchDoc<Post>("posts", out.post_id!, { etapas, status: resumoPortal({ ...alvo, etapas }) });
     done.push("post atualizado");
   } else if (cid && out.posts?.length && ["gerar_calendario", "escrever_post", "reescrever_com_feedback"].includes(a.tipo)) {
-    for (const p of out.posts) {
-      const base = emptyPost(cid, p.data);
-      const post: Post = {
-        ...base, titulo: p.titulo || p.tema || "Conteúdo", hora: p.hora || base.hora,
-        canal: p.canal === "Stories" ? "Stories" : "Feed",
-        formato: (["Estático", "Carrossel", "Reels"].includes(p.formato ?? "") ? p.formato : "Estático") as Post["formato"],
-        geradoPorAgente: a.agente_id, status: "Em aprovação",
-        etapas: {
-          tema: { texto: p.tema ?? p.titulo ?? "", refs: ["", "", ""], status: "Aprovado" },
-          roteiro: { texto: p.roteiro ?? "", status: "Em aprovação" },
-          direcao: { texto: p.direcao ?? "", edicao: "", status: "Em aprovação" },
-          midia: { itens: [], status: "Rascunho" },
-          legenda: { texto: p.legenda ?? "", status: "Em aprovação" },
-        },
-      };
-      await saveDoc("posts", post);
+    for (const [i, p] of out.posts.entries()) {
+      const id = idDaProposta(a, i);
+      if (!(await getDoc<Post>("posts", id))) await saveDoc("posts", postDaProposta(a, cid, p), id);
     }
     done.push(`${out.posts.length} post(s) no calendário`);
   }

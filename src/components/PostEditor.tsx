@@ -1,17 +1,18 @@
-import { useCallback, useState } from "react";
-import { Bold, Copy, Italic, Send, Upload, X } from "lucide-react";
-import { deleteDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { useCallback, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Bold, CalendarDays, ChevronLeft, ChevronRight, Copy, CopyPlus, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { deleteDoc, getDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { useClientes } from "@/lib/hooks";
+import { useClientes, useFila } from "@/lib/hooks";
+import { podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
-import { fmtDateTime } from "@/lib/format";
-import { APROV, ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, postStatus, type Aprov, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
+import { fmtDateTime, plural } from "@/lib/format";
+import { ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
 import AgentButton from "./AgentButton";
 import PublicarPost from "./PublicarPost";
-import { Bar, Confirm, Field, Modal, Xp, errMsg, useToast } from "./ui";
-
-const corAprov: Record<Aprov, string> = { Rascunho: "", "Em aprovação": "warn", Ajuste: "bad", Aprovado: "ok" };
+import { CartoesEtapa, Previa, Selo } from "./PostVisual";
+import { Avatar, Confirm, Field, Modal, errMsg, useToast } from "./ui";
 
 function Editor({ value, onChange, label, ph }: { value: string; onChange: (v: string) => void; label: string; ph: string }) {
   const wrap = (m: string) => {
@@ -38,8 +39,16 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const { me } = useAuth();
   const toast = useToast();
   const { ativos: clientes } = useClientes();
-  const id = (post as Doc<Post>).id as string | undefined;
+  const [id, setId] = useState((post as Doc<Post>).id as string | undefined);
   const [p, setP] = useState<Post>(post);
+  // Como o post estava quando abriu (ou no último salvar): mostra o que a pessoa mudou aqui.
+  const base = useRef<Post>(post);
+  const { cartoes, demandas, posts } = useFila(p.clienteId);
+  const vivo = posts.find((x) => x.id === id);
+  const situacao = situacoes(vivo ?? p, id, cartoes, demandas);
+  const geral = situacaoGeral(situacao);
+  const mudou = (k: EtapaKey) => retrato(p, k) !== retrato(base.current, k);
+  const programado = (vivo ?? p).publicacao === "Programação automática";
   const [etapa, setEtapa] = useState<EtapaKey>("tema");
   const [painel, setPainel] = useState<null | "formato" | "notas" | "replicar">(null);
   const [nota, setNota] = useState("");
@@ -70,20 +79,36 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     } catch (e) { toast(errMsg(e)); } finally { setPedindoArte(false); }
   };
   const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: { ...x.etapas[k], ...patch } } }));
-  const aprovadas = ETAPAS_POST.filter((e) => p.etapas[e.k].status === "Aprovado").length;
   const meta = ETAPAS_POST.find((e) => e.k === etapa)!;
 
-  const salvar = async (fechar = true) => {
+  /** Salva sem passar por cima do que foi decidido em Aprovações enquanto a janela estava aberta. */
+  const salvar = async (fechar = true, enviar = false) => {
     if (!p.etapas.tema.texto.trim() && !p.titulo.trim()) { toast("Defina o tema do conteúdo."); setEtapa("tema"); return null; }
     try {
-      const body: Post = { ...p, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: postStatus(p) };
+      const agora = id ? await getDoc<Post>("posts", id) : null;
+      const naFila = cartoes.find((c) => c.postId === id && !!id)?.etapas ?? {};
+      const etapas = { ...p.etapas } as Post["etapas"];
+      let foram = 0;
+      for (const { k } of ETAPAS_POST) {
+        const alterada = !agora || mudou(k);
+        const s = agora?.etapas[k].status ?? "Rascunho";
+        let novo = s;
+        // Mexeu no que já estava aprovado ou em ajuste: volta para Aprovações.
+        if (alterada && s !== "Rascunho") novo = podeEnviar(p, k) ? "Em aprovação" : "Rascunho";
+        if (enviar && s !== "Aprovado" && !(k in naFila) && podeEnviar(p, k)) novo = "Em aprovação";
+        if (novo === "Em aprovação" && s !== "Em aprovação") foram++;
+        Object.assign(etapas, { [k]: { ...(alterada ? p.etapas[k] : agora!.etapas[k]), status: novo } });
+      }
+      const publicacao = agora && p.publicacao === base.current.publicacao ? agora.publicacao : p.publicacao;
+      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status };
+      body.status = resumoPortal(body);
       const novoId = await saveDoc<Post>("posts", body, id);
-      toast("Conteúdo salvo.");
+      base.current = body; setP(body); setId(novoId); recarregar("posts");
+      toast(foram ? `Salvo. ${plural(foram, "etapa foi", "etapas foram")} para Aprovações.` : enviar ? "Salvo. Nenhuma etapa nova para enviar." : "Conteúdo salvo.");
       if (fechar) onClose();
       return novoId;
     } catch (e) { toast(errMsg(e)); return null; }
   };
-  const todas = (s: Aprov) => setP((x) => ({ ...x, etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...x.etapas[e.k], status: s }])) as Post["etapas"] }));
   const addMidia = async (files: FileList | null) => {
     if (!files) return;
     try {
@@ -113,51 +138,38 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     } catch (e) { toast(errMsg(e)); }
   };
 
+  const irEtapa = (n: number) => setEtapa(ETAPAS_POST[Math.max(0, Math.min(4, ETAPAS_POST.findIndex((e) => e.k === etapa) + n))].k);
+
   // A janela de publicar abre por cima, fora desta (Esc fecha só a de cima).
   const janelaPublicar = publicar && <PublicarPost id={publicar} post={p} onClose={() => setPublicar(null)} onPedido={() => setP((x) => ({ ...x, publicacao: "Programação automática" }))} />;
 
   return (<>
-    <Modal size="wide" eyebrow={`${cli?.nome ?? ""} / ${p.canal}`.toUpperCase()} title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}
-      footer={<>
-        <select className="sel" style={{ width: 200 }} aria-label="Publicação do conteúdo" value={p.publicacao} onChange={(e) => setP({ ...p, publicacao: e.target.value as Post["publicacao"] })}>{PUBLICACAO.filter((s) => !["Programação automática", "Publicar agora"].includes(s) || s === p.publicacao).map((s) => <option key={s}>{s}</option>)}</select>
-        <button className="btn" onClick={() => todas("Em aprovação")}>Enviar todas para aprovação</button>
-        <button className="btn" style={{ color: "var(--ok-ink)" }} onClick={() => todas("Aprovado")}>Aprovar todas as etapas</button>
-        {id && <button className="btn danger" onClick={() => setDel(true)}>Excluir conteúdo</button>}
-        <span className="grow" />
-        <button className="btn" onClick={() => { const i = ETAPAS_POST.findIndex((e) => e.k === etapa); setEtapa(ETAPAS_POST[(i + 1) % 5].k); }}>Próxima etapa</button>
-        <button className="btn" onClick={async () => { const salvo = id ? await salvar(false) : null; if (salvo) setPublicar(salvo); }} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
-        <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
-        {onNext && <button className="btn" onClick={async () => { if (await salvar(false)) onNext(); }}>Próximo conteúdo →</button>}
-      </>}>
-      <div className="row">
-        <span className="pill">{p.formato}</span><span className={`pill ${corAprov[postStatus(p)]}`}>{postStatus(p)}</span>
-        <input className="in" type="date" aria-label="Data do conteúdo" style={{ width: 170 }} value={p.data ?? ""} onChange={(e) => setP({ ...p, data: e.target.value, mes: e.target.value.slice(0, 7) })} />
-        <input className="in" type="time" aria-label="Horário do conteúdo" style={{ width: 120 }} value={p.hora ?? ""} onChange={(e) => setP({ ...p, hora: e.target.value })} />
-        <button className="btn" onClick={() => setPainel(painel === "formato" ? null : "formato")}>Formato e redes</button>
-        <button className="btn" onClick={() => setPainel(painel === "notas" ? null : "notas")}>Mensagens internas do post</button>
-        <button className="btn" onClick={() => setPainel(painel === "replicar" ? null : "replicar")}>Replicar conteúdo</button>
-        <span className="grow" />
-        <AgentButton className="btn" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, ...(id ? { post_id: id } : {}), pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir ao Redator</AgentButton>
-        <button className="btn" disabled={!id || !designerPronto || pedindoArte} onClick={pedirArte}
-          title={!id ? "Salve o post antes de pedir a arte" : !designerPronto ? "O Designer ainda não está pronto no Mac" : "O Designer cria a arte em PNG a partir da direção de arte"}>
-          {pedindoArte ? "Enviando…" : designerPronto ? "Pedir arte ao Designer" : "Arte pelo Designer · em breve"}</button>
-      </div>
+    <Modal size="post" solto title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}>
+      <header className="post-topo">
+        <Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={40} />
+        <div className="grow" style={{ flexBasis: 220 }}><span className="small muted">{cli?.nome} · {p.canal} · {p.formato}</span><h2>{p.titulo || "Novo conteúdo"}</h2></div>
+        <Selo s={geral} />
+        <span className="pilula-data" title={programado ? "Cancele em Publicar nas redes para mudar a data" : undefined}>{programado ? <Lock size={14} aria-hidden="true" /> : <CalendarDays size={14} aria-hidden="true" />}
+          <input type="date" aria-label="Data do conteúdo" disabled={programado} value={p.data ?? ""} onChange={(e) => setP({ ...p, data: e.target.value, mes: e.target.value.slice(0, 7) })} />
+          <input type="time" aria-label="Horário do conteúdo" disabled={programado} value={p.hora ?? ""} onChange={(e) => setP({ ...p, hora: e.target.value })} /></span>
+        <button className="btn icon" aria-label="Fechar janela" onClick={fechar}><X size={18} /></button>
+      </header>
+      {programado && <div className="faixa"><Lock size={14} aria-hidden="true" />A caminho das redes. Para mudar a data, cancele antes em "Publicar nas redes".</div>}
+      {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações.</span><Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
+      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && <div className="faixa ok">Post aprovado. Agora é só publicar nas redes.</div>}
 
-      <div style={{ display: "grid", gridTemplateColumns: painel ? "220px 1fr 300px" : "220px 1fr", gap: 16 }}>
-        <nav className="col" aria-label="Etapas do post" style={{ background: "var(--soft)", borderRadius: 16, padding: 14, gap: 6 }}>
-          <span className="eb">5 fases · {aprovadas}/5 aprovadas</span>
-          <Bar pct={(aprovadas / 5) * 100} color="var(--ok)" />
-          {ETAPAS_POST.map((e, i) => (
-            <button key={e.k} onClick={() => setEtapa(e.k)} className="row nowrap" style={{ border: etapa === e.k ? "2px solid var(--violet)" : "1px solid transparent", background: etapa === e.k ? "#fff" : "transparent", borderRadius: 14, padding: 10, cursor: "pointer", textAlign: "left" }}>
-              <span className="pill" style={{ background: etapa === e.k ? "var(--violet)" : undefined, color: etapa === e.k ? "#fff" : undefined }}>{String(i + 1).padStart(2, "0")}</span>
-              <span className="grow"><b style={{ display: "block" }}>{e.n}</b><span className={`small pill ${corAprov[p.etapas[e.k].status]}`} style={{ padding: "1px 6px" }}>{p.etapas[e.k].status}</span></span>
-            </button>))}
-          <div className="card dark small" style={{ padding: 12, gap: 4 }}><b style={{ color: "var(--amber-light)" }}>Aprovado pelo cliente de primeira</b><span>+20 XP para quem supervisionou</span></div>
-        </nav>
-
+      <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>
-          <div className="row"><div className="grow"><p className="eb">{String(ETAPAS_POST.indexOf(meta) + 1).padStart(2, "0")} · {meta.n}</p><h3 style={{ fontSize: 22 }}>{meta.t}</h3></div>
-            <Field label={`Aprovação de ${meta.n}`} style={{ width: 180 }}><select className="sel" value={p.etapas[etapa].status} onChange={(e) => setE(etapa, { status: e.target.value as Aprov })}>{APROV.map((s) => <option key={s}>{s}</option>)}</select></Field></div>
+          <Previa post={p} />
+          <AgentButton className="btn sm" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, ...(id ? { post_id: id } : {}), pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir textos ao Redator</AgentButton>
+          <button className="btn sm" disabled={!id || !designerPronto || pedindoArte} onClick={pedirArte}
+            title={!id ? "Salve o post antes de pedir a arte" : !designerPronto ? "O Designer ainda não está pronto no Mac" : "O Designer cria a arte em PNG a partir da direção de arte"}>
+            {pedindoArte ? "Enviando…" : designerPronto ? "Pedir arte ao Designer" : "Arte pelo Designer · em breve"}</button>
+        </div>
+
+        <div className="col" style={{ gap: 18, minWidth: 0 }}>
+          <CartoesEtapa valor={etapa} situacao={situacao} onChange={setEtapa} mudou={mudou} />
+          <h3 style={{ fontSize: 20 }}>{meta.t}</h3>
           {etapa === "tema" && <>
             <Field label="Tema do conteúdo *"><input className="in" value={p.etapas.tema.texto} onChange={(e) => { setE("tema", { texto: e.target.value }); setP((x) => ({ ...x, titulo: e.target.value.slice(0, 80) })); }} placeholder="Qual história vamos contar?" /></Field>
             <div className="field">Links de referência
@@ -211,7 +223,21 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
           </aside>
         )}
       </div>
-      <span className="small muted">Posts escritos pelos agentes chegam aqui depois de passar pelo Revisor de compliance. <Xp>+20 XP se o cliente aprovar de primeira</Xp></span>
+      <footer className="post-pe">
+        <button className="btn icon" aria-label="Etapa anterior" title="Etapa anterior" disabled={ETAPAS_POST[0].k === etapa} onClick={() => irEtapa(-1)}><ChevronLeft size={16} /></button>
+        <button className="btn ghost" disabled={ETAPAS_POST[4].k === etapa} onClick={() => irEtapa(1)}>Próxima etapa<ChevronRight size={16} /></button>
+        <span className="grow" />
+        <select className="sel" style={{ width: 180 }} aria-label="Publicação do conteúdo" disabled={programado} value={programado ? "Programação automática" : p.publicacao} onChange={(e) => setP({ ...p, publicacao: e.target.value as Post["publicacao"] })}>{PUBLICACAO.filter((s) => !["Programação automática", "Publicar agora"].includes(s) || s === p.publicacao || (programado && s === "Programação automática")).map((s) => <option key={s}>{s}</option>)}</select>
+        <button className="btn icon" aria-label="Formato e redes" title="Formato e redes" aria-pressed={painel === "formato"} onClick={() => setPainel(painel === "formato" ? null : "formato")}><SlidersHorizontal size={17} /></button>
+        <button className="btn icon" aria-label="Mensagens internas do post" title="Mensagens internas" aria-pressed={painel === "notas"} onClick={() => setPainel(painel === "notas" ? null : "notas")}><MessageCircle size={17} /></button>
+        <button className="btn icon" aria-label="Replicar conteúdo" title="Replicar para outros clientes" aria-pressed={painel === "replicar"} onClick={() => setPainel(painel === "replicar" ? null : "replicar")}><CopyPlus size={17} /></button>
+        {id && <button className="btn icon danger" aria-label="Excluir conteúdo" title="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} /></button>}
+        <span className="grow" />
+        <button className="btn" onClick={() => salvar(false, true)} disabled={!id && !p.etapas.tema.texto.trim()} title="Manda para a aba Aprovações as etapas prontas que ainda não foram">Enviar para aprovação</button>
+        <button className="btn" onClick={async () => { const salvo = id ? await salvar(false) : null; if (salvo) setPublicar(salvo); }} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
+        <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
+        {onNext && id && <button className="btn icon" aria-label="Salvar e abrir o próximo conteúdo" title="Salvar e abrir o próximo conteúdo" onClick={async () => { if (await salvar(false)) onNext(); }}><ChevronRight size={18} /></button>}
+      </footer>
       {del && id && <Confirm danger text="Excluir este conteúdo?" yes="Excluir conteúdo" onNo={() => setDel(false)} onYes={async () => { await deleteDoc("posts", id); toast("Conteúdo excluído."); onClose(); }} />}
     </Modal>
     {janelaPublicar}

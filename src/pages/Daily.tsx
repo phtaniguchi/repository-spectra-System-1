@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useClientes, usePosts } from "@/lib/hooks";
+import { useClientes, useFila } from "@/lib/hooks";
+import { SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addDays, DIAS, fmtDay, parseDay, today } from "@/lib/format";
-import { ETAPAS_POST, postStatus, type Aprov } from "@/lib/types";
+import { ETAPAS_POST, type Doc, type Post } from "@/lib/types";
 import { Avatar, Bar, Seg, Xp } from "@/components/ui";
 
-const COR: Record<Aprov | "Publicado", string> = { Rascunho: "#8a8597", "Em aprovação": "#c98a12", Ajuste: "#b4382f", Aprovado: "#2f7d5b", Publicado: "#5b36be" };
+const COR: Record<Situacao | "Publicado", string> = { "A fazer": SITUACAO["A fazer"].cor, "Em produção": SITUACAO["Em produção"].cor, "Em aprovação": SITUACAO["Em aprovação"].cor, "Em ajuste": SITUACAO["Em ajuste"].cor, Aprovado: SITUACAO.Aprovado.cor, Publicado: "#15131d" };
 
 export default function Daily() {
   const [view, setView] = useState<"dia" | "semana">("semana");
@@ -14,14 +15,16 @@ export default function Daily() {
   const [tipo, setTipo] = useState("");
   const [status, setStatus] = useState("");
   const { ativos: clientes } = useClientes();
-  const { items: posts } = usePosts();
+  const { posts, cartoes, demandas } = useFila();
+  const sit = (p: Doc<Post>) => situacoes(p, p.id, cartoes, demandas);
+  const geral = (p: Doc<Post>) => situacaoGeral(sit(p));
   const ini = view === "dia" ? data : addDays(data, -parseDay(data).getDay());
   const dias = view === "dia" ? [ini] : Array.from({ length: 7 }, (_, i) => addDays(ini, i));
   const fim = dias[dias.length - 1];
   const list = posts.filter((p) => p.data && p.data >= ini && p.data <= fim).filter((p) => !cliente || p.clienteId === cliente)
-    .filter((p) => !tipo || p.canal === tipo).filter((p) => !status || (status === "Publicado" ? p.publicacao === "Publicado" : postStatus(p) === status))
+    .filter((p) => !tipo || p.canal === tipo).filter((p) => !status || (status === "Publicado" ? p.publicacao === "Publicado" : geral(p) === status))
     .sort((a, b) => `${a.data}${a.hora}`.localeCompare(`${b.data}${b.hora}`));
-  const aprovSemana = list.filter((p) => postStatus(p) === "Aprovado").length;
+  const aprovSemana = list.filter((p) => geral(p) === "Aprovado").length;
   const meta = Math.max(3, Math.ceil(list.length * 0.8));
 
   return (
@@ -51,12 +54,13 @@ export default function Daily() {
               <span className="small muted">{doDia.length} {doDia.length === 1 ? "item" : "itens"}</span>
               {doDia.map((p) => {
                 const c = clientes.find((x) => x.id === p.clienteId);
-                const st = p.publicacao === "Publicado" ? "Publicado" : postStatus(p);
+                const s = sit(p);
+                const st = p.publicacao === "Publicado" ? "Publicado" : geral(p);
                 return (
                   <Link key={p.id} to={`/clientes/${p.clienteId}/conteudo?post=${p.id}`} className="col" style={{ background: "var(--soft-2)", border: "1px solid var(--line)", borderRadius: 14, padding: 10, gap: 6, textDecoration: "none", color: "var(--text)" }}>
                     <div className="row nowrap small"><Avatar name={c?.nome} color={c?.cor} photo={c?.fotoId} size={22} square /><span className="muted">{c?.nome}</span></div>
                     <b>{p.titulo || "Sem título"}</b><span className="small muted">{p.hora} · {p.formato} · {p.canal}</span>
-                    <div className="row nowrap" style={{ gap: 3 }}>{ETAPAS_POST.map((e) => <span key={e.k} style={{ flex: 1, height: 5, borderRadius: 3, background: COR[p.etapas[e.k].status] }} />)}</div>
+                    <div className="row nowrap" style={{ gap: 3 }}>{ETAPAS_POST.map((e) => <span key={e.k} style={{ flex: 1, height: 5, borderRadius: 3, background: COR[s[e.k]] }} />)}</div>
                     <span className="small" style={{ fontWeight: 600, color: COR[st] }}>{st}</span>
                   </Link>);
               })}

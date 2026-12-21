@@ -121,6 +121,15 @@ export const postStatus = (p: Post): Aprov => {
   return "Rascunho";
 };
 
+/**
+ * O campo "status" do post é o que o portal do cliente lê: "Rascunho" não aparece para ele.
+ * Enquanto a equipe não aprovou tudo, o cliente não vê o post; o que já estava liberado continua visível.
+ */
+export const resumoPortal = (p: Post): Aprov => {
+  const s = postStatus(p);
+  return s === "Aprovado" || (p.status && p.status !== "Rascunho") ? s : "Rascunho";
+};
+
 export const emptyPost = (clienteId: string, data?: string): Post => ({
   clienteId, titulo: "", data, hora: "10:00", mes: data?.slice(0, 7), canal: "Feed", formato: "Estático",
   redes: ["Instagram"], tags: [], publicacao: "Não programado",

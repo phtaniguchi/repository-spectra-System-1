@@ -143,3 +143,54 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .md { white-space: pre-wrap; line-height: 1.55; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Post e aprovação por etapa */
+.modal:focus { outline: none; }
+.modal.post { width: min(1320px, 100%); padding: 0; gap: 0; overflow: clip; }
+.post-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 22px; border-bottom: 1px solid var(--line-2); }
+.post-topo h2 { font-size: 20px; overflow-wrap: anywhere; }
+.post-corpo { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 26px; padding: 22px; align-items: start; }
+.post-corpo.com-painel { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) 280px; }
+.post-pe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--line-2); background: #fff; position: sticky; bottom: 0; z-index: 2; }
+.faixa { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 22px; font-size: 13px; font-weight: 600; background: var(--violet-soft); color: var(--violet-dark); }
+.faixa.warn { background: #fff8e8; color: var(--amber-ink); }
+.faixa.ok { background: var(--ok-soft); color: var(--ok-ink); }
+.pilula-data { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; background: #fff; white-space: nowrap; }
+.pilula-data input { border: 0; background: transparent; font-weight: 600; min-height: 28px; }
+.pilula-data input:disabled { color: var(--muted); }
+.etapas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.etapa { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px; border-radius: 16px; border: 1px solid var(--line); background: #fff; cursor: pointer; transition: transform .15s, box-shadow .15s; min-width: 0; }
+.etapa:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(21, 19, 29, .08); }
+.etapa[aria-selected="true"] { border-color: var(--violet); box-shadow: 0 0 0 2px var(--violet); }
+.etapa .pill { padding: 3px 8px; }
+.etapa-ic { width: 34px; height: 34px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #efebe4; color: #3b3748; flex: none; }
+.etapa[data-s="Aprovado"] .etapa-ic { background: var(--ok-soft); color: var(--ok-ink); }
+.etapa[data-s="Em aprovação"] .etapa-ic { background: var(--amber-soft); color: var(--amber-ink); }
+.etapa[data-s="Em produção"] .etapa-ic { background: var(--violet-soft); color: var(--violet-dark); }
+.etapa[data-s="Em ajuste"] .etapa-ic { background: var(--danger-soft); color: #8e2f27; }
+.previa { margin: 0; position: relative; border-radius: 18px; overflow: hidden; background: var(--soft-2); box-shadow: 0 10px 30px rgba(21, 19, 29, .12); width: 100%; }
+.previa img, .previa video { width: 100%; height: 100%; object-fit: contain; display: block; background: #15131d; }
+.previa figcaption { position: absolute; top: 10px; right: 10px; background: rgba(21, 19, 29, .7); color: #fff; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 9px; }
+.previa-seta { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.previa-seta:disabled { opacity: .35; cursor: default; }
+.previa-vazia { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; background: linear-gradient(135deg, #ede6fb, #fff3d6); }
+.texto-etapa { border: 1px solid var(--line); border-radius: 16px; padding: 18px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow-y: auto; }
+.cartoes-post { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.cartao-post { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--line); border-top: 5px solid var(--warn); border-radius: 18px; background: #fff; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.cartao-post:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(21, 19, 29, .12); }
+.cartao-post.alerta { border-top-color: var(--danger); }
+.cartao-capa { aspect-ratio: 16/11; background: linear-gradient(135deg, #ede6fb, #fff3d6) center/cover; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; padding: 10px; }
+.cartao-capa .pill { background: rgba(255, 255, 255, .94); }
+.bolinhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.bolinhas span { display: flex; align-items: center; gap: 6px; }
+.semana-post { display: flex; flex-direction: column; gap: 6px; text-align: left; border: 1px solid; border-left-width: 5px; border-radius: 14px; padding: 10px; cursor: pointer; width: 100%; position: relative; }
+.semana-post .espia { display: none; position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px; box-shadow: var(--shadow); z-index: 15; color: var(--text); pointer-events: none; }
+.semana-post .espia img { width: 100%; border-radius: 10px; display: block; margin-bottom: 8px; }
+@media (hover: hover) { .semana-post:hover .espia { display: block; } }
+.semana-post:focus-visible .espia { display: block; }
+.festa { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 60px 24px; }
+.festa .etapa-ic { width: 76px; height: 76px; border-radius: 26px; background: var(--ok-soft); color: var(--ok-ink); animation: pulo .5s ease-out; }
+@keyframes pulo { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: none; } }
+@media (max-width: 1000px) { .post-corpo, .post-corpo.com-painel { grid-template-columns: 1fr; } .previa { max-width: 320px; margin: 0 auto; } }
+@media (max-width: 700px) { .etapas { display: flex; overflow-x: auto; padding: 3px; } .etapa { flex: 0 0 118px; } .post-corpo, .post-topo, .post-pe { padding: 14px; } .post-pe { position: static; } .post-topo > .grow { flex-basis: 130px !important; } .post-topo > .pilula-data, .post-topo > .pill { order: 5; } .previa { max-width: 210px; } }
+@media (prefers-reduced-motion: reduce) { .etapa, .cartao-post, .festa .etapa-ic { transition: none; animation: none; } }

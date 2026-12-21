@@ -76,7 +76,7 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
           </div>); })}
       </section>}
 
-      {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}</div>}
+      {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}{falta.some((f) => f.startsWith("Aprovar")) && <Link to={`/aprovacoes?post=${id}`}>As etapas são aprovadas na aba Aprovações</Link>}</div>}
 
       <div className="field">Contas
         {carregando ? <span className="small muted">Carregando…</span> : contas.length ? contas.map((c) => { const m = motivo(c.id); return (

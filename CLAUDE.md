@@ -34,6 +34,7 @@ npm run typecheck    # tem que passar sem erro antes de qualquer commit
 npm run build        # tsc + vite build → dist/
 npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as telas com dados simulados
 python3 scripts/teste-modais.py                                    # abre os modais principais
+python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
 

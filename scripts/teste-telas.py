@@ -75,6 +75,7 @@ def handle(route):
     if "/rest/v1/" in url:
         t=url.split("/rest/v1/")[1].split("?")[0]
         rows=TAB.get(t,[])
+        if t=="posts" and "?id=eq." in url or t=="posts" and "&id=eq." in url: rows=[r for r in rows if "id=eq."+r["id"] in url]
         if t=="meta_envios" and "post_id=eq." in url: rows=[r for r in rows if "post_id=eq."+r["post_id"] in url]
         if "id=eq." in url and t in ("profiles",):
             return route.fulfill(json=rows[0])
