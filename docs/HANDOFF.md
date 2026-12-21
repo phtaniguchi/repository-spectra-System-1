@@ -174,8 +174,18 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      Primeira leitura (14/12): @spectra_aceleradora com 30 dias e 5 posts; página do Facebook com os números do dia,
      mas a **lista de posts da página** pede a permissão `pages_read_user_content` (incluir no pedido de análise
      à Meta). Até lá a tela mostra "posts ainda não liberados pela Meta" e o resto segue normal.
-   - Próximas partes: publicação dos posts aprovados (só depois da fila de aprovação + Revisor de compliance; testar
-     primeiro no Instagram da Spectra); pedido de análise à Meta (o Pedro inicia a verificação da empresa).
+   - **Parte 3 (publicar) construída em 21/12/2026, ainda NÃO aplicada** (migração `20261221230000_v2_publicar_meta.sql`,
+     função `meta-publicar`, verificador 1.6.0). Ordem para ligar: aplicar a migração → publicar a função com
+     `verify_jwt` desligado → `instalar.sh` no Mac → juntar o PR → primeiro teste no Instagram da Spectra, com o post confirmado pelo Pedro.
+     - Caminho: post com as 5 etapas aprovadas → botão "Publicar nas redes" (`publicacao_pedir`) → o Revisor (`qa`, no Mac)
+       confere a legenda e as imagens finais → fila de aprovação ("Aprovar e publicar") → `meta_envios` agendado → o cron
+       `spectra-publicar-meta` olha a cada minuto e chama a função, com a mesma senha das métricas.
+     - A versão revisada fica congelada (`assinatura`); se o post mudar, a publicação é cancelada. A equipe não escreve em
+       `meta_envios`: só pelas funções. O mesmo post não vai duas vezes para a mesma conta.
+     - Situação `conferir` = a Meta não confirmou se saiu; olhar na conta antes de repetir. Nunca repetir sozinho.
+     - Formatos: imagem, carrossel (até 10), Reels e story (só Instagram). O portal converte as imagens para JPEG (exigência do Instagram).
+     - App em modo de desenvolvimento: segundo a Meta, posts criados assim podem aparecer só para quem tem papel no app.
+   - Próximas partes: stories no Facebook; pedido de análise à Meta (o Pedro inicia a verificação da empresa).
 4. ~~**E-mail próprio (SMTP)**~~ — ligado em 13/12/2026: domínio `aceleradoraspectra.com.br` (Registro.br, DNS na
    Cloudflare), Resend verificado (região São Paulo), SMTP do Supabase com remetente
    `nao-responda@aceleradoraspectra.com.br`, limite de 30 e-mails/hora e os 5 modelos de `supabase/templates/`

@@ -1,4 +1,5 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
+import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
 import { emptyPost, postStatus, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
 
@@ -25,6 +26,8 @@ export interface AgentOutput {
   logo_id?: string;
   /** Campos da análise (Onboarding) que o Estrategista preencheu ao escrever o documento. */
   materiais?: Partial<Record<"instagram" | "perfil" | "campanhas" | "resultados" | "complementos", string>>;
+  /** Post pronto para as redes: a versão exata que o Revisor conferiu. */
+  publicacao?: PublicacaoPedida;
   uso_das_referencias?: { referencia: string; o_que_aproveitei?: string; como_ficou_proprio?: string }[];
 }
 
@@ -53,6 +56,9 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
   const out = a.conteudo as AgentOutput;
   const cid = a.cliente_id;
   const done: string[] = [];
+
+  // Publicação: quem agenda é o banco, no momento em que a aprovação é gravada.
+  if (a.tipo === "revisar_publicacao") return "Publicação agendada";
 
   if (cid && out.memorias?.length) {
     await sb.from("marca_memoria").insert(out.memorias.map((m) => ({ cliente_id: cid, categoria: m.categoria, texto: m.texto, fonte: "agente" })));
@@ -199,6 +205,7 @@ export const ACOES: Record<string, string> = {
   relatorio_semanal: "Relatório semanal",
   analisar_resultados: "Analisar resultados",
   revisar_compliance: "Revisar compliance",
+  revisar_publicacao: "Publicar nas redes",
   planejar_semana: "Planejar a semana",
   cobrar_atrasos: "Apontar atrasos",
   preparar_cobranca: "Preparar cobrança",

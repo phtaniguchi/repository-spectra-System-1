@@ -45,6 +45,7 @@ export const TIPOS_MAC: Record<string, string[]> = {
   financeiro: ["preparar_cobranca"],
   editor_video: ["preparar_pedido"],
   analista: ["analisar_resultados"],
+  qa: ["revisar_publicacao"],
 };
 /** Pedidos que o Mac faz: nunca vão para a IA paga. */
 export const rodaNoMac = (agente: string, acao: string) => (TIPOS_MAC[agente] ?? []).includes(acao);
