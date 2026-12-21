@@ -22,6 +22,17 @@ with sync_playwright() as p:
     d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
     corpo=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(corpo)==1, CHAMADAS
     assert corpo[0]["p_conexoes"]==["mc1"] and corpo[0]["p_midias"][0]["tipo"]=="image/jpeg" and corpo[0]["p_midias"][0]["id"].endswith(".jpg") and corpo[0]["p_quando"], corpo
+    # pelo menu do post: programar com data que já passou pede outra, e a data nova vai para o post e para o pedido
+    x=[r for r in TAB["posts"] if r["id"]=="p2"][0]["data"]; x["data"]="2026-12-07"
+    def menu(op):
+        pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.get_by_label("Publicação do conteúdo").select_option(op); pg.wait_for_timeout(900); return pg.get_by_role("dialog", name="Publicar nas redes.")
+    d=menu("Programação automática"); assert "já passou" in d.inner_text(); ev=d.get_by_role("button", name="Enviar para revisão"); assert ev.is_disabled(); pg.screenshot(path="/tmp/shots/publicar-menu.png")
+    d.get_by_label("Dia da publicação").fill(_amanha); d.get_by_label("Horário da publicação").fill("18:30"); assert ev.is_enabled(); CHAMADAS.clear(); ev.click(); pg.wait_for_timeout(2500)
+    c=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_quando"]==_amanha+"T21:30:00.000Z", c
+    m=[json.loads(c)["p_patch"] for u,c in CHAMADAS if "merge_doc" in u]; assert {"data":_amanha,"hora":"18:30","mes":_amanha[:7]} in m, m
+    d=menu("Publicar agora"); assert d.get_by_label("Publicar agora, assim que você aprovar na fila").is_checked(); CHAMADAS.clear(); d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
+    c=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_quando"] is None, c
+    pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.wait_for_timeout(900); pg.screenshot(path="/tmp/shots/publicar-post.png"); x["data"]=_amanha
     # já publicado / com erro
     d=abrir("p3"); t=d.inner_text(); assert "Ver o post" in t and "Tentar de novo" in t; assert d.get_by_role("button", name="Enviar para revisão").is_disabled(); pg.screenshot(path="/tmp/shots/publicar-situacao.png")
     # fila de aprovação

@@ -177,7 +177,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    - **Parte 3 (publicar) ligada em 21/12/2026** (migração `20261221223413_v2_publicar_meta.sql`,
      função `meta-publicar` com `verify_jwt` desligado, verificador 1.6.0). **Falta o primeiro envio real**: teste no Instagram
      da Spectra, só com o post final confirmado pelo Pedro. Até lá, o envio à Meta foi testado apenas com a Meta simulada.
-     - Caminho: post com as 5 etapas aprovadas → botão "Publicar nas redes" (`publicacao_pedir`) → o Revisor (`qa`, no Mac)
+     - Caminho: post com as 5 etapas aprovadas → botão "Publicar nas redes" ou o menu do post ("Programação automática" / "Publicar agora") (`publicacao_pedir`) → o Revisor (`qa`, no Mac)
        confere a legenda e as imagens finais → fila de aprovação ("Aprovar e publicar") → `meta_envios` agendado → o cron
        `spectra-publicar-meta` olha a cada minuto e chama a função, com a mesma senha das métricas.
      - A versão revisada fica congelada (`assinatura`); se o post mudar, a publicação é cancelada. A equipe não escreve em
