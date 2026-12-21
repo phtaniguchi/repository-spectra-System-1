@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ExternalLink, Loader2, Send } from "lucide-react";
+import { patchDoc, recarregar } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useMetaConexoes } from "@/lib/meta";
 import { useMacs } from "@/lib/especialistas";
@@ -31,15 +32,19 @@ export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendent
 }
 
 /** Janela "Publicar nas redes" de um post já salvo. */
-export default function PublicarPost({ id, post, onClose, onPedido }: { id: string; post: Post; onClose: () => void; onPedido: () => void }) {
+export default function PublicarPost({ id, post, modoInicial, onClose, onPedido, onData }: {
+  id: string; post: Post; modoInicial?: "horario" | "ja"; onClose: () => void; onPedido: () => void; onData: (d: Pick<Post, "data" | "hora" | "mes">) => void;
+}) {
   const toast = useToast();
   const { conexoes, carregando } = useMetaConexoes(post.clienteId);
   const { rows: envios, loading } = useEnvios(id);
   const { online } = useMacs();
   const [fora, setFora] = useState<string[] | null>(null); // contas desmarcadas
-  const alvo = quandoDoPost(post);
+  const [dia, setDia] = useState(post.data ?? "");
+  const [hora, setHora] = useState(post.hora || "10:00");
+  const alvo = dia && hora ? quandoDoPost({ ...post, data: dia, hora }) : null;
   const futuro = !!alvo && alvo.getTime() > Date.now() + 60_000;
-  const [modo, setModo] = useState<"horario" | "ja">(futuro ? "horario" : "ja");
+  const [modo, setModo] = useState<"horario" | "ja">(modoInicial ?? (futuro ? "horario" : "ja"));
   const [busy, setBusy] = useState(false);
   const { respostas, loading: lendo } = useRespostas(post.clienteId);
   const esperaCliente = !lendo && situacaoCliente(post, respostas.get(id)) === "esperando";
@@ -55,6 +60,10 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
   const pedir = async () => {
     setBusy(true);
     try {
+      if (modo === "horario" && (dia !== post.data || hora !== post.hora)) {
+        const d = { data: dia, hora, mes: dia.slice(0, 7) };
+        await patchDoc<Post>("posts", id, d); onData(d); recarregar("posts");
+      }
       await pedirPublicacao(id, post, escolhidas, modo === "horario" ? alvo : null);
       toast(online.length ? "Enviado ao Revisor. Em alguns minutos aparece na fila de aprovação." : "Pedido guardado. O Revisor confere quando o Mac do Pedro ligar.");
       onPedido();
@@ -65,7 +74,7 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
   return (
     <Modal eyebrow={`${FORMATO_ENVIO[formatoDoPost(post)]} · ${post.canal}`.toUpperCase()} title="Publicar nas redes." onClose={onClose}
       footer={<><span className="grow" /><button className="btn" onClick={onClose}>Fechar</button>
-        <button className="btn primary" disabled={busy || loading || lendo || !!falta.length || !escolhidas.length} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
+        <button className="btn primary" disabled={busy || loading || lendo || !!falta.length || !escolhidas.length || (modo === "horario" && !futuro)} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
       {!!ativos.length && <section className="col" aria-label="Publicações deste post">
         <b>Publicações deste post</b>
         {ativos.map((e) => { const [n, cor] = STATUS_ENVIO[e.status]; return (
@@ -88,8 +97,13 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
           : <span className="small">Nenhuma conta conectada. <Link to={`/clientes/${post.clienteId}/redes`}>Conectar na aba Redes</Link></span>}
       </div>
       <div className="field">Quando
-        <label className="row small"><input type="radio" name="quando" disabled={!futuro} checked={modo === "horario"} onChange={() => setModo("horario")} />{alvo ? `No horário do post: ${fmtDateTime(alvo.toISOString())}${futuro ? "" : " (já passou)"}` : "No horário do post (o post está sem data)"}</label>
-        <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Assim que for aprovado na fila</label>
+        <label className="row small"><input type="radio" name="quando" checked={modo === "horario"} onChange={() => setModo("horario")} />Programar para um dia e horário</label>
+        {modo === "horario" && <div className="row" style={{ paddingLeft: 24 }}>
+          <input className="in" type="date" style={{ width: 170 }} aria-label="Dia da publicação" value={dia} onChange={(e) => setDia(e.target.value)} />
+          <input className="in" type="time" style={{ width: 130 }} aria-label="Horário da publicação" value={hora} onChange={(e) => setHora(e.target.value)} />
+          <span className="small muted">horário de Brasília</span>
+          {!futuro && <span className="small" style={{ color: "var(--amber-ink)", fontWeight: 600 }}>{alvo ? "Este horário já passou. Escolha outro para programar." : "Escolha o dia e o horário."}</span>}</div>}
+        <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Publicar agora, assim que você aprovar na fila</label>
       </div>
       <span className="small muted">Nada vai ao ar agora. O Revisor confere a versão final, você aprova na fila e só então o post é publicado. Se o post mudar depois disso, a publicação é cancelada.</span>
       {escolhidas.some((c) => c.rede === "facebook") && <span className="small muted">Facebook: enquanto o app da Spectra estiver em modo de desenvolvimento na Meta, o post pode aparecer só para quem administra o app.</span>}
