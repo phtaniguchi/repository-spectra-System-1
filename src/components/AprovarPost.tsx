@@ -1,15 +1,17 @@
 // Janela de decisão de um post na aba Aprovações: uma etapa de cada vez, com a arte ao lado.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, PartyPopper, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, MessageCircle, PartyPopper, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useAgentes, useClientes } from "@/lib/hooks";
+import type { RespostaCliente } from "@/lib/cliente";
 import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
 import { giveXp, RECOMPENSAS } from "@/lib/game";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
+import LinkPortal from "./LinkPortal";
 import { CartoesEtapa, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, Xp, errMsg, useToast } from "./ui";
 
@@ -30,8 +32,8 @@ function Conteudo({ c, k }: { c: Cartao; k: EtapaKey }) {
   </>;
 }
 
-export default function AprovarPost({ cartao: recebido, demandas, posicao, total, onIr, onClose, onDecidiu }: {
-  cartao: Cartao | null; demandas: Demanda[]; posicao: number; total: number;
+export default function AprovarPost({ cartao: recebido, demandas, posicao, total, resposta, onIr, onClose, onDecidiu }: {
+  cartao: Cartao | null; demandas: Demanda[]; posicao: number; total: number; resposta?: RespostaCliente;
   onIr: (passo: number) => void; onClose: () => void; onDecidiu: () => void;
 }) {
   // Depois de uma decisão, posts e entregas recarregam em momentos diferentes: segura o cartão nesse intervalo.
@@ -69,9 +71,9 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     <Modal size="mid" solto title="Post decidido" onClose={onClose}>
       <div className="festa"><span className="etapa-ic">{festa.aprovado ? <PartyPopper size={36} /> : <CheckCheck size={36} />}</span>
         <h2>{festa.aprovado ? "Post aprovado!" : "Tudo decidido neste post."}</h2>
-        <p className="muted" style={{ margin: 0 }}>{festa.titulo}<br />{festa.aprovado ? "As cinco etapas estão aprovadas. Falta só publicar." : "As etapas que faltam voltam para cá assim que ficarem prontas."}</p>
+        <p className="muted" style={{ margin: 0 }}>{festa.titulo}<br />{festa.aprovado ? "As cinco etapas estão aprovadas. Agora é a vez do cliente: o post já aparece no portal dele." : "As etapas que faltam voltam para cá assim que ficarem prontas."}</p>
         <div className="row" style={{ justifyContent: "center" }}>
-          <Link className="btn" to={`/clientes/${festa.clienteId}/conteudo?post=${festa.postId}`}>{festa.aprovado ? "Abrir o post para publicar" : "Ver o post"}</Link>
+          <Link className="btn" to={`/clientes/${festa.clienteId}/conteudo?post=${festa.postId}`}>Ver o post</Link>{festa.aprovado && <LinkPortal className="btn" clienteId={festa.clienteId} />}
           {total > 0 ? <button className="btn primary" onClick={() => onIr(0)}>Próximo da fila ({total})</button> : <button className="btn primary" onClick={onClose}>Fechar</button>}</div></div>
     </Modal>);
   if (!cartao) return (
@@ -137,12 +139,13 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
         <button className="btn icon" aria-label="Fechar janela" onClick={onClose}><X size={18} /></button>
       </header>
       {c.proposta !== undefined && <div className="faixa">Post novo proposto por um agente. Ele entra no calendário quando você decidir a primeira etapa.</div>}
+      {resposta?.status === "ajuste" && resposta.nota && <div className="faixa warn"><MessageCircle size={14} aria-hidden="true" /><span>O cliente pediu: “{resposta.nota}”</span></div>}
       <div className="post-corpo">
         <Previa post={c.post} />
         <div className="col" style={{ gap: 18, minWidth: 0 }}>
           <CartoesEtapa valor={etapa} situacao={sit} onChange={mudarEtapa} />
           <div className="row"><h3 className="grow" style={{ fontSize: 20 }}>{ETAPAS_POST.find((e) => e.k === etapa)!.t}</h3>
-            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : "Enviada pela equipe"}</span>}</div>
+            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : resposta?.status === "ajuste" && resposta.etapas?.includes(etapa) ? "Devolvida pelo cliente" : "Enviada pela equipe"}</span>}</div>
           {origem && novaVersao && <span className="small muted">Versão nova. O post só muda se você aprovar.</span>}
           <Conteudo c={c} k={etapa} />
           {!!origem?.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
@@ -151,7 +154,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
 
           {espera && !modo && <div className="row">
             <button className="btn ok" disabled={busy} onClick={() => aprovar([etapa])}><Check size={16} />Aprovar {nomeEtapa(etapa).toLowerCase()}</button>
-            <button className="btn" disabled={busy} onClick={() => setModo("ajuste")}><RotateCcw size={16} />Pedir ajuste</button>
+            <button className="btn" disabled={busy} onClick={() => { setModo("ajuste"); if (!fb && resposta?.status === "ajuste" && resposta.etapas?.includes(etapa)) setFb(resposta.nota ?? ""); }}><RotateCcw size={16} />Pedir ajuste</button>
             {recusavel && <button className="btn ghost danger" disabled={busy} onClick={() => setModo("recusar")}>{c.proposta !== undefined ? "Recusar o post" : "Recusar esta versão"}</button>}
           </div>}
           {espera && modo && <div className="col" style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 16 }}>

@@ -2,14 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { sb, blobUrl } from "@/lib/supabase";
 import { addMonths, fmtDateTime, fmtDay, MESES, thisMonth } from "@/lib/format";
-import { ETAPAS_POST, type Aprov, type Post } from "@/lib/types";
+import { ETAPAS_POST, type Aprov, type EtapaKey, type Post } from "@/lib/types";
 import { Avatar, Empty, Modal, Seg, errMsg, useToast } from "@/components/ui";
 import { SpectraMark, SpectraName } from "@/components/Brand";
 
-interface PPost { id: string; titulo: string; data?: string; hora?: string; mes?: string; formato: string; canal: string; status: Aprov; etapas: Post["etapas"]; conversa: { texto: string; lado: string; em: string }[] }
+interface PPost { id: string; titulo: string; data?: string; hora?: string; mes?: string; formato: string; canal: string; status: Aprov; versao: string; etapas: Post["etapas"] | null; conversa: { texto: string; lado: string; em: string }[] }
 interface Dados { cliente: { id: string; nome: string; segmento?: string; handle?: string; fotoId?: string; cor?: string }; posts: PPost[];
   ideias: { id: string; tipo: string; titulo: string; texto?: string; url?: string; arquivos?: { id: string; nome: string; tipo?: string }[]; em?: string }[];
   arquivos: { id: string; nome: string; assetId?: string; url?: string; tipo?: string; em?: string; pasta?: string }[] }
+const ROTULO: Record<Aprov, string> = { Rascunho: "Em preparo", "Em aprovação": "Esperando sua aprovação", Ajuste: "A equipe está ajustando", Aprovado: "Aprovado" };
+const PARTES: [EtapaKey, string][] = [["midia", "A arte ou o vídeo"], ["legenda", "A legenda"], ["roteiro", "O roteiro"], ["tema", "A ideia do post"]];
 const COR: Record<Aprov, string> = { Rascunho: "#8a8597", "Em aprovação": "#c98a12", Ajuste: "#b4382f", Aprovado: "#2f7d5b" };
 
 export default function Portal() {
@@ -21,6 +23,10 @@ export default function Portal() {
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [aberto, setAberto] = useState<PPost | null>(null);
   const [nota, setNota] = useState("");
+  const [mudar, setMudar] = useState<EtapaKey[]>([]);
+  const [pedindo, setPedindo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const abrir = (p: PPost | null) => { setAberto(p); setNota(""); setMudar([]); setPedindo(false); };
   const load = useCallback(async () => {
     const { data, error } = await sb.rpc("portal_dados", { p_token: token });
     setD(error ? null : (data as Dados | null));
@@ -33,11 +39,14 @@ export default function Portal() {
   const [y, m] = mes.split("-").map(Number);
   const responder = async (acao: "aprovar" | "ajuste" | "comentar") => {
     if (!aberto) return;
-    if (acao !== "aprovar" && !nota.trim()) { toast("Conte o que precisa mudar."); return; }
-    const { error } = await sb.rpc("portal_responder", { p_token: token, p_post_id: aberto.id, p_acao: acao, p_nota: nota });
+    if (acao === "ajuste" && !mudar.length) { toast("Marque o que precisa mudar."); return; }
+    if (acao !== "aprovar" && !nota.trim()) { toast(acao === "ajuste" ? "Conte o que precisa mudar." : "Escreva seu comentário."); return; }
+    setEnviando(true);
+    const { error } = await sb.rpc("portal_responder", { p_token: token, p_post_id: aberto.id, p_acao: acao, p_nota: nota, p_versao: aberto.versao, p_etapas: acao === "ajuste" ? mudar : null });
+    setEnviando(false);
     if (error) { toast(errMsg(error)); return; }
     toast(acao === "aprovar" ? "Aprovado. Obrigado!" : acao === "ajuste" ? "Pedido de ajuste enviado à equipe." : "Comentário enviado.");
-    setNota(""); setAberto(null); load();
+    abrir(null); load();
   };
 
   return (
@@ -64,9 +73,9 @@ export default function Portal() {
             <Seg label="Canal" value={canal} onChange={setCanal} options={[{ k: "Feed", n: "Feed" }, { k: "Stories", n: "Stories" }]} /></div>
           {posts.length ? <div className="grid g3">{posts.map((p) => {
             const capa = p.etapas?.midia?.capaId ?? p.etapas?.midia?.itens?.[0]?.id;
-            return <button key={p.id} onClick={() => setAberto(p)} className="col" style={{ border: "1px solid var(--line)", borderRadius: 16, overflow: "hidden", padding: 0, gap: 0, background: "#fff", cursor: "pointer", textAlign: "left" }}>
+            return <button key={p.id} onClick={() => abrir(p)} className="col" style={{ border: "1px solid var(--line)", borderRadius: 16, overflow: "hidden", padding: 0, gap: 0, background: "#fff", cursor: "pointer", textAlign: "left" }}>
               <div style={{ aspectRatio: "4/5", background: capa ? `center/cover url(${blobUrl(capa)})` : "linear-gradient(135deg,#ede6fb,#f7f5f1)" }} />
-              <div className="col" style={{ padding: 12, gap: 4 }}><span className="small muted">{fmtDay(p.data)} · {p.hora} · {p.formato}</span><b>{p.titulo}</b><span className="small" style={{ color: COR[p.status], fontWeight: 600 }}>{p.status}</span></div></button>;
+              <div className="col" style={{ padding: 12, gap: 4 }}><span className="small muted">{fmtDay(p.data)} · {p.hora} · {p.formato}</span><b>{p.titulo}</b><span className="small" style={{ color: COR[p.status], fontWeight: 600 }}>{ROTULO[p.status]}</span></div></button>;
           })}</div> : <Empty title="Novas histórias estão a caminho.">Os conteúdos liberados pela equipe aparecerão aqui. Você também pode consultar outro mês.</Empty>}
         </section>}
         {tab === "ideias" && <section className="card"><p className="eb">REFERÊNCIAS QUE INSPIRAM</p><h2 className="h2">Um mural de possibilidades.</h2><span className="small muted">Ideias e referências que a equipe compartilhou para sua marca.</span>
@@ -79,9 +88,14 @@ export default function Portal() {
         <footer className="row small muted" style={{ justifyContent: "space-between" }}><span>Stay inspired, never stop creating.</span><span style={{ letterSpacing: ".16em" }}>SPECTRA — ACELERADORA DE RESULTADOS</span></footer>
       </main>
 
-      {aberto && <Modal size="mid" eyebrow={`${fmtDay(aberto.data)} · ${aberto.hora} · ${aberto.formato}`} title={aberto.titulo} onClose={() => setAberto(null)}
-        footer={aberto.status !== "Aprovado" ? <><textarea className="ta" style={{ flex: 1, minHeight: 44 }} aria-label="Comentário" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Comentário ou ajuste (opcional para aprovar)" />
-          <button className="btn" onClick={() => responder("comentar")}>Comentar</button><button className="btn" onClick={() => responder("ajuste")}>Pedir ajuste</button><button className="btn ok" onClick={() => responder("aprovar")}>Aprovar</button></> : <span className="pill ok">Aprovado</span>}>
+      {aberto && <Modal size="mid" eyebrow={`${fmtDay(aberto.data)} · ${aberto.hora} · ${aberto.formato}`} title={aberto.titulo} onClose={() => abrir(null)}
+        footer={aberto.status === "Aprovado" ? <span className="pill ok">Aprovado</span> : <div className="col grow">
+          {pedindo && <div className="col" style={{ gap: 8 }}><b className="small">O que precisa mudar?</b><div className="row" style={{ gap: 6 }}>{PARTES.map(([k, n]) => <button key={k} type="button" className={`chip ${mudar.includes(k) ? "on" : ""}`} aria-pressed={mudar.includes(k)} onClick={() => setMudar(mudar.includes(k) ? mudar.filter((x) => x !== k) : [...mudar, k])}>{n}</button>)}</div></div>}
+          <textarea className="ta" style={{ minHeight: 60 }} aria-label="Comentário" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={pedindo ? "Conte o que você gostaria de mudar" : "Comentário (opcional para aprovar)"} />
+          <div className="row"><button className="btn" disabled={enviando} onClick={() => responder("comentar")}>Só comentar</button><span className="grow" />
+            {aberto.status === "Em aprovação" && (pedindo ? <><button className="btn" onClick={() => setPedindo(false)}>Voltar</button><button className="btn primary" disabled={enviando} onClick={() => responder("ajuste")}>Enviar pedido de ajuste</button></>
+              : <><button className="btn" disabled={enviando} onClick={() => setPedindo(true)}>Pedir ajuste</button><button className="btn ok" disabled={enviando} onClick={() => responder("aprovar")}>Aprovar</button></>)}</div></div>}>
+        {!aberto.etapas && <p className="muted" style={{ margin: 0 }}>A equipe está ajustando este conteúdo. A nova versão aparece aqui para você aprovar.</p>}
         {ETAPAS_POST.filter((e) => e.k !== "midia").map((e) => { const t = (aberto.etapas?.[e.k] as { texto?: string } | undefined)?.texto; return t ? <div key={e.k}><b>{e.n}</b><div className="md small">{t}</div></div> : null; })}
         {!!aberto.etapas?.midia?.itens?.length && <div className="row">{aberto.etapas.midia.itens.map((x) => /image/.test(x.tipo ?? "") ? <img key={x.id} src={blobUrl(x.id)} alt="" style={{ width: 140, borderRadius: 10 }} /> : <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer">{x.nome}</a>)}</div>}
         {!!aberto.conversa.length && <div className="col"><b>Conversa</b>{aberto.conversa.map((c, i) => <div key={i} className="small" style={{ background: c.lado === "cliente" ? "var(--violet-soft)" : "var(--soft)", borderRadius: 10, padding: 8 }}>{c.texto}<div className="muted">{fmtDateTime(c.em)}</div></div>)}</div>}

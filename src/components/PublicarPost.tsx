@@ -6,8 +6,10 @@ import { useMetaConexoes } from "@/lib/meta";
 import { useMacs } from "@/lib/especialistas";
 import { fmtDateTime } from "@/lib/format";
 import { cancelarEnvio, contaRecusa, FORMATO_ENVIO, formatoDoPost, pedirPublicacao, pendencias, quandoDoPost, repetirEnvio, STATUS_ENVIO, useEnvios, type PublicacaoPedida } from "@/lib/publicar";
+import { situacaoCliente, useRespostas } from "@/lib/cliente";
 import type { Post } from "@/lib/types";
 import { Facebook, Instagram } from "./RedeIcone";
+import LinkPortal from "./LinkPortal";
 import { Modal, errMsg, useToast } from "./ui";
 
 const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook size={16} /> : <Instagram size={16} />);
@@ -39,7 +41,9 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
   const futuro = !!alvo && alvo.getTime() > Date.now() + 60_000;
   const [modo, setModo] = useState<"horario" | "ja">(futuro ? "horario" : "ja");
   const [busy, setBusy] = useState(false);
-  const falta = pendencias(post);
+  const { respostas, loading: lendo } = useRespostas(post.clienteId);
+  const esperaCliente = !lendo && situacaoCliente(post, respostas.get(id)) === "esperando";
+  const falta = [...pendencias(post), ...(esperaCliente ? ["Aprovação do cliente no portal"] : [])];
   const ativos = envios.filter((e) => e.status !== "cancelado");
   const contas = conexoes.filter((c) => c.status !== "desconectada");
   const motivo = (cid: string) => { const c = contas.find((x) => x.id === cid)!; return ativos.some((e) => e.conexao_id === cid) ? "já tem publicação deste post" : contaRecusa(c, post); };
@@ -61,7 +65,7 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
   return (
     <Modal eyebrow={`${FORMATO_ENVIO[formatoDoPost(post)]} · ${post.canal}`.toUpperCase()} title="Publicar nas redes." onClose={onClose}
       footer={<><span className="grow" /><button className="btn" onClick={onClose}>Fechar</button>
-        <button className="btn primary" disabled={busy || loading || !!falta.length || !escolhidas.length} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
+        <button className="btn primary" disabled={busy || loading || lendo || !!falta.length || !escolhidas.length} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
       {!!ativos.length && <section className="col" aria-label="Publicações deste post">
         <b>Publicações deste post</b>
         {ativos.map((e) => { const [n, cor] = STATUS_ENVIO[e.status]; return (
@@ -76,7 +80,7 @@ export default function PublicarPost({ id, post, onClose, onPedido }: { id: stri
           </div>); })}
       </section>}
 
-      {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}{falta.some((f) => f.startsWith("Aprovar")) && <Link to={`/aprovacoes?post=${id}`}>As etapas são aprovadas na aba Aprovações</Link>}</div>}
+      {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}{falta.some((f) => f.startsWith("Aprovar")) && <Link to={`/aprovacoes?post=${id}`}>As etapas são aprovadas na aba Aprovações</Link>}{esperaCliente && <span><LinkPortal clienteId={post.clienteId} /></span>}</div>}
 
       <div className="field">Contas
         {carregando ? <span className="small muted">Carregando…</span> : contas.length ? contas.map((c) => { const m = motivo(c.id); return (

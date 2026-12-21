@@ -206,8 +206,11 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - `src/lib/fila.ts` junta as entregas dos agentes (`aprovacoes`) e as etapas enviadas pela equipe em um cartão por post.
     As decisões por etapa ficam em `aprovacoes.conteudo.decisoes`; a entrega fecha quando não sobra etapa aberta.
   - Post novo proposto por agente só entra no calendário na primeira decisão. Mudar uma etapa aprovada manda ela de volta para a fila.
-  - O portal do cliente só mostra o post como aprovado depois das 5 etapas aprovadas (`resumoPortal` em `src/lib/types.ts`).
-  - A regra vale nas telas; o banco ainda não impede outra forma de aprovar. Teste: `scripts/teste-aprovacoes.py`.
+  - **O cliente também aprova** (pedido do Pedro em 21/12/2026, migração `20261221234500_v2_cliente_aprova.sql`): equipe aprova as 5 etapas →
+    o post aparece no portal → o cliente aprova → `publicacao_pedir` libera. A resposta fica em `post_cliente`, que a equipe só lê
+    (`src/lib/cliente.ts`); o ok vale só para a versão que ele viu. "Pedir ajuste" devolve as etapas marcadas para Aprovações com o recado.
+    Enquanto o post é refeito, o portal mostra só o título e a conversa. Teste: `scripts/teste-cliente.py`.
+  - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é travada no banco. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /
   `IA_MODELO_OPENAI`; custo estimado por `IA_PRECO_ENTRADA`/`IA_PRECO_SAIDA` (US$/milhão de tokens, padrão 3/15).
