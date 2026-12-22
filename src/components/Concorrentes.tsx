@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ExternalLink, Plus, Search } from "lucide-react";
-import { useDocs } from "@/lib/db";
+import { patchDoc, recarregar, useDocs } from "@/lib/db";
 import { useAprovacoes } from "@/lib/hooks";
 import { MAX_CONCORRENTES } from "@/lib/agents";
 import { pedirAoEspecialista, STATUS_DEMANDA, useDemandas, useMacs } from "@/lib/especialistas";
@@ -16,18 +16,30 @@ function Fonte({ url, children }: { url?: string; children?: string }) {
   const u = seguro(url);
   return u ? <a className="small" href={u} target="_blank" rel="noreferrer noopener" style={{ whiteSpace: "nowrap" }}>{children ?? nomeDoLink(u)} <ExternalLink size={11} aria-hidden="true" /></a> : null;
 }
+/** "@nome", "nome" ou o link do perfil viram "@nome". Outra coisa não é um perfil. */
+const lerInstagram = (v: string) => { const u = v.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)?@?([\w.]{1,30})\/?(?:\?.*)?$/i)?.[1]; return u ? `@${u.toLowerCase()}` : undefined; };
+const comInstagram = (c: Concorrente, v: string): Concorrente => { const { instagram: _antes, ...resto } = c, ig = lerInstagram(v); return ig ? { ...resto, instagram: ig } : resto; };
+function CampoInstagram({ nome, valor, onChange }: { nome: string; valor: string; onChange: (v: string) => void }) {
+  const ruim = !!valor.trim() && !lerInstagram(valor);
+  return <label className="row small" style={{ gap: 6 }}><span className="muted">Instagram</span>
+    <input className="in" style={{ width: 220 }} value={valor} onChange={(e) => onChange(e.target.value)} placeholder="@perfil" aria-label={`Instagram de ${nome}`} aria-invalid={ruim} />
+    {ruim ? <span style={{ color: "var(--danger)" }}>Use só o @ ou o link do perfil.</span> : !valor.trim() && <span className="muted">Sem o @, o Espião tenta achar sozinho.</span>}</label>;
+}
 const perfil = (ig?: string) => (ig ? `https://www.instagram.com/${ig.replace(/^@/, "")}/` : undefined);
 
 /** Em Aprovações: a equipe confirma até três concorrentes (e pode acrescentar um que faltou). */
 export function EscolherConcorrentes({ lista, valor, onChange, pendente }: { lista: Concorrente[]; valor: Concorrente[]; onChange: (v: Concorrente[]) => void; pendente: boolean }) {
   const [extras, setExtras] = useState<Concorrente[]>([]);
   const [nome, setNome] = useState(""), [onde, setOnde] = useState("");
+  const [igs, setIgs] = useState<Record<string, string>>({}); // o @ corrigido pela equipe
+  const igDe = (c: Concorrente) => igs[c.nome] ?? c.instagram ?? "";
+  const mudarIg = (c: Concorrente, v: string) => { setIgs({ ...igs, [c.nome]: v }); onChange(valor.map((x) => (x.nome === c.nome ? comInstagram(x, v) : x))); };
   const toast = useToast();
   const marcado = (c: Concorrente) => valor.some((x) => x.nome === c.nome);
   const mudar = (c: Concorrente) => {
     if (marcado(c)) onChange(valor.filter((x) => x.nome !== c.nome));
     else if (valor.length >= MAX_CONCORRENTES) toast(`São até ${MAX_CONCORRENTES}. Desmarque um para trocar.`);
-    else onChange([...valor, c]);
+    else onChange([...valor, comInstagram(c, igDe(c))]);
   };
   const incluir = () => {
     const n = nome.trim(), o = onde.trim();
@@ -47,7 +59,8 @@ export function EscolherConcorrentes({ lista, valor, onChange, pendente }: { lis
           <div className="grow col" style={{ gap: 4 }}>
             <div className="row" style={{ gap: 6 }}><b>{c.nome}</b>{c.cidade && <span className="small muted">{c.cidade}</span>}{c.citado && <span className="pill violet">Citado no briefing</span>}</div>
             {c.por_que && <span className="small">{c.por_que}</span>}
-            <div className="row" style={{ gap: 12 }}><Fonte url={perfil(c.instagram)}>{c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte><Fonte url={c.fonte}>Onde foi visto</Fonte></div>
+            {pendente && <CampoInstagram nome={c.nome} valor={igDe(c)} onChange={(v) => mudarIg(c, v)} />}
+            <div className="row" style={{ gap: 12 }}><Fonte url={perfil(pendente ? lerInstagram(igDe(c)) : c.instagram)}>{pendente ? "Abrir perfil" : c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte><Fonte url={c.fonte}>Onde foi visto</Fonte></div>
           </div>
         </div>))}
       {pendente && <div className="row">
@@ -88,6 +101,16 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
   const pesquisas = demandas.filter((x) => x.agente_id === "espiao" && x.status !== "cancelada");
   const ultima = pesquisas[0], andando = pesquisas.find((x) => ABERTAS.includes(x.status));
   const confirmar = aprovs.some((a) => a.tipo === "sugerir_concorrentes" && a.status === "pendente" && a.cliente_id === clienteId);
+  const [igs, setIgs] = useState<string[] | null>(null); // corrigindo o @ dos confirmados
+  // Gravar com data nova já pede o estudo de novo: quem pede é o banco.
+  const salvarIgs = async () => {
+    if (!d?.confirmados || !igs) return;
+    setBusy(true);
+    try {
+      await patchDoc("analises", `${clienteId}-concorrentes`, { confirmados: d.confirmados.map((c, i) => comInstagram(c, igs[i] ?? "")), confirmadosEm: new Date().toISOString() });
+      setIgs(null); toast("Instagram salvo. O estudo vai ser refeito.");
+    } catch (x) { toast(errMsg(x)); } finally { setBusy(false); recarregar("analises", "demandas"); }
+  };
   const pedir = async (tipo: "sugerir_concorrentes" | "estudar_concorrentes") => {
     setBusy(true);
     try {
@@ -106,7 +129,11 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
       {confirmar && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 12 }}><span className="grow small"><b>Falta confirmar os concorrentes.</b> O estudo começa depois disso.</span><Link className="btn sm primary" to={`/aprovacoes?cliente=${clienteId}`}>Confirmar em Aprovações</Link></div>}
       {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}><b>{andando.tipo === "sugerir_concorrentes" ? "Procurando concorrentes" : "Estudando os concorrentes"}</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
       {!andando && ultima?.status === "erro" && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>A última pesquisa não deu certo.</b> {ultima.erro} Você pode pedir de novo.</div>}
-      {!!d?.confirmados?.length && <div className="row small"><b>Confirmados</b>{d.confirmados.map((c) => <span key={c.nome} className="pill"><Check size={11} />{c.nome}</span>)}</div>}
+      {!!d?.confirmados?.length && (igs ? <div className="col" style={{ background: "var(--soft)", borderRadius: 12, padding: 12, gap: 10 }}>
+        {d.confirmados.map((c, i) => <div key={c.nome} className="col" style={{ gap: 4 }}><b className="small">{c.nome}</b><CampoInstagram nome={c.nome} valor={igs[i]} onChange={(v) => setIgs(igs.map((x, n) => (n === i ? v : x)))} /></div>)}
+        <div className="row"><button className="btn sm primary" disabled={busy || igs.some((v) => v.trim() && !lerInstagram(v))} onClick={salvarIgs}>Salvar e estudar de novo</button><button className="btn sm" onClick={() => setIgs(null)}>Cancelar</button></div>
+      </div> : <div className="row small"><b>Confirmados</b>{d.confirmados.map((c) => <span key={c.nome} className="pill"><Check size={11} />{c.nome} · {c.instagram ?? "sem Instagram"}</span>)}
+        {!andando && <button className="btn sm ghost" onClick={() => setIgs(d.confirmados!.map((c) => c.instagram ?? e?.concorrentes.find((x) => x.nome === c.nome)?.instagram ?? ""))}>Corrigir Instagram</button>}</div>)}
       {e ? <>
         {d.alerta && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>O Revisor pediu atenção neste estudo.</b> {d.checagens?.filter((x) => !x.ok).map((x) => x.nota ?? x.regra).join(" ")} A análise não começou sozinha: confira e gere abaixo se estiver tudo certo.</div>}
         {e.resumo && <p style={{ margin: 0 }}>{e.resumo}</p>}

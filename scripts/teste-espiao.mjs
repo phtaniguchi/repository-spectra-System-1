@@ -1,6 +1,6 @@
 // Regras do Espião no verificador: fonte vista, limites e campos conhecidos. Não toca a internet nem o banco.
 import assert from "node:assert/strict";
-import { conferidor, lerSaida, limparEstrategia, limparEstudo, limparSugestoes, usuarioInstagram } from "../especialistas/verificador/verificar.mjs";
+import { conferidor, lerSaida, limparAchados, limparEstrategia, limparEstudo, limparSugestoes, usuarioInstagram } from "../especialistas/verificador/verificar.mjs";
 
 const linhas = [
   { type: "assistant", message: { content: [{ type: "tool_use", id: "a", name: "WebFetch", input: { url: "https://padaria.com.br/sobre/" } }, { type: "tool_use", id: "b", name: "WebFetch", input: { url: "https://falhou.com/x" } }] } },
@@ -17,6 +17,10 @@ assert.ok(ads("https://www.facebook.com/ads/library/?id=12")); assert.equal(ads(
 assert.equal(usuarioInstagram("https://www.instagram.com/Padaria.X/?hl=pt"), "padaria.x"); assert.equal(usuarioInstagram("não tem perfil"), undefined);
 const sug = limparSugestoes({ concorrentes: [{ nome: "Citado", citado: true }, { nome: "Com fonte", instagram: "@cf", fonte: "https://jornal.com/materia" }, { nome: "Sem fonte" }, { nome: "citado", citado: true }] }, visto);
 assert.deepEqual(sug.map((x) => x.nome), ["Citado", "Com fonte"]);
+
+const ach = (instagram, visto, nome = "Creatio") => limparAchados({ perfis: [{ nome, instagram }] }, ["Creatio"], visto).length;
+assert.equal(ach("@creatio.assessoria", "https://linktr.ee/creatio.assessoria"), 1); assert.equal(ach("@creatio", "https://instagram.com/creatio.assessoria"), 0);
+assert.equal(ach("@inventado", "https://instagram.com/outro"), 0); assert.equal(ach("@x.y", "siga @x.y.", "Outra empresa"), 0); assert.equal(ach("@x.y", "siga @x.y."), 1);
 
 const est = limparEstudo({ resumo: "r", concorrentes: [{ nome: "a", promete: [{ texto: "Pão quente", fonte: "https://jornal.com/materia" }, { texto: "Inventado", fonte: "https://inventado.com" }] }],
   espaco_livre: [{ texto: "Livre", fontes: ["https://jornal.com/materia", "https://inventado.com"] }, { texto: "Sem base", fontes: [] }] }, [{ nome: "A" }, { nome: "B" }], visto);
