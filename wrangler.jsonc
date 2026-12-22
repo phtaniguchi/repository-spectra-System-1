@@ -17,5 +17,12 @@
     "SUPABASE_KEY": "sb_publishable_O3tJ8MAfoUlyStIU6YvV9A_44Kq3qI3"
   },
   // Versões de teste dos ramos (cada pedido de envio ganha um endereço de prévia; o site oficial continua só na main)
-  "previews": {}
+  "previews": {
+    // As prévias não herdam o que está acima: repetir aqui
+    "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "spectra-videos" }],
+    "vars": {
+      "SUPABASE_URL": "https://lqlnsbnafbccyesdaqhj.supabase.co",
+      "SUPABASE_KEY": "sb_publishable_O3tJ8MAfoUlyStIU6YvV9A_44Kq3qI3"
+    }
+  }
 }
