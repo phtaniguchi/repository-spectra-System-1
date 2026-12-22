@@ -17,7 +17,8 @@ posts, com curtidas e comentários), em `anuncios` os anúncios ativos encontrad
    - `funciona`: os posts com mais curtidas e comentários **em relação à média dele**, e o que têm em comum. Cite os números que
      vieram em `instagram`, com o link do post.
    - `anuncios`: o que anuncia e desde quando. Anúncio há mais tempo no ar costuma ser o que dá resultado; escreva como hipótese.
-   - `nao_encontrado`: o que faltou. Anúncio não achado é "não encontrei anúncios ativos", não "não anuncia".
+   - `nao_encontrado`: o que faltou, em frases curtas. A busca de anúncios já foi feita antes de você: `anuncios.lista` vazia quer dizer que ela
+     não achou nada; só se vier `anuncios.aviso` é que ela falhou. Anúncio não achado é "não encontrei anúncios ativos", não "não anuncia".
 4. **`espaco_livre`** é o mais importante: 3 a 5 coisas que **nenhum** dos três faz e que interessariam ao público do cliente
    (promessa, assunto, formato, prova, público esquecido). Em `base`, diga o que você viu nos três que sustenta isso; em `fontes`,
    os links. Se só viu dois, diga isso na `base`.

@@ -598,8 +598,9 @@ export function limparEstudo(j, confirmados, visto) {
   const dados = itens(j?.concorrentes);
   const concorrentes = confirmados.map((c) => {
     const x = dados.find((y) => String(y.nome ?? "").trim().toLowerCase() === c.nome.trim().toLowerCase()) ?? {};
-    const campos = {}, faltou = (Array.isArray(x.nao_encontrado) ? x.nao_encontrado : []).map((y) => txt(y, 200)).filter(Boolean).slice(0, 6);
-    for (const [k, rotulo] of Object.entries(CAMPOS_ESTUDO)) { campos[k] = comFonte(x[k], 6); if (!campos[k].length && !faltou.some((f) => f.toLowerCase().includes(rotulo.split(" ").pop()))) faltou.push(rotulo); }
+    const campos = {}, descartados = [], faltou = (Array.isArray(x.nao_encontrado) ? x.nao_encontrado : []).map((y) => txt(y, 200)).filter(Boolean).slice(0, 6);
+    for (const [k, rotulo] of Object.entries(CAMPOS_ESTUDO)) { campos[k] = comFonte(x[k], 6); if (!campos[k].length && (itens(x[k]).length || !faltou.length)) descartados.push(rotulo); }
+    if (descartados.length) faltou.push(`Sem fonte confirmada: ${descartados.join(", ")}.`);
     return { nome: c.nome, ...(c.instagram ? { instagram: c.instagram } : {}), ...(c.site ? { site: c.site } : {}), ...campos, nao_encontrado: faltou };
   });
   const achou = concorrentes.some((c) => Object.keys(CAMPOS_ESTUDO).some((k) => c[k].length));
@@ -672,8 +673,8 @@ Responda somente com o JSON no formato do seu CLAUDE.md.`, PESQUISAR);
     const estudo = limparEstudo(j, confirmados, `${r.visto}\n${JSON.stringify([instagram, anuncios, confirmados])}`);
     if (!estudo) return await falhar("erro", "Nada foi encontrado com fonte sobre os concorrentes.");
     const avisos = [instagram.aviso, anuncios.aviso].filter(Boolean);
+    const rv = await rodarClaude(bin, pastaDe("qa"), promptDoRevisor({ ...d, titulo: "ESTUDO DE CONCORRENTES (interno)", instrucoes: `Concorrentes confirmados pela equipe: ${confirmados.map((x) => x.nome).join(", ")}.`, cliente: dados.cliente }, estudo));
     if (avisos.length) estudo.avisos = avisos;
-    const rv = await rodarClaude(bin, pastaDe("qa"), promptDoRevisor({ ...d, cliente: dados.cliente }, estudo));
     if (rv.cota) return await falhar("cota", "Cota acabou durante a revisão.");
     let checagens = [{ regra: "Revisor de compliance", ok: false, nota: "O revisor não conseguiu rodar; confira com atenção." }], alerta = true;
     try { const v = extrairJson(rv.texto); if (Array.isArray(v.checagens) && v.checagens.length) { checagens = limparChecagens(v.checagens); alerta = !!v.alerta; } } catch { /* fica o aviso */ }

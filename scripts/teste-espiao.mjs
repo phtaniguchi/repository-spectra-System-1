@@ -20,7 +20,7 @@ assert.deepEqual(sug.map((x) => x.nome), ["Citado", "Com fonte"]);
 
 const est = limparEstudo({ resumo: "r", concorrentes: [{ nome: "a", promete: [{ texto: "Pão quente", fonte: "https://jornal.com/materia" }, { texto: "Inventado", fonte: "https://inventado.com" }] }],
   espaco_livre: [{ texto: "Livre", fontes: ["https://jornal.com/materia", "https://inventado.com"] }, { texto: "Sem base", fontes: [] }] }, [{ nome: "A" }, { nome: "B" }], visto);
-assert.equal(est.concorrentes[0].promete.length, 1); assert.equal(est.concorrentes[1].nao_encontrado.length, 4);
+assert.equal(est.concorrentes[0].promete.length, 1); assert.equal(est.concorrentes[1].nao_encontrado.length, 1);
 assert.equal(est.espaco_livre.length, 1); assert.equal(est.espaco_livre[0].fontes.length, 1);
 assert.equal(limparEstudo({}, [{ nome: "A" }], visto), null);
 assert.equal(limparEstrategia({ promessas: [{ texto: "1" }] }).promessas, undefined);
