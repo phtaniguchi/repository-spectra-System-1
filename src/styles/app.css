@@ -202,7 +202,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-conversa a, .diretor-conversa .link { color: #c3aef7; background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .diretor-campo { display: flex; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
 .diretor-campo:focus-within { box-shadow: 0 0 0 3px var(--violet); }
+.diretor-campo .sel { width: 190px; flex: none; background: var(--soft); font-weight: 600; text-overflow: ellipsis; }
 .diretor-campo textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; resize: none; padding: 11px 10px; font-size: 16px; line-height: 22px; }
 .diretor-campo textarea::placeholder { color: var(--muted); }
 /* No celular o botão fica só com o ícone (o texto continua para leitores de tela). */
 @media (max-width: 700px) { .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 700px) { .diretor-campo { flex-wrap: wrap; } .diretor-campo .sel { width: 100%; } }
