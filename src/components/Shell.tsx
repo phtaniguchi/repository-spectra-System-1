@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Home, Inbox, Target, Orbit, CalendarDays, ListChecks, Folder, Bot, Workflow, Activity, Clapperboard, PenTool,
-  Users, Wallet, Menu, Search, RefreshCw, Bell, LogOut, Lock, Laptop, Send,
+  Users, Wallet, Menu, Search, RefreshCw, Bell, LogOut, Lock, Laptop, Send, ChevronDown,
 } from "lucide-react";
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -34,6 +34,34 @@ const Item = ({ to, icon, label, badge, end }: { to: string; icon: ReactNode; la
     {icon}<span style={{ flex: 1 }}>{label}</span>{badge ? <span className="nav-badge">{badge}</span> : null}
   </NavLink>
 );
+
+/** Um botão só para tudo o que é dos agentes. Abre ao clicar e já vem aberto quando a pessoa está numa dessas telas. */
+function MenuAgentes({ ve, avisos }: { ve: (to: string) => boolean; avisos: number }) {
+  const { pathname } = useLocation();
+  const dentro = /^\/(agentes|automacoes|execucoes)(\/|$)/.test(pathname);
+  const [aberto, setAberto] = useState(dentro);
+  useEffect(() => setAberto(dentro), [dentro]);
+  const ic = { size: 16, strokeWidth: 1.8 };
+  const opcoes = [
+    { to: "/agentes", end: true, icon: <Bot {...ic} />, label: "Central de agentes" },
+    { to: "/agentes/especialistas", icon: <Laptop {...ic} />, label: "Diretor e pedidos", badge: avisos || undefined },
+    { to: "/automacoes", icon: <Workflow {...ic} />, label: "Automações" },
+    { to: "/execucoes", icon: <Activity {...ic} />, label: "Execuções e custos" },
+    { to: "/agentes/video", icon: <Clapperboard {...ic} />, label: "Editor de vídeos" },
+    { to: "/agentes/designer", icon: <PenTool {...ic} />, label: "Designer" },
+  ].filter((o) => ve(o.to));
+  if (!opcoes.length) return null;
+  return (
+    <div className="nav-group">
+      <button type="button" className={`nav-item ${dentro && !aberto ? "active" : ""}`} aria-expanded={aberto} aria-controls="menu-agentes" onClick={() => setAberto(!aberto)}>
+        <Bot size={18} strokeWidth={1.8} /><span style={{ flex: 1 }}>Agentes</span>
+        {!aberto && avisos > 0 && ve("/agentes/especialistas") && <span className="nav-badge">{avisos}</span>}
+        <ChevronDown className="nav-seta" size={16} aria-hidden="true" />
+      </button>
+      <div id="menu-agentes" className="nav-sub" hidden={!aberto}>{opcoes.map((o) => <Item key={o.to} {...o} />)}</div>
+    </div>
+  );
+}
 
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { me } = useAuth();
@@ -67,15 +95,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
         {ve("/tarefas") && <Item to="/tarefas" icon={<ListChecks {...ic} />} label="Tarefas & rotina" />}
         {ve("/arquivos") && <Item to="/arquivos" icon={<Folder {...ic} />} label="Arquivos" />}
       </div>
-      <div className="nav-group">
-        {ve("/agentes") && <span className="nav-label">AGENTES</span>}
-        {ve("/agentes") && <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />}
-        {ve("/agentes/especialistas") && <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Diretor e pedidos" badge={propPend + perguntas || undefined} />}
-        {ve("/automacoes") && <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />}
-        {ve("/execucoes") && <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />}
-        {ve("/agentes/video") && <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />}
-        {ve("/agentes/designer") && <Item to="/agentes/designer" icon={<PenTool {...ic} />} label="Designer" />}
-      </div>
+      <MenuAgentes ve={ve} avisos={propPend + perguntas} />
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>
         {ve("/margem") && <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />}
