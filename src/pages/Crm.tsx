@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Bot, Download, Filter, History, Plus, RefreshCw, Search, Trophy, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Download, Filter, History, Plus, RefreshCw, Search, Trophy, X } from "lucide-react";
 import { saveDoc, patchDoc, useDocs } from "@/lib/db";
 import { useOportunidades } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth";
-import { runAgent, runPlaybooks } from "@/lib/agents";
+import { runPlaybooks } from "@/lib/agents";
 import { fmtBRL, fmtDateTime, fmtDay, today } from "@/lib/format";
 import { ESTAGIOS, ORIGENS, SERVICOS, type Cliente, type Doc, type Oportunidade } from "@/lib/types";
 import OpportunityModal, { logAtividade } from "@/components/OpportunityModal";
@@ -103,12 +103,6 @@ export default function Crm() {
     a.download = `crm-spectra-${today()}.csv`; a.click();
   };
 
-  const sdr = async (o: Doc<Oportunidade>, acao: "qualificar_lead" | "redigir_proposta") => {
-    toast(acao === "qualificar_lead" ? "SDR analisando o lead…" : "SDR redigindo a proposta…");
-    try { await runAgent("sdr", acao, null, { oportunidade: o }); toast(acao === "qualificar_lead" ? "SDR qualificou o lead. Veja na caixa." : "Proposta na fila de aprovação."); }
-    catch (e) { toast(errMsg(e)); }
-  };
-
   const Card = ({ o }: { o: Doc<Oportunidade> }) => (
     <div className="kcard" draggable onDragStart={() => setDrag(o.id)} onDragEnd={() => { setDrag(null); setOver(null); }}>
       <button onClick={() => setModal({ opp: o })} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}><b>{o.nome}</b><div className="small muted">{[o.handle, o.origem].filter(Boolean).join(" · ")}</div></button>
@@ -118,7 +112,6 @@ export default function Crm() {
         <select className="sel" style={{ minHeight: 32, fontSize: 12 }} aria-label={`Mover ${o.nome} para`} value="" onChange={(e) => mover(o, e.target.value as Oportunidade["estagio"])}>
           <option value="" disabled>Mover para…</option>{ESTAGIOS.filter((s) => s.k !== o.estagio).map((s) => <option key={s.k} value={s.k}>{s.n}</option>)}<option value="ganho">Ganha</option><option value="perdido">Perdida</option>
         </select>
-        <button className="btn sm icon" title="Pedir ao SDR" aria-label={`Pedir ao SDR para qualificar ${o.nome}`} onClick={() => sdr(o, o.estagio === "diagnostico" || o.estagio === "proposta" ? "redigir_proposta" : "qualificar_lead")}><Bot size={14} /></button>
       </div>
     </div>
   );
@@ -126,7 +119,7 @@ export default function Crm() {
   return (
     <main className="main">
       <section className="page-head">
-        <div className="grow"><p className="eb">CONEXÕES QUE MOVEM A SPECTRA</p><h1 className="h1">CRM & oportunidades.</h1><p className="muted" style={{ margin: 0 }}>Da primeira conversa à próxima grande parceria. O SDR qualifica; você decide.</p></div>
+        <div className="grow"><p className="eb">CONEXÕES QUE MOVEM A SPECTRA</p><h1 className="h1">CRM & oportunidades.</h1><p className="muted" style={{ margin: 0 }}>Da primeira conversa à próxima grande parceria.</p></div>
         <div className="row">
           <button className="btn" onClick={() => setHist(true)}><History size={16} />Histórico</button>
           <button className="btn" onClick={() => setAjuda(true)}>Ajuda do módulo</button>
@@ -218,7 +211,7 @@ export default function Crm() {
       )}
       {perder && (
         <Modal title={`Marcar ${perder.nome} como perdida`} onClose={() => setPerder(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setPerder(null)}>Cancelar</button><button className="btn dark" onClick={confirmarPerda}>Registrar perda</button></>}>
-          <Field label="O que aprendemos?" hint="O motivo ajuda o SDR a qualificar melhor os próximos leads."><textarea className="ta" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
+          <Field label="O que aprendemos?" hint="O motivo ajuda a equipe a conduzir melhor as próximas conversas."><textarea className="ta" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
         </Modal>
       )}
       {hist && (
@@ -233,7 +226,6 @@ export default function Crm() {
           {[["Cadastre a oportunidade.", "Contato, origem, valor e próximo passo na fase Básico."], ["Conecte a presença digital.", "Guarde os links das redes sociais da marca."], ["Registre o combinado.", "Contratos, escopos, serviços e condições de pagamento."], ["Movimente a conversa.", "Arraste os cards ou altere a etapa. Ganha cria o cliente e preserva os contratos."]].map(([t, d], i) => (
             <div key={t} className="row nowrap"><span className="pill violet">{i + 1}</span><span><b>{t}</b> <span className="muted">{d}</span></span></div>
           ))}
-          <p className="small muted" style={{ margin: 0 }}>Peça ao SDR (ícone de robô no card) para qualificar leads ou redigir propostas. <Link to="/agentes">Ver agentes</Link></p>
         </Modal>
       )}
     </main>
