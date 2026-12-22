@@ -135,7 +135,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento e tráfego seguem pela IA paga.
    - Pedido do Redator feito de dentro de um post (`post_id`) atualiza o mesmo post ao aprovar.
 4c. **Agente Diretor (21/12/2026, verificador 1.7.0, migração `20261222000500_v2_agente_diretor.sql`):**
-   - "Falar com o Diretor" (topo de todas as telas, cliente, post e a barra de conversa do Quartel-general, `DirectorBar.tsx`) cria demanda `diretor/distribuir` em texto livre. No Mac,
+   - "Falar com o Diretor" (topo de todas as telas menos o CRM, cliente, post e a barra de conversa do Quartel-general, `DirectorBar.tsx`) cria demanda `diretor/distribuir` em texto livre. No Mac,
      ele roda antes dos outros: `diretor_contexto` → Claude → `diretor_distribuir` (o banco confere tudo e cria as partes, com
      `origem_id` e `motivo`). Pode perguntar (`aguardando_resposta`) e registrar observações (`registrar_observacao`, na fila).
    - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.

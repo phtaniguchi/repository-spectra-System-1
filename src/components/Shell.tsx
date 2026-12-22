@@ -121,7 +121,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("busca-global", { detail: (e.target as HTMLInputElement).value })); }} />
       </label>
       <div className="row" style={{ marginLeft: "auto" }}>
-        {pode(me, "agentes", true) && <button className="btn primary" onClick={() => setDiretor(true)}><Send size={16} />Falar com o Diretor</button>}
+        {/* No CRM não: a venda é feita pela equipe, sem agentes. */}
+        {pode(me, "agentes", true) && !pathname.startsWith("/crm") && <button className="btn primary" onClick={() => setDiretor(true)}><Send size={16} />Falar com o Diretor</button>}
         <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" role="img" aria-label={syncing ? "Atualizando" : "Tudo sincronizado"} title={syncing ? "Atualizando…" : "Tudo sincronizado"} style={{ background: "currentColor" }} /></span>
         <NavLink to="/agentes/especialistas" className="row small" style={{ gap: 6, textDecoration: "none", color: online.length ? "var(--ok)" : "var(--muted)" }} title="Especialistas que rodam no Mac do Pedro">
           <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
