@@ -4,7 +4,7 @@ import { sb } from "./supabase";
 import type { Aprovacao, Batimento, Demanda, PropostaHabilidade, StatusDemanda } from "./types";
 
 /** Ordem combinada com o Pedro: Redator → Estrategista → Designer. */
-export const ESPECIALISTAS = ["redator", "estrategista", "designer", "gerente", "financeiro", "editor_video", "analista"];
+export const ESPECIALISTAS = ["redator", "espiao", "estrategista", "designer", "gerente", "financeiro", "editor_video", "analista"];
 
 export const STATUS_DEMANDA: Record<StatusDemanda, [string, string]> = {
   na_fila: ["Na fila", "violet"],
@@ -41,6 +41,7 @@ export function useMacs() {
 export const TIPOS_MAC: Record<string, string[]> = {
   redator: ["escrever_post", "reescrever_com_feedback"],
   estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas", "extrair_memoria"],
+  espiao: ["sugerir_concorrentes", "estudar_concorrentes"],
   designer: ["criar_arte", "criar_kit_visual"],
   gerente: ["planejar_semana"],
   financeiro: ["preparar_cobranca"],

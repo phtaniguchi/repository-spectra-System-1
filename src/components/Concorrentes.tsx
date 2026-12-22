@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Check, ExternalLink, Plus, Search } from "lucide-react";
+import { useDocs } from "@/lib/db";
+import { useAprovacoes } from "@/lib/hooks";
+import { MAX_CONCORRENTES } from "@/lib/agents";
+import { pedirAoEspecialista, STATUS_DEMANDA, useDemandas, useMacs } from "@/lib/especialistas";
+import { fmtDateTime } from "@/lib/format";
+import type { Concorrencia, Concorrente, Promessa } from "@/lib/types";
+import { Empty, errMsg, useToast } from "./ui";
+
+/** Só endereço da internet vira link: o texto veio de uma pesquisa. */
+const seguro = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
+const nomeDoLink = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "fonte"; } };
+function Fonte({ url, children }: { url?: string; children?: string }) {
+  const u = seguro(url);
+  return u ? <a className="small" href={u} target="_blank" rel="noreferrer noopener" style={{ whiteSpace: "nowrap" }}>{children ?? nomeDoLink(u)} <ExternalLink size={11} aria-hidden="true" /></a> : null;
+}
+const perfil = (ig?: string) => (ig ? `https://www.instagram.com/${ig.replace(/^@/, "")}/` : undefined);
+
+/** Em Aprovações: a equipe confirma até três concorrentes (e pode acrescentar um que faltou). */
+export function EscolherConcorrentes({ lista, valor, onChange, pendente }: { lista: Concorrente[]; valor: Concorrente[]; onChange: (v: Concorrente[]) => void; pendente: boolean }) {
+  const [extras, setExtras] = useState<Concorrente[]>([]);
+  const [nome, setNome] = useState(""), [onde, setOnde] = useState("");
+  const toast = useToast();
+  const marcado = (c: Concorrente) => valor.some((x) => x.nome === c.nome);
+  const mudar = (c: Concorrente) => {
+    if (marcado(c)) onChange(valor.filter((x) => x.nome !== c.nome));
+    else if (valor.length >= MAX_CONCORRENTES) toast(`São até ${MAX_CONCORRENTES}. Desmarque um para trocar.`);
+    else onChange([...valor, c]);
+  };
+  const incluir = () => {
+    const n = nome.trim(), o = onde.trim();
+    if (!n) return;
+    if ([...lista, ...extras].some((x) => x.nome.toLowerCase() === n.toLowerCase())) { toast("Esse nome já está na lista."); return; }
+    const ig = o.match(/^(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/|@)([\w.]{1,30})/i)?.[1];
+    const c: Concorrente = { nome: n, ...(ig ? { instagram: `@${ig}` } : o ? { site: /^https?:\/\//i.test(o) ? o : `https://${o}` } : {}) };
+    setExtras([...extras, c]); setNome(""); setOnde("");
+    if (valor.length < MAX_CONCORRENTES) onChange([...valor, c]);
+  };
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {pendente && <b>Confirme até {MAX_CONCORRENTES} concorrentes para o estudo <span className="muted">({valor.length} de {MAX_CONCORRENTES})</span></b>}
+      {[...lista, ...extras].map((c) => (
+        <div key={c.nome} className="row nowrap" style={{ background: "#fff", border: `1px solid ${pendente && marcado(c) ? "var(--violet)" : "var(--line)"}`, borderRadius: 12, padding: 12, alignItems: "flex-start" }}>
+          {pendente && <input type="checkbox" checked={marcado(c)} onChange={() => mudar(c)} aria-label={`Confirmar ${c.nome}`} style={{ marginTop: 4 }} />}
+          <div className="grow col" style={{ gap: 4 }}>
+            <div className="row" style={{ gap: 6 }}><b>{c.nome}</b>{c.cidade && <span className="small muted">{c.cidade}</span>}{c.citado && <span className="pill violet">Citado no briefing</span>}</div>
+            {c.por_que && <span className="small">{c.por_que}</span>}
+            <div className="row" style={{ gap: 12 }}><Fonte url={perfil(c.instagram)}>{c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte><Fonte url={c.fonte}>Onde foi visto</Fonte></div>
+          </div>
+        </div>))}
+      {pendente && <div className="row">
+        <input className="in" style={{ width: 200 }} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Faltou alguém? Nome" aria-label="Nome do concorrente" />
+        <input className="in" style={{ width: 230 }} value={onde} onChange={(e) => setOnde(e.target.value)} placeholder="@instagram ou site" aria-label="Instagram ou site do concorrente" />
+        <button className="btn sm" disabled={!nome.trim()} onClick={incluir}><Plus size={14} />Incluir</button>
+      </div>}
+    </div>
+  );
+}
+
+/** Em Aprovações: uma das três promessas passa a guiar os conteúdos. */
+export function EscolherPromessa({ id, lista, valor, onChange, pendente }: { id: string; lista: Promessa[]; valor: string; onChange: (v: string) => void; pendente: boolean }) {
+  return (
+    <fieldset className="col" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+      <legend style={{ fontWeight: 700, marginBottom: 8 }}>{pendente ? "Escolha a promessa que vai guiar os conteúdos" : "Promessas propostas"}</legend>
+      {lista.map((p) => (
+        <label key={p.texto} className="row nowrap" style={{ background: "#fff", border: `1px solid ${valor === p.texto ? "var(--violet)" : "var(--line)"}`, borderRadius: 12, padding: 12, alignItems: "flex-start", cursor: pendente ? "pointer" : undefined }}>
+          {pendente && <input type="radio" name={`promessa-${id}`} checked={valor === p.texto} onChange={() => onChange(p.texto)} style={{ marginTop: 4 }} />}
+          <span className="col" style={{ gap: 4 }}><b>{p.texto}</b>{p.por_que && <span className="small muted">{p.por_que}</span>}</span>
+        </label>))}
+    </fieldset>
+  );
+}
+
+const CAMPOS = [["promete", "O que promete"], ["publica", "O que publica"], ["funciona", "O que funciona melhor"], ["anuncios", "Anúncios ativos"]] as const;
+const ABERTAS = ["na_fila", "em_producao", "aguardando_cota"];
+
+/** No Onboarding: em que pé está a pesquisa e o estudo pronto, com a fonte de cada conclusão. */
+export default function Concorrentes({ clienteId }: { clienteId: string }) {
+  const { items: docs } = useDocs<Concorrencia>("analises", [["clienteId", clienteId]]);
+  const { rows: demandas } = useDemandas(clienteId);
+  const { rows: aprovs } = useAprovacoes();
+  const { online } = useMacs();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const d = docs.find((x) => x.concorrencia), e = d?.estudo;
+  const pesquisas = demandas.filter((x) => x.agente_id === "espiao" && x.status !== "cancelada");
+  const ultima = pesquisas[0], andando = pesquisas.find((x) => ABERTAS.includes(x.status));
+  const confirmar = aprovs.some((a) => a.tipo === "sugerir_concorrentes" && a.status === "pendente" && a.cliente_id === clienteId);
+  const pedir = async (tipo: "sugerir_concorrentes" | "estudar_concorrentes") => {
+    setBusy(true);
+    try {
+      await pedirAoEspecialista({ agente_id: "espiao", cliente_id: clienteId, tipo, prioridade: "normal", titulo: tipo === "sugerir_concorrentes" ? "Concorrentes para confirmar" : "Estudo dos concorrentes",
+        instrucoes: tipo === "sugerir_concorrentes" ? "Encontre os concorrentes citados no briefing e sugira outros do mesmo segmento e região." : "Estude de novo os concorrentes confirmados e mostre o que mudou." });
+      toast(online.length ? "Pesquisa pedida. Começa em alguns minutos." : "Pesquisa na fila. Começa quando o Mac do Pedro ligar.");
+    } catch (x) { toast(errMsg(x)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card" id="concorrentes">
+      <div className="row"><div className="grow"><p className="eb">PESQUISA ANTES DA ESTRATÉGIA</p><h2 className="h2">Concorrentes e espaço livre</h2>
+        <p className="small muted" style={{ margin: 0 }}>O que os concorrentes prometem, publicam e anunciam, e o que nenhum deles está fazendo. É interno: o cliente não vê.</p></div>
+        {!andando && !confirmar && <button className="btn" disabled={busy} onClick={() => pedir("sugerir_concorrentes")}><Search size={16} />{d?.confirmados?.length ? "Trocar concorrentes" : "Procurar concorrentes"}</button>}
+        {!andando && !!d?.confirmados?.length && <button className="btn" disabled={busy} onClick={() => pedir("estudar_concorrentes")}>{e ? "Atualizar estudo" : "Estudar agora"}</button>}
+      </div>
+      {confirmar && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 12 }}><span className="grow small"><b>Falta confirmar os concorrentes.</b> O estudo começa depois disso.</span><Link className="btn sm primary" to={`/aprovacoes?cliente=${clienteId}`}>Confirmar em Aprovações</Link></div>}
+      {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}><b>{andando.tipo === "sugerir_concorrentes" ? "Procurando concorrentes" : "Estudando os concorrentes"}</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
+      {!andando && ultima?.status === "erro" && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>A última pesquisa não deu certo.</b> {ultima.erro} Você pode pedir de novo.</div>}
+      {!!d?.confirmados?.length && <div className="row small"><b>Confirmados</b>{d.confirmados.map((c) => <span key={c.nome} className="pill"><Check size={11} />{c.nome}</span>)}</div>}
+      {e ? <>
+        {d.alerta && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>O Revisor pediu atenção neste estudo.</b> {d.checagens?.filter((x) => !x.ok).map((x) => x.nota ?? x.regra).join(" ")} A análise não começou sozinha: confira e gere abaixo se estiver tudo certo.</div>}
+        {e.resumo && <p style={{ margin: 0 }}>{e.resumo}</p>}
+        {!!e.espaco_livre.length && <div className="col" style={{ background: "#eef7f2", borderRadius: 16, padding: 14, gap: 10 }}><b>O que nenhum deles está fazendo</b>
+          {e.espaco_livre.map((x) => <div key={x.texto}><b className="small">{x.texto}</b>{x.base && <div className="small muted">{x.base}</div>}<div className="row" style={{ gap: 10 }}>{x.fontes.map((f) => <Fonte key={f} url={f} />)}</div></div>)}</div>}
+        {!!e.mudou.length && <div className="col" style={{ gap: 4 }}><b>O que mudou desde o estudo anterior</b>{e.mudou.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>}
+        <div className="grid g3" style={{ alignItems: "start" }}>{e.concorrentes.map((c) => (
+          <details key={c.nome} className="card soft" style={{ padding: 14 }}><summary style={{ cursor: "pointer" }}><b>{c.nome}</b></summary>
+            <div className="col" style={{ gap: 10, marginTop: 10 }}>
+              <div className="row" style={{ gap: 10 }}><Fonte url={perfil(c.instagram)}>{c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte></div>
+              {CAMPOS.filter(([k]) => c[k].length).map(([k, n]) => <div key={k}><b className="small">{n}</b>{c[k].map((x) => <div key={x.texto} className="small" style={{ marginTop: 4 }}>{x.texto} <Fonte url={x.fonte} /></div>)}</div>)}
+              {!!c.nao_encontrado.length && <div className="small muted"><b>Não encontrado:</b> {c.nao_encontrado.join("; ")}</div>}
+            </div></details>))}</div>
+        <span className="small muted">Pesquisado em {fmtDateTime(d.estudoEm)}.{e.avisos?.length ? ` ${e.avisos.join(" ")}` : ""}</span>
+      </> : !d?.confirmados?.length && !andando && !confirmar && <Empty title="Nenhum concorrente pesquisado ainda.">Quando o briefing é respondido, a pesquisa começa sozinha. Você também pode pedir agora.</Empty>}
+    </section>
+  );
+}

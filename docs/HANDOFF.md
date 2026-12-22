@@ -233,7 +233,17 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     Dia de gravação, até 10 GB cada, em pedaços de 8 MB e com retomada (`src/lib/videos.ts`, `worker/index.js`). O registro fica em `arquivos` com
     `videoId` (não `assetId`). Enviar e apagar exige `acesso('arquivos', true)`; ver é por endereço impossível de adivinhar. Arquivos mostra o
     espaço usado. O Editor de vídeo ainda não usa esses arquivos (etapa 5). Teste: `scripts/teste-videos.py`.
-  - Falta: 2) Espião e estratégia no onboarding; 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
+  - **Etapa 2: Espião** (22/12/2026, migração `20261222050000_v2_espiao.sql`). Briefing respondido → `espiao/sugerir_concorrentes` → a equipe confirma até três
+    em Aprovações → `espiao/estudar_concorrentes` → `estrategista/gerar_analise`, com oferta e três promessas. A equipe escolhe uma promessa ao aprovar; ela e a
+    oferta entram no cérebro da marca (a versão nova pausa a anterior). O estudo é interno, sem aprovação própria: passa pelo Revisor e, com alerta, a análise não começa sozinha.
+    - Dados: um documento por cliente em `analises`, id `<cliente>-concorrentes`. Passagens no gatilho `diretor_passa_concorrentes`. Espião pausado = caminho antigo.
+    - Só o Espião usa a internet (verificador 1.10.0). A busca de concorrentes lê o briefing mas não abre páginas; o estudo abre páginas mas não recebe o briefing;
+      os anúncios rodam à parte, só com o conector da Meta. Todo link é conferido com o que apareceu na pesquisa; sem fonte, vira "não encontrado".
+    - Instagram: função `meta-concorrentes` (Business Discovery, só contas profissionais; confere a chave do Mac). Anúncios: `ads_library_search` do conector
+      da Meta na conta do Claude do Pedro; se o conector sair, o estudo segue com aviso.
+    - A automação "Calendário do mês seguinte" ganhou a revisão dos concorrentes antes do calendário (continua desligada).
+    - Testes: `scripts/teste-espiao.mjs` (regras) e `scripts/teste-espiao.py` (telas).
+  - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /

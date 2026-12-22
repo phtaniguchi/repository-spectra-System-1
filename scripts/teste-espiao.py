@@ -1,0 +1,45 @@
+"""Espião no onboarding: confirmar concorrentes, ver o estudo com fontes, escolher a promessa e responder sobre o logo.
+Dados simulados (nada toca a produção). Rode depois de iniciar o vite preview na porta 4173."""
+import os
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-aprovacoes.py")).read().split("st=lambda i:")[0])
+agentes.append({**agentes[0],"id":"espiao","nome":"Espião","funcao":"Concorrentes e mercado","cor":"#2F6F6A"})
+C=lambda n,**k:{"nome":n,"por_que":"Mesmo público na cidade","fonte":"https://exemplo.com/"+n[-1],**k}
+TAB["posts"]=[]; TAB["demandas"]=[]; TAB["analises"]=[]; TAB["kits_visuais"]=[]
+TAB["marca_memoria"]=[{"id":"m1","cliente_id":"c1","categoria":"posicionamento","texto":"Promessa principal: antiga","fonte":"analise","ativo":True,"criado_em":agora}]
+TAB["aprovacoes"]=[A("s1","espiao","sugerir_concorrentes",{"concorrentes":[C("Conc A",citado=True,instagram="@conca"),C("Conc B",site="javascript:alert(1)"),C("Conc C"),C("Conc D")]}),
+    A("a1","estrategista","gerar_analise",{"resultado":"## Resumo\nTexto","oferta":{"descricao":"Pacote inicial","trava":"Medo do preço"},"promessas":[{"texto":f"Promessa {i}","por_que":"Ninguém fala disso"} for i in (1,2,3)]})]
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":1000},device_scale_factor=2)
+    ctx.route("**/*.supabase.co/**", handle2)
+    ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
+    ctx.add_init_script(f"localStorage.setItem('sb-lqlnsbnafbccyesdaqhj-auth-token', {json.dumps(json.dumps(sess))});")
+    pg=ctx.new_page(); pg.set_default_timeout(5000); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
+    def ir(r): pg.goto(BASE+r); pg.wait_for_timeout(900)
+    card=lambda t: pg.locator("article.card").filter(has=pg.get_by_role("heading",name=t,exact=True))
+    # onboarding avisa que falta confirmar
+    ir("/clientes/c1"); sec=pg.locator("#concorrentes"); assert sec.get_by_text("Falta confirmar os concorrentes.").is_visible()
+    sec.get_by_role("link",name="Confirmar em Aprovações").click(); pg.wait_for_timeout(600)
+    # confirmar: no máximo três, com um nome incluído pela equipe
+    s=card("s1"); ok=s.get_by_role("button",name="Confirmar e estudar"); assert ok.is_disabled()
+    assert s.locator('a[href^="javascript"]').count()==0
+    for n in ("Conc A","Conc B"): s.get_by_label("Confirmar "+n).check()
+    s.get_by_label("Nome do concorrente").fill("Conc E"); s.get_by_label("Instagram ou site do concorrente").fill("@conce"); s.get_by_role("button",name="Incluir").click()
+    assert s.get_by_label("Confirmar Conc E").is_checked(); s.get_by_label("Confirmar Conc C").click(); assert not s.get_by_label("Confirmar Conc C").is_checked()
+    s.screenshot(path="/tmp/shots/espiao-confirmar.png"); ok.click(); pg.wait_for_timeout(700)
+    d=linha("analises","c1-concorrentes")["data"]; assert [x["nome"] for x in d["confirmados"]]==["Conc A","Conc B","Conc E"] and d["confirmadosEm"] and linha("aprovacoes","s1")["status"]=="aprovado",d
+    # análise: só aprova com uma promessa escolhida; ela vai para o cérebro e a antiga é pausada
+    ir("/aprovacoes"); a=card("a1"); ap=a.get_by_role("button",name="Aprovar",exact=True); assert ap.is_disabled(); a.get_by_label("Promessa 2").check(); a.screenshot(path="/tmp/shots/espiao-promessa.png")
+    ap.click(); pg.wait_for_timeout(800)
+    an=[r["data"] for r in TAB["analises"] if r["data"].get("documento")]; assert len(an)==1 and an[0]["promessa"]=="Promessa 2" and an[0]["versao"]==1 and an[0]["oferta"]["trava"],an
+    novas=[m for m in TAB["marca_memoria"] if m["id"]!="m1"]; assert any("Promessa principal: Promessa 2"==m["texto"] for m in novas) and any(m["categoria"]=="oferta" for m in novas),novas
+    # estudo pronto no onboarding
+    F=lambda t:{"texto":t,"fonte":"https://exemplo.com/a"}
+    d.update(estudoEm=agora,alerta=False,estudo={"resumo":"Os três falam de preço.","mudou":[F("Conc A lançou curso")],"espaco_livre":[{"texto":"Ninguém mostra bastidores","base":"Vi os três","fontes":["https://exemplo.com/a"]}],
+        "concorrentes":[{"nome":n,"promete":[F("Entrega rápida")],"publica":[F("Reels")],"funciona":[],"anuncios":[],"nao_encontrado":["anúncios ativos"]} for n in ("Conc A","Conc B","Conc E")]})
+    ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
+    assert pg.get_by_text("Promessa escolhida:").is_visible(); sec.screenshot(path="/tmp/shots/espiao-estudo.png")
+    pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
+    assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo na aba Visual").is_visible()
+    sec.get_by_role("button",name="Atualizar estudo").click(); pg.wait_for_timeout(500); u=TAB["demandas"][-1]; assert u["agente_id"]=="espiao" and u["tipo"]=="estudar_concorrentes",u
+    pg.set_viewport_size({"width":390,"height":844}); ir("/clientes/c1"); assert pg.evaluate("document.documentElement.scrollWidth")<=391,pg.evaluate("document.documentElement.scrollWidth"); sec.screenshot(path="/tmp/shots/espiao-cel.png")
+    print("ERRS",errs); assert not errs; b.close()
