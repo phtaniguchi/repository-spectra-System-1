@@ -37,6 +37,7 @@ npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as
 python3 scripts/teste-modais.py                                    # abre os modais principais
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
+python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
 

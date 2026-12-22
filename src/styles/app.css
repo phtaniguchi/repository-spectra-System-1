@@ -208,3 +208,54 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* No celular o botão fica só com o ícone (o texto continua para leitores de tela). */
 @media (max-width: 700px) { .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 700px) { .diretor-campo { flex-wrap: wrap; } .diretor-campo .sel { width: 100%; } }
+
+/* Cérebro da marca: cada categoria tem ícone e cor próprios (--c forte, --s suave) */
+[data-cat] { --c: #5b36be; --s: #f3eefd; }
+[data-cat="posicionamento"] { --c: #17636b; --s: #e4f3f4; }
+[data-cat="publico"] { --c: #245f9e; --s: #e9f1fb; }
+[data-cat="tom"] { --c: #a03871; --s: #fbebf4; }
+[data-cat="oferta"] { --c: #1f5e43; --s: #e6f4ec; }
+[data-cat="compliance"] { --c: #8f4a17; --s: #fdeee2; }
+[data-cat="recusa"] { --c: #8e2f27; --s: #fbeae8; }
+[data-cat="aprendizado"] { --c: #7a4f00; --s: #fff3d6; }
+.cerebro-topo { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 20px; padding: 26px; }
+.cerebro-selo { width: 68px; height: 68px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--amber); color: var(--ink); flex: none; }
+.cerebro-total { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--on-dark-2); }
+.cerebro-total b { font: 700 40px/1 var(--f-display); color: #fff; }
+.cerebro-ic { width: 40px; height: 40px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; background: var(--s); color: var(--c); flex: none; }
+.cerebro-mapa { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.cerebro-cat { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 4px 12px; border-radius: 18px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 12px; font-weight: 600; min-width: 0; transition: transform .15s, box-shadow .15s; }
+.cerebro-cat b { font: 700 22px/1.1 var(--f-display); margin-top: 4px; }
+.cerebro-cat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(21, 19, 29, .08); }
+.cerebro-cat[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); background: var(--s); }
+.cerebro-cat[aria-pressed="true"] .cerebro-ic { background: var(--c); color: #fff; }
+.cerebro-cat.vazia { background: transparent; border-style: dashed; border-color: #cfc8dc; color: var(--muted); }
+.cerebro-nova { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px; }
+.cerebro-nova:focus-within { border-color: var(--violet); box-shadow: 0 0 0 3px var(--violet-soft); }
+.cerebro-nova .sel { width: 160px; flex: none; border-color: transparent; background: var(--s); color: var(--c); font-weight: 600; }
+.cerebro-nova .in { flex: 1; min-width: 0; border-color: transparent; font-size: 15px; }
+.cerebro-nova .in:focus { box-shadow: none; border-color: transparent; }
+.cerebro-grupo { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 22px; align-items: start; }
+.cerebro-grupo > header { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 94px; }
+.cerebro-grupo > header .cerebro-ic { width: 52px; height: 52px; border-radius: 17px; }
+.cerebro-grupo h3 { font-size: 20px; }
+.cerebro-grupo header p { margin: 4px 0 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.cerebro-notas { columns: 2; column-gap: 12px; margin-bottom: -12px; }
+.cerebro-notas.uma { columns: 1; }
+.cerebro-nota { break-inside: avoid; margin-bottom: 12px; background: var(--s); border: 1px solid transparent; border-radius: 18px; padding: 16px 16px 10px; }
+.cerebro-nota > p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.cerebro-nota footer { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--c); }
+.cerebro-nota.pausada { background: #fff; border: 1px dashed #cfc8dc; }
+.cerebro-nota.pausada > p, .cerebro-nota.pausada footer { color: var(--muted); }
+.cerebro-lixo { width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.cerebro-lixo:hover { background: #fff; color: var(--danger); }
+.chave { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; min-height: 34px; position: relative; }
+.chave input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.chave i { width: 30px; height: 18px; border-radius: 999px; background: #aaa4b6; position: relative; transition: background .15s; }
+.chave i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.chave input:checked + i { background: var(--c); }
+.chave input:checked + i::after { transform: translateX(12px); }
+.chave input:focus-visible + i { outline: 3px solid var(--amber); outline-offset: 2px; }
+@media (max-width: 1100px) { .cerebro-mapa { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cerebro-grupo { grid-template-columns: 1fr; gap: 16px; } .cerebro-grupo > header { flex-direction: row; align-items: center; position: static; } .cerebro-grupo header p { margin: 2px 0; } }
+@media (max-width: 700px) { .cerebro-notas { columns: 1; } .cerebro-grupo { padding: 16px; } .cerebro-topo { padding: 20px; } .cerebro-mapa { gap: 8px; } .cerebro-cat { font-size: 10.5px; letter-spacing: -.02em; padding-inline: 1px; } .cerebro-nova { flex-wrap: wrap; } .cerebro-nova .sel { flex: 1; } .cerebro-nova .in { flex: 1 1 100%; } .cerebro-nova .btn { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .cerebro-cat, .chave i, .chave i::after { transition: none; } }
