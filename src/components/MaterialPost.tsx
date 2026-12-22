@@ -7,7 +7,9 @@ import { ehImagem, LIMITES, passaDoLimite } from "@/lib/anexos";
 import { plural } from "@/lib/format";
 import { useGravacoes } from "@/lib/gravacao";
 import type { Arquivo, Doc, Post } from "@/lib/types";
+import { ehArquivoDeVideo, enviarVideo } from "@/lib/videos";
 import PastaMac from "./PastaMac";
+import VideosBrutos from "./VideosBrutos";
 import { errMsg, useToast } from "./ui";
 
 export default function MaterialPost({ postId, post, arquivos, garantirSalvo, onUsar }: {
@@ -28,6 +30,8 @@ export default function MaterialPost({ postId, post, arquivos, garantirSalvo, on
       let n = 0;
       for (const f of lista) {
         const motivo = passaDoLimite(f);
+        // vídeo grande de Reels vai para os vídeos brutos, em vez de ser recusado
+        if (motivo && video && ehArquivoDeVideo(f)) { const m = enviarVideo(f, post.clienteId, id); if (m) toast(m); continue; }
         if (motivo) { toast(motivo); continue; }
         const u = await uploadFile(f);
         await saveDoc<Arquivo>("arquivos", { clienteId: post.clienteId, postId: id, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "A usar", assetId: u.id, em: new Date().toISOString() }); n++;
@@ -48,9 +52,9 @@ export default function MaterialPost({ postId, post, arquivos, garantirSalvo, on
             <button type="button" className="btn sm grow" disabled={usado(a)} onClick={() => onUsar(a)}>{usado(a) ? <><Check size={12} />Na mídia</> : <><Plus size={12} />Usar</>}</button>
             <button type="button" className="btn sm icon" aria-label={`Tirar ${a.nome} do material`} title="Tira deste post. O arquivo continua em Arquivos." onClick={async () => { try { await patchDoc<Arquivo>("arquivos", a.id, { postId: null }); toast("Fora do material. O arquivo continua em Arquivos."); } catch (e) { toast(errMsg(e)); } }}><X size={12} /></button></div>
         </div>))}</div>}
-      {video && <><b className="small">Vídeos brutos</b>
-        {post.etapas.roteiro.status === "Aprovado" && postId ? <PastaMac g={pastas[postId]} ligado={ligado} /> : <span className="small muted">Quando o roteiro for aprovado, uma pasta para os vídeos deste post é criada no Mac do Pedro.</span>}
-        <span className="small muted">A edição automática a partir desta pasta ainda está em construção. Por enquanto, o vídeo editado entra acima, na mídia.</span></>}
+      {video && <><VideosBrutos clienteId={post.clienteId} postId={postId} arquivos={arquivos} garantirSalvo={garantirSalvo} />
+        {postId && !!pastas[postId]?.videos && <PastaMac g={pastas[postId]} ligado={ligado} />}
+        <span className="small muted">A edição automática destes vídeos ainda está em construção. Por enquanto, o vídeo editado entra acima, na mídia.</span></>}
     </section>
   );
 }

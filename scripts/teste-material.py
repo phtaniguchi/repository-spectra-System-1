@@ -21,10 +21,10 @@ with sync_playwright() as p:
     ir("/clientes/c1/conteudo"); pg.get_by_role("tab",name="Gravação").click(); pg.wait_for_timeout(300); t=pg.inner_text("main"); assert "Reel dos bastidores" in t and "2 vídeos na pasta" in t and "Post pronto p2" not in t; pg.screenshot(path="/tmp/shots/mat-gravacao.png",full_page=True)
     pg.get_by_role("button",name="Copiar lista com roteiros").click(); pg.wait_for_timeout(200); assert "Cena 1: porta abre" in pg.evaluate("navigator.clipboard.readText()")
     # material dentro do post
-    pg.get_by_role("button",name="Abrir o post").click(); d=pg.get_by_role("dialog"); d.get_by_role("tab",name="Mídia").or_(d.get_by_role("button",name="Mídia")).first.click(); m=d.get_by_label("Material deste post"); m.scroll_into_view_if_needed(); assert "Gravações/Spectra" in m.inner_text() and "em construção" in m.inner_text()
+    pg.get_by_role("button",name="Abrir o post").click(); d=pg.get_by_role("dialog"); d.get_by_role("tab",name="Mídia").or_(d.get_by_role("button",name="Mídia")).first.click(); m=d.get_by_label("Material deste post"); m.scroll_into_view_if_needed(); assert "Gravações/Spectra" in m.inner_text() and "Enviar vídeos" in m.inner_text() and "em construção" in m.inner_text()
     pg.screenshot(path="/tmp/shots/mat-post.png"); m.get_by_role("button",name="Usar").click(); assert "Na mídia" in m.inner_text()
-    m.locator("input[type=file]").set_input_files({**img,"name":"foto.png"}); pg.wait_for_timeout(600); a=corpos("/rest/v1/arquivos")[-1]; assert a["data"]["postId"]=="r1" and a["data"]["pasta"]=="A usar",a
-    n=len(CHAMADAS); m.locator("input[type=file]").set_input_files({"name":"grande.png","mimeType":"image/png","buffer":b"0"*(26*1024*1024)}); pg.wait_for_timeout(500); assert len(CHAMADAS)==n and "passa de 25 MB" in pg.inner_text("body")
+    m.locator("input[type=file]").first.set_input_files({**img,"name":"foto.png"}); pg.wait_for_timeout(600); a=corpos("/rest/v1/arquivos")[-1]; assert a["data"]["postId"]=="r1" and a["data"]["pasta"]=="A usar",a
+    n=len(CHAMADAS); m.locator("input[type=file]").first.set_input_files({"name":"grande.png","mimeType":"image/png","buffer":b"0"*(26*1024*1024)}); pg.wait_for_timeout(500); assert len(CHAMADAS)==n and "passa de 25 MB" in pg.inner_text("body")
     ir("/arquivos?cliente=c1"); assert "material de post" in pg.inner_text("main").lower()
     # logo novo no kit não mexe na foto de perfil
     ir("/clientes/c1/visual"); pg.get_by_role("tab",name="Logo e elementos").or_(pg.get_by_role("button",name="Logo e elementos")).first.click(); pg.locator("label",has_text="Enviar outro arquivo de logo").locator("input").set_input_files(img); pg.wait_for_timeout(600)

@@ -6,7 +6,7 @@ import { blobUrl } from "@/lib/supabase";
 import { useFila } from "@/lib/hooks";
 import { podeEnviar, SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addMonths, fmtDay, MESES, thisMonth, today, weeksOfMonth } from "@/lib/format";
-import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Doc, type EtapaKey, type Post } from "@/lib/types";
+import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Arquivo, type Doc, type EtapaKey, type Post } from "@/lib/types";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
 import ListaGravacao from "@/components/ListaGravacao";
 import PostEditor from "@/components/PostEditor";
@@ -45,6 +45,7 @@ export default function Content() {
   const cliDe = (p: Doc<Post>) => situacaoCliente(p, respostas.get(p.id));
   const sitDe = (p: Doc<Post>) => situacaoGeral(sits.get(p.id)!);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", c.id]]);
+  const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
@@ -149,7 +150,7 @@ export default function Content() {
         <span className="small muted">Prévia do perfil como o seguidor verá.</span>
       </section>}
 
-      {view === "gravacao" && <ListaGravacao posts={posts} onAbrir={setEdit} />}
+      {view === "gravacao" && <ListaGravacao posts={posts} arquivos={arquivos} onAbrir={setEdit} />}
 
       {view === "lote" && <section className="card">
         <div className="row"><label className="row"><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>

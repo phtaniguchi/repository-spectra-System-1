@@ -2,10 +2,27 @@
   // Hospedagem na Cloudflare (Workers com arquivos estáticos)
   "name": "spectra-workspace",
   "compatibility_date": "2026-12-01",
+  // Só os endereços /api/* passam pelo código: envio e leitura dos vídeos brutos
+  "main": "./worker/index.js",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Vídeos brutos dos posts (10 GB grátis; acima disso a Cloudflare cobra por GB)
+  "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "spectra-videos" }],
+  // Endereço e chave publicável do Supabase (são públicos): servem para perguntar ao banco se a pessoa pode mexer em arquivos
+  "vars": {
+    "SUPABASE_URL": "https://lqlnsbnafbccyesdaqhj.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_O3tJ8MAfoUlyStIU6YvV9A_44Kq3qI3"
   },
   // Versões de teste dos ramos (cada pedido de envio ganha um endereço de prévia; o site oficial continua só na main)
-  "previews": {}
+  "previews": {
+    // As prévias não herdam o que está acima: repetir aqui
+    "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "spectra-videos" }],
+    "vars": {
+      "SUPABASE_URL": "https://lqlnsbnafbccyesdaqhj.supabase.co",
+      "SUPABASE_KEY": "sb_publishable_O3tJ8MAfoUlyStIU6YvV9A_44Kq3qI3"
+    }
+  }
 }

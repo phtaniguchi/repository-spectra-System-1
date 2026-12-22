@@ -19,7 +19,7 @@ export const fmtDateTime = (iso?: string | null) => iso ? new Intl.DateTimeForma
 export const fmtBRL = (v?: number | "" | null) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v) || 0);
 export const fmtUSD = (v?: number | null) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(v) || 0);
 export const fmtNum = (v: number) => new Intl.NumberFormat("pt-BR").format(v);
-export const fmtSize = (b?: number) => !b ? "" : b > 1e6 ? `${(b / 1e6).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
+export const fmtSize = (b?: number) => !b ? "" : b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : b > 1e6 ? `${(b / 1e6).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
 
 export const initials = (s?: string) => (s ?? "?").trim().split(/\s+/).filter((w) => w.length > 1 || /[A-ZÁ-Ú]/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
