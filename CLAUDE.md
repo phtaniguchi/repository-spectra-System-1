@@ -36,7 +36,8 @@ npm run build        # tsc + vite build → dist/
 npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as telas com dados simulados
 python3 scripts/teste-modais.py                                    # abre os modais principais
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
-python3 scripts/teste-cliente.py                                   # aprovação do cliente no portal antes de publicar
+python3 scripts/teste-cliente.py                                   # ok do cliente (ou da equipe por ele) antes de publicar
+python3 scripts/teste-material.py                                  # material do post, dia de gravação e logo como foto de perfil
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 ```

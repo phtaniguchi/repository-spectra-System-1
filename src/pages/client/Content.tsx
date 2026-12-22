@@ -7,7 +7,8 @@ import { useFila } from "@/lib/hooks";
 import { podeEnviar, SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addMonths, fmtDay, MESES, thisMonth, today, weeksOfMonth } from "@/lib/format";
 import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Doc, type EtapaKey, type Post } from "@/lib/types";
-import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
+import { ROTULO_CLIENTE, useSituacaoCliente, type SituacaoCliente } from "@/lib/cliente";
+import ListaGravacao from "@/components/ListaGravacao";
 import PostEditor from "@/components/PostEditor";
 import { capaDoPost, Selo } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
@@ -40,15 +41,15 @@ export default function Content() {
   const [sp, setSp] = useSearchParams();
   const { posts, cartoes, demandas } = useFila(c.id);
   const sits = useMemo(() => new Map(posts.map((p) => [p.id, situacoes(p, p.id, cartoes, demandas)])), [posts, cartoes, demandas]);
-  const { respostas } = useRespostas(c.id);
-  const cliDe = (p: Doc<Post>) => situacaoCliente(p, respostas.get(p.id));
+  const { situacao: sitCliente } = useSituacaoCliente(c.id);
+  const cliDe = (p: Doc<Post>) => sitCliente(p, p.id);
   const sitDe = (p: Doc<Post>) => situacaoGeral(sits.get(p.id)!);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", c.id]]);
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
   const [fmt, setFmt] = useState(""); const [rede, setRede] = useState(""); const [tag, setTag] = useState(""); const [q, setQ] = useState("");
-  const [view, setView] = useState<"semanal" | "mensal" | "feed" | "lote">("semanal");
+  const [view, setView] = useState<"semanal" | "mensal" | "feed" | "gravacao" | "lote">("semanal");
   const [sel, setSel] = useState<string[]>([]);
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
@@ -110,7 +111,7 @@ export default function Content() {
           <select className="sel" style={{ width: 150 }} aria-label="Filtrar tag" value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Todas as tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
           <input className="in" style={{ flex: "1 1 180px", width: "auto" }} aria-label="Buscar conteúdo" placeholder="Buscar tema ou roteiro…" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn" onClick={exportar}><Download size={16} />Exportar calendário</button>
-          <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "semanal", n: "Semanal" }, { k: "mensal", n: "Mensal" }, { k: "feed", n: "Feed" }, { k: "lote", n: "Em lote" }]} />
+          <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "semanal", n: "Semanal" }, { k: "mensal", n: "Mensal" }, { k: "feed", n: "Feed" }, { k: "gravacao", n: "Gravação" }, { k: "lote", n: "Em lote" }]} />
         </div>
       </section>
 
@@ -147,6 +148,8 @@ export default function Content() {
         })}</div>
         <span className="small muted">Prévia do perfil como o seguidor verá.</span>
       </section>}
+
+      {view === "gravacao" && <ListaGravacao posts={posts} onAbrir={setEdit} />}
 
       {view === "lote" && <section className="card">
         <div className="row"><label className="row"><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>

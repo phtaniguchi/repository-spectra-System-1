@@ -49,6 +49,8 @@ export default function ClientModal({ cliente, onClose }: { cliente?: Doc<Client
           <Field label="E-mail"><input className="in" type="email" value={d.email ?? ""} onChange={(e) => set("email", e.target.value)} /></Field>
           <Field label="Mensalidade (R$)" hint="Usada no cálculo de margem."><input className="in" type="number" min={0} value={d.meta?.mensalidade ?? ""} onChange={(e) => set("meta", { ...d.meta, mensalidade: Number(e.target.value) || 0 })} /></Field>
         </div>
+        <Field label="Quem dá o ok final nos posts" hint={d.quemAprova === "equipe" ? "Depois de aprovado por vocês, o post já pode ser publicado. O cliente ainda vê tudo no portal." : "O post espera o ok do cliente no portal. Se ele não responder, vocês podem liberar cada post."}>
+          <select className="sel" value={d.quemAprova ?? "cliente"} onChange={(e) => set("quemAprova", e.target.value as Cliente["quemAprova"])}><option value="cliente">O cliente aprova no portal</option><option value="equipe">A equipe aprova por ele</option></select></Field>
         <Field label="Cor do espaço">
           <div className="row" style={{ gap: 6 }}>
             <input type="color" aria-label="Cor do espaço" value={d.cor ?? "#9372d4"} onChange={(e) => set("cor", e.target.value)} style={{ width: 44, height: 36, border: 0, background: "none" }} />

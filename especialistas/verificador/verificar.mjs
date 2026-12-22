@@ -5,6 +5,7 @@
 // Sem dependências: só Node 18+ e o Claude Code instalado.
 
 import { spawn, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -12,9 +13,10 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSAO = "1.8.0";
+const VERSAO = "1.9.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
+const GRAVACOES_DIR = join(HOME, "Gravações");
 const LOG = join(HOME, "logs", "verificador.log");
 const TRAVA = join(HOME, ".verificando");
 const SUPA_URL = process.env.SPECTRA_SUPABASE_URL ?? "https://lqlnsbnafbccyesdaqhj.supabase.co";
@@ -752,6 +754,34 @@ async function atenderPedido(chave, bin, d, chrome, arquivos) {
   return "ok";
 }
 
+// ---------- pastas de gravação (uma por Reels com roteiro aprovado) ----------
+/** Nome seguro para pasta: sem barras, dois-pontos, controles nem ponto no começo. */
+const nomePasta = (t, max) => String(t ?? "").normalize("NFC").replace(/[\/\\:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").replace(/^[.\s]+/, "").slice(0, max).replace(/[.\s]+$/, "");
+const VIDEO = /\.(mp4|mov|m4v|avi|mkv|mts|webm)$/i;
+
+/**
+ * Cria a pasta de cada vídeo a gravar, com o roteiro dentro, e conta os vídeos que já estão lá.
+ * O código no fim do nome liga a pasta ao post: mudar título ou data no portal não cria outra. Nunca apaga nem move nada.
+ */
+export function prepararGravacoes(posts, raiz = GRAVACOES_DIR) {
+  const info = {};
+  for (const p of posts) {
+    try {
+      const codigo = createHash("sha1").update(String(p.id)).digest("hex").slice(0, 6);
+      const doCliente = join(raiz, nomePasta(p.cliente, 60) || "Cliente");
+      mkdirSync(doCliente, { recursive: true });
+      const nome = readdirSync(doCliente).find((n) => n.endsWith(`(${codigo})`)) ?? `${[nomePasta(p.data, 10), nomePasta(p.titulo, 60) || "Sem título"].filter(Boolean).join(" ")} (${codigo})`;
+      const pasta = join(doCliente, nome);
+      mkdirSync(pasta, { recursive: true });
+      const texto = [p.titulo, p.data && `Vai ao ar em ${String(p.data).split("-").reverse().join("/")}`, `ROTEIRO\n\n${p.roteiro ?? ""}`, p.direcao && `COMO GRAVAR\n\n${p.direcao}`, p.edicao && `EDIÇÃO\n\n${p.edicao}`].filter(Boolean).join("\n\n") + "\n";
+      const arq = join(pasta, "Roteiro.txt");
+      if (!existsSync(arq) || readFileSync(arq, "utf8") !== texto) writeFileSync(arq, texto);
+      info[p.id] = { pasta: pasta.replace(homedir(), "~"), videos: readdirSync(pasta).filter((n) => !n.startsWith(".") && VIDEO.test(n)).length };
+    } catch (e) { log(`pasta de gravação falhou (${p.id}): ${e?.message ?? e}`); }
+  }
+  return info;
+}
+
 // ---------- rodada ----------
 async function main() {
   if (!pegarTrava()) { log("rodada anterior ainda trabalhando; pulei"); return; }
@@ -761,7 +791,8 @@ async function main() {
     const bin = acharClaude();
     const chrome = acharChrome();
     const prontos = bin ? PRONTOS.filter((a) => existsSync(join(pastaDe(a), "CLAUDE.md")) && (a !== "designer" || chrome)) : [];
-    await rpc("especialista_batimento", { p_chave: chave, p_info: { especialistas: prontos, versao: VERSAO, aprendizados: aprendizadosRecentes(prontos.filter((a) => a !== "qa")), ...(bin ? {} : { aviso: "Claude Code não encontrado" }) } });
+    const gravacoes = prepararGravacoes((await rpcOpcional("especialista_gravacoes", { p_chave: chave }).catch((e) => { log("gravações:", e.message); return null; })) ?? []);
+    await rpc("especialista_batimento", { p_chave: chave, p_info: { especialistas: prontos, versao: VERSAO, gravacoes, aprendizados: aprendizadosRecentes(prontos.filter((a) => a !== "qa")), ...(bin ? {} : { aviso: "Claude Code não encontrado" }) } });
     if (!bin || !prontos.length) { log(bin ? "nenhum especialista instalado" : "Claude Code não encontrado"); return; }
     await aplicarPropostas(chave, prontos);
     let cota = false;

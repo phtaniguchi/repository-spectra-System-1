@@ -1,17 +1,23 @@
--- O cliente também aprova, pelo portal, antes de um post ser publicado.
--- Ordem: a equipe aprova as 5 etapas → o cliente aprova no portal → "Publicar nas redes" libera.
--- A resposta do cliente fica numa tabela que a equipe só lê: ninguém consegue aprovar no lugar dele pelas telas.
--- A aprovação vale só para a versão que ele viu (legenda, mídias, capa, canal e formato). Mudou, precisa aprovar de novo.
+-- Aprovação do cliente pelo portal, com escolha por cliente (22/12/2026).
+-- Ordem: a equipe aprova as 5 etapas (sempre) → o cliente aprova no portal → "Publicar nas redes" libera.
+-- Nem todo cliente entra para aprovar, então há duas saídas:
+--   1. Em cada cliente, clientes.data.quemAprova = 'equipe' dispensa o ok dele (o padrão é 'cliente').
+--   2. cliente_liberar(post): a equipe libera um post só, quando o cliente não responde. Fica registrado quem liberou.
+-- A resposta fica numa tabela que a equipe só lê: as telas nunca registram um ok como se fosse do cliente.
+-- O ok (do cliente ou da equipe) vale só para a versão vista: legenda, mídias, capa, canal e formato. Mudou, precisa de novo.
+-- Também cria especialista_gravacoes: a lista de vídeos a gravar, para o Mac criar uma pasta por post.
 -- Para desfazer: recriar portal_dados (20261210034457), portal_responder (base) e publicacao_pedir (20261221223413)
--- e remover o gatilho cliente_versao em posts, as funções _cliente_versao e _cliente_aprovou e a tabela post_cliente.
+-- e remover o gatilho cliente_versao em posts, as funções _cliente_versao, _cliente_aprovou, cliente_liberar e
+-- especialista_gravacoes e a tabela post_cliente.
 
 create table if not exists public.post_cliente (
   post_id text primary key references public.posts(id) on delete cascade,
   cliente_id text not null references public.clientes(id) on delete cascade,
-  status text not null check (status in ('aprovado', 'ajuste', 'vencida')),   -- vencida = aprovou, mas o post mudou depois
+  status text not null check (status in ('aprovado', 'equipe', 'ajuste', 'vencida')),   -- equipe = liberado sem o cliente; vencida = tinha ok, mas o post mudou depois
   assinatura text not null,
   etapas text[],                -- o que o cliente quer mudar
   nota text,
+  por uuid references public.profiles(id) on delete set null,   -- quem liberou, quando foi a equipe
   em timestamptz not null default now()
 );
 create index if not exists post_cliente_cliente_idx on public.post_cliente (cliente_id);
@@ -26,15 +32,36 @@ end $$;
 
 create or replace function public._cliente_aprovou(p_post text, d jsonb)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.post_cliente c where c.post_id = p_post and c.status = 'aprovado' and c.assinatura = public._post_assinatura(d));
+  select exists (select 1 from public.clientes c where c.id = d->>'clienteId' and c.data->>'quemAprova' = 'equipe')
+      or exists (select 1 from public.post_cliente c where c.post_id = p_post and c.status in ('aprovado', 'equipe') and c.assinatura = public._post_assinatura(d));
 $$;
+
+-- A equipe libera um post sem esperar o cliente. As 5 etapas continuam obrigatórias.
+create or replace function public.cliente_liberar(p_post text)
+returns void language plpgsql security definer set search_path = public as $$
+declare p record;
+begin
+  if not public.acesso('clientes', true) then raise exception 'sem_permissao'; end if;
+  select id, cliente_id, data into p from public.posts where id = p_post for update;
+  if p.id is null then raise exception 'post não encontrado'; end if;
+  if not public._post_aprovado(p.data) then raise exception 'aprove as 5 etapas do post antes de liberar'; end if;
+  if public._cliente_aprovou(p.id, p.data) then return; end if;
+  insert into public.post_cliente as r (post_id, cliente_id, status, assinatura, etapas, nota, por, em)
+    values (p.id, p.cliente_id, 'equipe', public._post_assinatura(p.data), null, null, auth.uid(), now())
+    on conflict (post_id) do update set status = 'equipe', assinatura = excluded.assinatura, etapas = null, nota = null, por = excluded.por, em = now();
+  insert into public.atividades(id, data) values (replace(gen_random_uuid()::text,'-',''), jsonb_build_object('oppId', null, 'clienteId', p.cliente_id,
+    'nome', (select data->>'nome' from public.clientes where id = p.cliente_id), 'tipo', 'portal', 'texto', 'equipe liberou um conteúdo sem esperar o cliente',
+    'por', auth.uid(), 'em', to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
+end $$;
+revoke all on function public.cliente_liberar(text) from public, anon;
+grant execute on function public.cliente_liberar(text) to authenticated;
 
 -- O post mudou depois do ok do cliente: o ok deixa de valer.
 create or replace function public._cliente_versao()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if public._post_assinatura(new.data) is distinct from public._post_assinatura(old.data) then
-    update public.post_cliente set status = 'vencida' where post_id = new.id and status = 'aprovado' and assinatura <> public._post_assinatura(new.data);
+    update public.post_cliente set status = 'vencida' where post_id = new.id and status in ('aprovado', 'equipe') and assinatura <> public._post_assinatura(new.data);
   end if;
   return new;
 end $$;
@@ -90,12 +117,12 @@ begin
     if saiu then raise exception 'este conteúdo já foi publicado'; end if;
     if not pronto then raise exception 'a equipe está ajustando este conteúdo; a nova versão aparece aqui quando ficar pronta'; end if;
     if p_versao is distinct from ver then raise exception 'este conteúdo mudou enquanto você olhava; atualize a página para ver a versão nova'; end if;
-    if public._cliente_aprovou(p.id, p.data) then raise exception 'você já aprovou este conteúdo; se precisar mudar algo, fale com a equipe'; end if;
+    if public._cliente_aprovou(p.id, p.data) then raise exception 'este conteúdo já está aprovado; se precisar mudar algo, fale com a equipe'; end if;
   end if;
 
   if p_acao = 'aprovar' then
     insert into public.post_cliente as r (post_id, cliente_id, status, assinatura, etapas, nota, em) values (p.id, cid, 'aprovado', ver, null, nota, now())
-      on conflict (post_id) do update set status = 'aprovado', assinatura = excluded.assinatura, etapas = null, nota = excluded.nota, em = now();
+      on conflict (post_id) do update set status = 'aprovado', assinatura = excluded.assinatura, etapas = null, nota = excluded.nota, por = null, em = now();
   elsif p_acao = 'ajuste' then
     if nota is null then raise exception 'conte o que precisa mudar'; end if;
     select array_agg(e) into ks from unnest(array['tema','roteiro','direcao','midia','legenda']) e where e = any(p_etapas);
@@ -103,7 +130,7 @@ begin
     et := p.data->'etapas';
     foreach k in array ks loop et := jsonb_set(et, array[k,'status'], '"Em aprovação"', true); end loop;
     insert into public.post_cliente as r (post_id, cliente_id, status, assinatura, etapas, nota, em) values (p.id, cid, 'ajuste', ver, ks, nota, now())
-      on conflict (post_id) do update set status = 'ajuste', assinatura = excluded.assinatura, etapas = excluded.etapas, nota = excluded.nota, em = now();
+      on conflict (post_id) do update set status = 'ajuste', assinatura = excluded.assinatura, etapas = excluded.etapas, nota = excluded.nota, por = null, em = now();
     -- status 'Ajuste' aciona a automação de ajuste do portal, que só sabe refazer textos.
     update public.posts set data = data || jsonb_build_object('etapas', et, 'status', case when ks = array['midia'] then 'Em aprovação' else 'Ajuste' end, 'atualizadoEm', agora), atualizado_em = now() where id = p.id;
   end if;
@@ -131,7 +158,7 @@ begin
   select id, cliente_id, data into p from public.posts where id = p_post for update;
   if p.id is null then raise exception 'post não encontrado'; end if;
   if not public._post_aprovado(p.data) then raise exception 'aprove as 5 etapas do post antes de publicar'; end if;
-  if not public._cliente_aprovou(p.id, p.data) then raise exception 'o cliente ainda não aprovou esta versão no portal'; end if;
+  if not public._cliente_aprovou(p.id, p.data) then raise exception 'falta o ok do cliente nesta versão; ele aprova no portal, ou a equipe libera pelo post'; end if;
   if coalesce(cardinality(p_conexoes), 0) = 0 then raise exception 'escolha pelo menos uma conta'; end if;
   if p_quando is not null and p_quando < now() - interval '5 minutes' then raise exception 'o horário escolhido já passou'; end if;
   if p_quando is not null and p_quando > now() + interval '180 days' then raise exception 'o horário escolhido está longe demais'; end if;
@@ -184,3 +211,21 @@ begin
   update public.posts set data = data || '{"publicacao":"Programação automática"}'::jsonb, atualizado_em = now() where id = p.id;
   return g;
 end $$;
+
+-- Vídeos a gravar: Reels com roteiro aprovado e mídia em aberto. O Mac cria uma pasta para cada um, onde ficam os brutos.
+create or replace function public.especialista_gravacoes(p_chave text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform public._especialista_chave(p_chave);
+  return coalesce((select jsonb_agg(x.j) from (
+    select jsonb_build_object('id', p.id, 'cliente', c.data->>'nome', 'titulo', p.data->>'titulo', 'data', p.data->>'data',
+             'roteiro', p.data->'etapas'->'roteiro'->>'texto', 'direcao', p.data->'etapas'->'direcao'->>'texto', 'edicao', p.data->'etapas'->'direcao'->>'edicao') j
+      from public.posts p join public.clientes c on c.id = p.cliente_id
+     where p.data->>'formato' = 'Reels' and p.data->'etapas'->'roteiro'->>'status' = 'Aprovado'
+       and coalesce(p.data->'etapas'->'midia'->>'status', '') <> 'Aprovado' and coalesce(p.data->>'publicacao', '') <> 'Publicado'
+       and coalesce(p.data->>'data', '9999') >= to_char(now() - interval '60 days', 'YYYY-MM-DD')
+       and not coalesce((c.data->>'excluido')::boolean, false)
+     order by p.data->>'data' limit 200) x), '[]'::jsonb);
+end $$;
+revoke all on function public.especialista_gravacoes(text) from public;
+grant execute on function public.especialista_gravacoes(text) to anon, authenticated;

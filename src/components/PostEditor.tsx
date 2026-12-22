@@ -8,8 +8,11 @@ import { useClientes, useFila } from "@/lib/hooks";
 import { podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
-import { ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/lib/cliente";
+import { ROTULO_CLIENTE, useSituacaoCliente } from "@/lib/cliente";
+import { LIMITES, passaDoLimite } from "@/lib/anexos";
+import LiberarPost from "./LiberarPost";
 import LinkPortal from "./LinkPortal";
+import MaterialPost from "./MaterialPost";
 import DirectorRequest from "./DirectorRequest";
 import PublicarPost from "./PublicarPost";
 import { CartoesEtapa, Previa, Selo } from "./PostVisual";
@@ -48,9 +51,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const vivo = posts.find((x) => x.id === id);
   const situacao = situacoes(vivo ?? p, id, cartoes, demandas);
   const geral = situacaoGeral(situacao);
-  const { respostas } = useRespostas(p.clienteId);
+  const { respostas, situacao: sitCliente } = useSituacaoCliente(p.clienteId);
   const resposta = id ? respostas.get(id) : undefined;
-  const doCliente = situacaoCliente(vivo ?? p, resposta);
+  const doCliente = sitCliente(vivo ?? p, id);
   const mudou = (k: EtapaKey) => retrato(p, k) !== retrato(base.current, k);
   const programado = (vivo ?? p).publicacao === "Programação automática";
   const [etapa, setEtapa] = useState<EtapaKey>("tema");
@@ -103,7 +106,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     try {
       const novos = [];
       for (const f of Array.from(files)) {
-        if (f.size > (f.type.startsWith("video") ? 100e6 : 25e6)) { toast(`${f.name} passa do limite.`); continue; }
+        const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; }
         const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo });
         await saveDoc<Arquivo>("arquivos", { clienteId: p.clienteId, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "Usados", assetId: u.id, em: new Date().toISOString() });
       }
@@ -151,8 +154,8 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       {programado && <div className="faixa"><Lock size={14} aria-hidden="true" /><span className="grow">A caminho das redes. Para mudar a data, cancele antes esta programação.</span><button className="btn sm" onClick={() => id && setPublicar({ id })}>Ver ou cancelar</button></div>}
       {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações.</span><Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
       {!programado && doCliente === "ajuste" && resposta?.nota && <div className="faixa warn"><MessageCircle size={14} aria-hidden="true" /><span>O cliente pediu: “{resposta.nota}”</span></div>}
-      {!programado && doCliente === "esperando" && <div className="faixa warn"><span className="grow">{resposta?.status === "vencida" ? "O post mudou depois do ok do cliente. Ele precisa aprovar a versão nova no portal." : "A equipe aprovou. Falta o cliente aprovar no portal para liberar a publicação."}</span><LinkPortal clienteId={p.clienteId} /></div>}
-      {!programado && doCliente === "aprovou" && <div className="faixa ok">Aprovado pela equipe e pelo cliente. <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
+      {!programado && doCliente === "esperando" && <div className="faixa warn"><span className="grow">{resposta?.status === "vencida" ? "O post mudou depois do último ok. O cliente precisa aprovar a versão nova no portal, ou vocês liberam." : "A equipe aprovou. Falta o ok do cliente no portal. Se ele não responder, vocês podem liberar."}</span><LinkPortal clienteId={p.clienteId} />{id && <LiberarPost postId={id} titulo={p.titulo} />}</div>}
+      {!programado && (doCliente === "aprovou" || doCliente === "liberado" || doCliente === "equipe") && <div className="faixa ok">{doCliente === "aprovou" ? "Aprovado pela equipe e pelo cliente." : doCliente === "liberado" ? "Aprovado e liberado pela equipe, sem esperar o cliente." : "Aprovado. Neste cliente, a equipe decide sozinha."} <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
 
       <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>
@@ -186,9 +189,10 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
                   <button className="btn sm icon" aria-label="Usar como capa" onClick={() => setE("midia", { capaId: m.id })}>★</button>
                   <button className="btn sm icon" aria-label="Remover mídia" onClick={() => setE("midia", { itens: p.etapas.midia.itens.filter((_, j) => j !== i) })}><X size={12} /></button></div>
               </div>))}</div>
-            <label className="empty" style={{ cursor: "pointer" }}><Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>Imagens até 25 MB e vídeos até 100 MB por arquivo.<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => addMidia(e.target.files)} /></label>
-            {!!biblioteca.length && <div className="col"><b className="small">Ou escolha da biblioteca do cliente</b><div className="row">{biblioteca.filter((a) => a.assetId).slice(0, 12).map((a) => (
+            <label className="empty" style={{ cursor: "pointer" }}><Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{LIMITES}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => addMidia(e.target.files)} /></label>
+            {!!biblioteca.length && <div className="col"><b className="small">Ou escolha da biblioteca do cliente</b><div className="row">{biblioteca.filter((a) => a.assetId && (!a.postId || a.postId !== id)).slice(0, 12).map((a) => (
               <button key={a.id} className="btn sm" onClick={() => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })}>{a.nome}</button>))}</div></div>}
+            <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro } } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
           </>}
           {etapa === "legenda" && <Editor label="Legenda" value={p.etapas.legenda.texto} onChange={(v) => setE("legenda", { texto: v })} ph="Escreva a legenda completa, mensagem principal e chamada para ação…" />}
         </div>
@@ -232,7 +236,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         {id && <button className="btn icon danger" aria-label="Excluir conteúdo" title="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} /></button>}
         <span className="grow" />
         <button className="btn" onClick={() => salvar(false, true)} disabled={!id && !p.etapas.tema.texto.trim()} title="Manda para a aba Aprovações as etapas prontas que ainda não foram">Enviar para aprovação</button>
-        <button className="btn" onClick={() => abrirPublicar()} disabled={!id} title={id ? "Instagram e Facebook, depois do ok do cliente, da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
+        <button className="btn" onClick={() => abrirPublicar()} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
         <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
         {onNext && id && <button className="btn icon" aria-label="Salvar e abrir o próximo conteúdo" title="Salvar e abrir o próximo conteúdo" onClick={async () => { if (await salvar(false)) onNext(); }}><ChevronRight size={18} /></button>}
       </footer>

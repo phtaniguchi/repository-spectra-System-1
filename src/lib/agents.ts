@@ -3,7 +3,7 @@ import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
 import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
-import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type MidiaItem, type PedidoVideo, type Post } from "./types";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Cliente, type KitVisual, type MidiaItem, type PedidoVideo, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -103,6 +103,7 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
     if (out.logo_id && !atual?.logoId) patch.logoId = out.logo_id;
     if (atual) await patchDoc<KitVisual>("kits_visuais", atual.id, patch);
     else await saveDoc<KitVisual>("kits_visuais", { clienteId: cid, ...patch }, `${cid}-kit`);
+    if (patch.logoId && !/\.pdf$/i.test(patch.logoId)) { await patchDoc<Cliente>("clientes", cid, { fotoId: patch.logoId }); done.push("logo na foto de perfil"); }
     done.push(`kit visual preenchido (${Object.keys(patch).length} campo(s))`);
     if (out.artes?.length) {
       for (const arte of out.artes) await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: `${arte.nome}.png`, tipo: "image/png", pasta: "Marca", assetId: arte.id, em: new Date().toISOString() });

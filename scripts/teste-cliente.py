@@ -1,4 +1,4 @@
-"""Aprovação do cliente antes de publicar, com dados simulados (nada toca a produção). Rode com o vite preview na porta 4173."""
+"""Aprovação do cliente (ou da equipe por ele) antes de publicar, com dados simulados (nada toca a produção). Rode com o vite preview na porta 4173."""
 import sys, os
 sys.argv=["x","/__none__"]
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-telas.py")).read().split("with sync_playwright() as p:")[0]
@@ -21,9 +21,17 @@ with sync_playwright() as p:
     # equipe aprovou, cliente não: aparece em "Esperando o cliente", e não publica
     resposta(None); ir("/aprovacoes"); s=pg.locator("section",has_text="Esperando o cliente"); assert "Post pronto p2" in s.inner_text(); pg.screenshot(path="/tmp/shots/cli-fila.png",full_page=True)
     s.get_by_role("button",name="Copiar link do portal").first.click(); pg.wait_for_timeout(300); assert pg.evaluate("navigator.clipboard.readText()").endswith("/p/tok")
-    d=publicar(); assert "Aprovação do cliente no portal" in d.inner_text() and envia(d).is_disabled(); pg.screenshot(path="/tmp/shots/cli-publicar.png")
-    resposta("vencida"); ir("/clientes/c1/conteudo?post=p2"); assert "mudou depois do ok do cliente" in pg.inner_text("body"); d=publicar(); assert envia(d).is_disabled()
+    d=publicar(); assert "Ok do cliente no portal" in d.inner_text() and envia(d).is_disabled(); pg.screenshot(path="/tmp/shots/cli-publicar.png")
+    resposta("vencida"); ir("/clientes/c1/conteudo?post=p2"); assert "mudou depois do último ok" in pg.inner_text("body"); d=publicar(); assert envia(d).is_disabled()
     resposta("aprovado"); ir("/clientes/c1/conteudo?post=p2"); assert "Aprovado pela equipe e pelo cliente" in pg.inner_text("body"); pg.screenshot(path="/tmp/shots/cli-post.png"); d=publicar(); assert not envia(d).is_disabled()
+    # a equipe libera um post só, sem o cliente
+    resposta(None); ir("/aprovacoes"); s=pg.locator("section",has_text="Esperando o cliente"); s.get_by_role("button",name="Liberar sem o cliente").first.click(); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/shots/cli-liberar.png"); pg.get_by_role("button",name="Liberar",exact=True).click(); pg.wait_for_timeout(400)
+    assert [json.loads(c) for u,c in CHAMADAS if "cliente_liberar" in u][-1]["p_post"] in ("p2","p3")
+    resposta("equipe"); ir("/clientes/c1/conteudo?post=p2"); assert "liberado pela equipe, sem esperar" in pg.inner_text("body"); d=publicar(); assert not envia(d).is_disabled()
+    # cliente que deixa na mão da equipe: nada espera por ele
+    resposta(None); cli["data"]["quemAprova"]="equipe"; ir("/aprovacoes"); assert "Esperando o cliente" not in pg.inner_text("body"); ir("/clientes/c1/conteudo?post=p2"); assert "a equipe decide sozinha" in pg.inner_text("body"); pg.screenshot(path="/tmp/shots/cli-equipe.png"); d=publicar(); assert not envia(d).is_disabled()
+    ir("/clientes/c1"); pg.get_by_role("button",name="Editar cliente").click(); x=pg.get_by_label("Quem dá o ok final nos posts"); assert x.input_value()=="equipe"; x.select_option("cliente"); pg.screenshot(path="/tmp/shots/cli-escolha.png"); pg.get_by_role("button",name="Salvar cliente").click(); pg.wait_for_timeout(400)
+    assert [json.loads(c) for u,c in CHAMADAS if "merge_doc" in u][-1]["p_patch"]["quemAprova"]=="cliente"; del cli["data"]["quemAprova"]
     # ajuste do cliente volta para a fila com o recado, já escrito no pedido ao agente
     resposta("ajuste",etapas=["midia"],nota="Troca a cor do fundo"); x=[r for r in TAB["posts"] if r["id"]=="p2"][0]; x["data"]["etapas"]["midia"]["status"]="Em aprovação"
     ir("/aprovacoes"); assert "Cliente pediu ajuste" in pg.inner_text("body"); ir("/aprovacoes?post=p2"); d=pg.get_by_role("dialog"); assert "Troca a cor do fundo" in d.inner_text() and "Devolvida pelo cliente" in d.inner_text(); d.get_by_role("button",name="Pedir ajuste",exact=True).click(); assert d.locator("textarea").input_value()=="Troca a cor do fundo"; pg.screenshot(path="/tmp/shots/cli-ajuste.png")

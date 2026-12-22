@@ -5,6 +5,12 @@ import type { MidiaItem } from "./types";
 
 /** Limite por arquivo do plano atual do Supabase (grátis). No plano Pro dá para aumentar. */
 export const MAX_MB = 50;
+/** Limites das telas de arquivos, com o texto que aparece nelas. */
+export const LIMITES = `Imagens e documentos até 25 MB e vídeos até ${MAX_MB} MB por arquivo.`;
+export function passaDoLimite(f: File): string | null {
+  const max = f.type.startsWith("video") ? MAX_MB : 25;
+  return f.size > max * 1024 * 1024 ? `${f.name} passa de ${max} MB, o limite por arquivo.` : null;
+}
 export const MAX_ANEXOS = 5;
 export const ACEITA = "video/*,image/*,audio/*,application/pdf,.mov,.mp4,.m4a,.heic,.pdf";
 

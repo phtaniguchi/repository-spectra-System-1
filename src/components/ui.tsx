@@ -81,7 +81,7 @@ export function Ring({ pct, size = 96, label, color = "var(--violet)" }: { pct: 
 export function Avatar({ name, color = "var(--violet)", photo, size = 32, square }: { name?: string; color?: string | null; photo?: string | null; size?: number; square?: boolean }) {
   return (
     <span className="avatar" style={{ width: size, height: size, background: color ?? "var(--violet)", borderRadius: square ? size * 0.28 : "50%", fontSize: Math.max(10, size * 0.34) }} aria-hidden="true">
-      {photo ? <img src={blobUrl(photo)} alt="" /> : initials(name)}
+      {photo ? <img src={blobUrl(photo)} alt="" onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth > i.naturalHeight * 1.3) { i.style.objectFit = "contain"; i.style.background = "#fff"; } }} /> : initials(name)}
     </span>
   );
 }

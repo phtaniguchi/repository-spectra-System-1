@@ -71,6 +71,8 @@ export interface Cliente {
   areaArquivada?: boolean;
   portalToken?: string;
   portalAtivo?: boolean;
+  /** Quem dá o ok final nos posts. Sem escolha, o cliente aprova no portal. */
+  quemAprova?: "cliente" | "equipe";
   meta?: { metaLeadsMes?: number; mensalidade?: number };
   atualizadoEm?: string;
 }
@@ -187,6 +189,8 @@ export interface Arquivo {
   assetId?: string;
   url?: string;
   captacaoId?: string;
+  /** Material de um post (fotos e trechos para a criação). */
+  postId?: string | null;
 }
 
 export interface Mensagem { clienteId: string; texto: string; por: string; porNome?: string; em: string; postId?: string }
@@ -355,7 +359,7 @@ export interface Demanda {
 }
 export interface Batimento {
   chave_id: string; nome: string; visto_em: string;
-  info: { especialistas?: string[]; aprendizados?: Record<string, { total: number; ultimos: string[] }>; [k: string]: unknown };
+  info: { especialistas?: string[]; aprendizados?: Record<string, { total: number; ultimos: string[] }>; gravacoes?: Record<string, { pasta: string; videos: number }>; [k: string]: unknown };
 }
 /** Mudança de habilidade proposta por um especialista; só o administrador aprova. */
 export interface PropostaHabilidade {
