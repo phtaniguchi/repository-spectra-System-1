@@ -194,3 +194,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 1000px) { .post-corpo, .post-corpo.com-painel { grid-template-columns: 1fr; } .previa { max-width: 320px; margin: 0 auto; } }
 @media (max-width: 700px) { .etapas { display: flex; overflow-x: auto; padding: 3px; } .etapa { flex: 0 0 118px; } .post-corpo, .post-topo, .post-pe { padding: 14px; } .post-pe { position: static; } .post-topo > .grow { flex-basis: 130px !important; } .post-topo > .pilula-data, .post-topo > .pill { order: 5; } .previa { max-width: 210px; } }
 @media (prefers-reduced-motion: reduce) { .etapa, .cartao-post, .festa .etapa-ic { transition: none; animation: none; } }
+
+/* Barra do Diretor no Quartel-general (sobre fundo escuro) */
+.diretor-barra { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.diretor-conversa { display: flex; flex-direction: column; gap: 8px; }
+.diretor-conversa p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.diretor-conversa .voce { max-width: 720px; color: var(--on-dark-2); white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.diretor-conversa .ele { max-width: 720px; color: var(--on-dark); }
+.diretor-conversa a, .diretor-conversa .link { color: #c3aef7; background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.diretor-campo { display: flex; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
+.diretor-campo:focus-within { box-shadow: 0 0 0 3px var(--violet); }
+.diretor-campo textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; resize: none; padding: 11px 10px; font-size: 16px; line-height: 22px; }
+.diretor-campo textarea::placeholder { color: var(--muted); }
+/* No celular a barra vem antes do nível, e o botão fica só com o ícone (o texto continua para leitores de tela). */
+@media (max-width: 700px) { .heroi-nivel { order: 1; } .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

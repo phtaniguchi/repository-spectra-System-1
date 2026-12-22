@@ -1,0 +1,68 @@
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Send } from "lucide-react";
+import { recarregar, useRows } from "@/lib/db";
+import { useAuth } from "@/lib/auth";
+import { useMacs } from "@/lib/especialistas";
+import { DIRETOR, avisoDeEnvio, pedirAoDiretor, responderAoDiretor, saidaDoDiretor } from "@/lib/diretor";
+import type { Demanda } from "@/lib/types";
+import { errMsg, useToast } from "./ui";
+
+const DIA = 24 * 60 * 60 * 1000;
+
+/** O que o Diretor responde sobre o pedido, em uma frase. */
+function fala(d: Demanda, ligado: boolean) {
+  const s = saidaDoDiretor(d);
+  if (d.status === "aguardando_resposta") return s.pergunta ?? "Preciso de mais uma informação.";
+  if (d.status === "entregue") return [s.resumo, s.aviso].filter(Boolean).join(" ") || "Pedido repassado.";
+  if (d.status === "em_producao") return "Estou lendo o seu pedido.";
+  if (d.status === "erro") return "Não consegui distribuir este pedido. Abra os pedidos para tentar de novo.";
+  if (d.status === "aguardando_cota") return "A assinatura do Claude chegou ao limite. Tento de novo em 1 hora.";
+  return ligado ? "Recebi. Repasso em até 5 minutos." : "Pedido guardado. Repasso quando o Mac do Pedro ligar.";
+}
+
+/** Barra de conversa do Quartel-general: escreve, envia e vê a resposta do Diretor ali mesmo. */
+export default function DirectorBar() {
+  const toast = useToast();
+  const { me } = useAuth();
+  const { online, prontos } = useMacs();
+  const { rows } = useRows<Demanda>("demandas", (q) => q.select("*").eq("agente_id", DIRETOR).eq("criado_por", me?.id ?? "").neq("status", "cancelada").order("criado_em", { ascending: false }).limit(20), [me?.id]);
+  const [texto, setTexto] = useState("");
+  const [novo, setNovo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const ligado = online.length > 0 && prontos.has(DIRETOR);
+  // Pergunta aberta vem primeiro; sem pergunta, o último pedido do dia.
+  const ultimo = rows.find((d) => d.status === "aguardando_resposta") ?? rows.find((d) => Date.now() - new Date(d.criado_em).getTime() < DIA);
+  const respondendo = !novo && ultimo?.status === "aguardando_resposta";
+
+  const enviar = async () => {
+    if (!texto.trim() || busy) return;
+    setBusy(true);
+    try {
+      if (respondendo && ultimo) { await responderAoDiretor(ultimo, texto); toast("Resposta enviada ao Diretor."); }
+      else { await pedirAoDiretor({ texto, clienteId: null }); toast(avisoDeEnvio(ligado)); }
+      recarregar("demandas");
+      setTexto(""); setNovo(false);
+      if (campo.current) campo.current.style.height = "";
+    } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <section className="diretor-barra" aria-label="Conversa com o Diretor">
+      {ultimo && <div className="diretor-conversa" aria-live="polite">
+        <p className="voce"><b>Você:</b> {ultimo.instrucoes}</p>
+        <p className="ele"><b>Diretor:</b> {fala(ultimo, ligado)}</p>
+        <div className="row small" style={{ gap: 14 }}><Link to="/agentes/especialistas">Ver pedidos</Link>
+          {ultimo.status === "aguardando_resposta" && <button type="button" className="link" onClick={() => { setNovo(!novo); campo.current?.focus(); }}>{novo ? "Responder à pergunta" : "Fazer outro pedido"}</button>}</div>
+      </div>}
+      <form className="diretor-campo" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+        <textarea ref={campo} rows={1} value={texto} aria-label={respondendo ? "Sua resposta ao Diretor" : "Pedido ao Diretor"}
+          placeholder={respondendo ? "Escreva a resposta" : "Peça algo ao Diretor"}
+          onChange={(e) => { setTexto(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(); } }} />
+        <button className="btn primary" disabled={busy || !texto.trim()}><Send size={16} /><span>{busy ? "Enviando…" : respondendo ? "Responder" : "Enviar"}</span></button>
+      </form>
+    </section>
+  );
+}

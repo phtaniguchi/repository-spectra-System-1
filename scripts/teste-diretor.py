@@ -26,6 +26,14 @@ with sync_playwright() as p:
     dlg().locator("textarea").fill("Organize a semana\ne prepare as cobranças"); pg.screenshot(path="/tmp/shots/dir-pedir.png"); clicar("Enviar ao Diretor")
     d=ult(); assert (d["agente_id"],d["tipo"],d["cliente_id"],d["titulo"])==("diretor","distribuir",None,"Organize a semana") and "cobranças" in d["instrucoes"],d
     ir("/clientes/c2/cerebro"); clicar("Falar com o Diretor"); dlg().locator("textarea").fill("Não gosta de emoji"); clicar("Enviar ao Diretor"); assert ult()["cliente_id"]=="c2"
+    # no Quartel-general: escreve na barra, Enter envia, e a conversa continua ali
+    ir("/"); bar=pg.get_by_label("Conversa com o Diretor"); campo=bar.locator("textarea"); assert "De qual cliente é a promoção?" in bar.inner_text()
+    pg.screenshot(path="/tmp/shots/dir-quartel-pergunta.png"); clicar("Fazer outro pedido",bar); n=len(TAB["demandas"])
+    campo.fill("Post sobre volta às aulas"); campo.press("Shift+Enter"); assert len(TAB["demandas"])==n; campo.press("Enter"); pg.wait_for_timeout(500)
+    d=ult(); assert len(TAB["demandas"])==n+1 and (d["agente_id"],d["cliente_id"],d["instrucoes"])==("diretor",None,"Post sobre volta às aulas") and campo.input_value()=="",d
+    q=linha("demandas","d23"); q["criado_por"]="outra"; d.update(criado_por=uid,criado_em=agora); ir("/"); t=bar.inner_text(); assert "volta às aulas" in t and "Diretor: Recebi." in t,t; pg.screenshot(path="/tmp/shots/dir-quartel.png")
+    q["criado_por"]=uid; ir("/"); campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q
+    q.update(status="aguardando_resposta",entrada={}); pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
     # no post: um botão só, o post salvo vai junto
     ir("/clientes/c1/conteudo?post=q4"); t=dlg().inner_text(); assert "Redator" not in t and "Designer" not in t,t
     clicar("Falar com o Diretor",dlg()); clicar("Crie a arte deste post.",dlg()); pg.screenshot(path="/tmp/shots/dir-post.png"); clicar("Enviar ao Diretor")

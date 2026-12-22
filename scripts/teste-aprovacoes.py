@@ -47,8 +47,9 @@ def handle2(route):
         for r in mud: r.update(json.loads(rq.post_data))
         return route.fulfill(json=mud)
     sai=[r for r in rows if not idq.startswith("eq.") or "eq."+str(r["id"])==idq]
-    for c in ("status","aprovacao_id"):
-        if c in q: sai=[r for r in sai if "eq."+str(r.get(c))==q[c][0]]
+    for c in ("status","aprovacao_id","agente_id","criado_por"):
+        if c in q: sai=[r for r in sai if q[c][0]!="neq."+str(r.get(c))] if q[c][0].startswith("neq.") else [r for r in sai if "eq."+str(r.get(c))==q[c][0]]
+    if q.get("order",[""])[0]=="criado_em.desc": sai=sorted(sai,key=lambda r:r.get("criado_em") or "",reverse=True)
     if "cliente_id" in q: sai=[r for r in sai if "eq."+str(r.get("cliente_id") or r.get("data",{}).get("clienteId"))==q["cliente_id"][0]]
     if "vnd.pgrst.object" in rq.headers.get("accept",""): return route.fulfill(json=sai[0] if sai else None)
     return route.fulfill(json=sai,headers={"content-range":f"0-{len(sai)}/{len(sai)}"})

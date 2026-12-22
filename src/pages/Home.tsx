@@ -9,6 +9,8 @@ import { CONQUISTAS, energyColor, levelOf } from "@/lib/game";
 import { energyOf, isLate, isOpen, isToday } from "@/lib/metrics";
 import { ESTAGIOS, postStatus, type Analise, type Briefing } from "@/lib/types";
 import { ACOES } from "@/lib/agents";
+import { pode } from "@/lib/acesso";
+import DirectorBar from "@/components/DirectorBar";
 import { Avatar, Bar, Empty, Ring, Seg, Xp, useToast, errMsg } from "@/components/ui";
 
 export default function Home() {
@@ -77,7 +79,7 @@ export default function Home() {
           <p style={{ margin: 0, color: "#d9d4e8" }}>Os agentes trabalham; você decide, ensina e mede o resultado.</p>
           <div className="row"><Link className="btn amber" to="/aprovacoes">Vamos fazer acontecer</Link><Link className="btn ghost" style={{ color: "#fff", borderColor: "#4a4460" }} to="/jogo">Como ganho XP?</Link></div>
         </div>
-        <div className="col" style={{ flex: "1 1 300px", background: "var(--ink-2)", borderRadius: 18, padding: 18 }}>
+        <div className="col heroi-nivel" style={{ flex: "1 1 300px", background: "var(--ink-2)", borderRadius: 18, padding: 18 }}>
           <div className="row" style={{ justifyContent: "space-between" }}><b style={{ fontFamily: "var(--f-display)", fontSize: 20 }}>Nível {lv.n} · {lv.nome}</b><span className="small" style={{ color: "var(--on-dark-2)" }}>{total.toLocaleString("pt-BR")}{lv.next ? ` / ${lv.next.min.toLocaleString("pt-BR")}` : ""} XP</span></div>
           <Bar pct={lv.pct} color="linear-gradient(90deg,#8e6bea,#f2b23a)" style={{ height: 12 }} />
           <div className="grid g3" style={{ gap: 8 }}>
@@ -87,6 +89,7 @@ export default function Home() {
           </div>
           <span className="small" style={{ color: "var(--on-dark-2)" }}>Meta da equipe: {jogo.metaDecisoes} decisões no mês · <b style={{ color: "#fff" }}>{decisoesMes}/{jogo.metaDecisoes}</b></span>
         </div>
+        {pode(me, "agentes", true) && <DirectorBar />}
       </section>
 
       <section className="card">
