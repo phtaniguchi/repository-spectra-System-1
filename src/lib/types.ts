@@ -185,6 +185,8 @@ export interface Arquivo {
   portal?: boolean;
   em?: string;
   assetId?: string;
+  /** Vídeo bruto guardado no espaço de vídeos (Cloudflare R2), fora do bucket "midias". */
+  videoId?: string;
   url?: string;
   captacaoId?: string;
   /** Material de um post (fotos e trechos para a criação). */

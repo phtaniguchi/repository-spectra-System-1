@@ -228,7 +228,11 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Material do post**: na etapa Mídia, arquivos com `arquivos.data.postId`. Também aparecem em Arquivos (pasta "A usar").
   - **Dia de gravação**: Conteúdo → Gravação lista os Reels com roteiro aprovado e sem vídeo. O verificador (1.9.0) cria uma pasta por vídeo em
     `~/Spectra/Gravações/<cliente>/`, com `Roteiro.txt`, e conta os vídeos de cada uma no batimento (`info.gravacoes`). Nunca apaga nem move nada.
-    Os brutos ficam no Mac (o Supabase gratuito aceita 50 MB por arquivo). A edição automática a partir da pasta é a etapa 5. Teste: `scripts/teste-material.py`.
+    A pasta do Mac só aparece na tela quando já tem vídeo dentro. Teste: `scripts/teste-material.py`.
+  - **Vídeos brutos na plataforma** (Pedro escolheu o Cloudflare R2 em 22/12/2026, ciente do custo acima de 10 GB): enviados no Material do post e no
+    Dia de gravação, até 10 GB cada, em pedaços de 8 MB e com retomada (`src/lib/videos.ts`, `worker/index.js`). O registro fica em `arquivos` com
+    `videoId` (não `assetId`). Enviar e apagar exige `acesso('arquivos', true)`; ver é por endereço impossível de adivinhar. Arquivos mostra o
+    espaço usado. O Editor de vídeo ainda não usa esses arquivos (etapa 5). Teste: `scripts/teste-videos.py`.
   - Falta: 2) Espião e estratégia no onboarding; 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ExternalLink, FolderPlus, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
 import { LIMITES, passaDoLimite } from "@/lib/anexos";
+import { apagarVideo, espacoVideos, GRATIS_GB, videoUrl } from "@/lib/videos";
 import { fmtDateTime, fmtSize } from "@/lib/format";
 import type { Arquivo, Doc, MidiaItem } from "@/lib/types";
 import { Avatar, Confirm, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
@@ -36,6 +37,10 @@ export default function Files() {
   const list = useMemo(() => arquivos.filter((a) => !pasta || a.pasta === pasta).filter((a) => !q || a.nome.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (b.em ?? "").localeCompare(a.em ?? "")), [arquivos, pasta, q]);
 
+  const nVideos = arquivos.filter((a) => a.videoId).length;
+  const [espaco, setEspaco] = useState<{ bytes: number; videos: number } | null>(null);
+  useEffect(() => { espacoVideos().then(setEspaco).catch(() => setEspaco(null)); }, [nVideos]);
+
   const enviar = async (files: FileList | null, destino = "Novos arquivos") => {
     if (!files || !cid) return;
     try {
@@ -49,7 +54,7 @@ export default function Files() {
   };
   const excluir = async (ids: string[]) => {
     try {
-      for (const id of ids) { const a = arquivos.find((x) => x.id === id); if (a?.assetId) await sb.storage.from("midias").remove([a.assetId]); await deleteDoc("arquivos", id); }
+      for (const id of ids) { const a = arquivos.find((x) => x.id === id); if (a?.assetId) await sb.storage.from("midias").remove([a.assetId]); if (a?.videoId) await apagarVideo(a.videoId); await deleteDoc("arquivos", id); }
       toast(`${ids.length} arquivo(s) excluído(s).`); setSel([]); setDel(null);
     } catch (e) { toast(errMsg(e)); }
   };
@@ -139,8 +144,9 @@ export default function Files() {
                   <td className="small muted">{fmtSize(a.tamanho)} · {fmtDateTime(a.em)}</td>
                   <td><select className="sel" style={{ minHeight: 34 }} aria-label={`Mover ${a.nome} para outra pasta`} value={a.pasta} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { pasta: e.target.value })}>{pastas.map((p) => <option key={p}>{p}</option>)}</select></td>
                   <td><label className="row small"><input type="checkbox" checked={!!a.portal} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { portal: e.target.checked })} />Liberado</label></td>
-                  <td><div className="row nowrap" style={{ gap: 4 }}><button className="btn sm" onClick={() => { setRen(a); setNome(a.nome); }}>Renomear</button>{a.assetId && <a className="btn sm" href={blobUrl(a.assetId)} download={a.nome}>Baixar</a>}<button className="btn sm icon danger" aria-label={`Excluir ${a.nome}`} onClick={() => setDel([a.id])}><X size={14} /></button></div></td>
+                  <td><div className="row nowrap" style={{ gap: 4 }}><button className="btn sm" onClick={() => { setRen(a); setNome(a.nome); }}>Renomear</button>{a.assetId && <a className="btn sm" href={blobUrl(a.assetId)} download={a.nome}>Baixar</a>}{a.videoId && <a className="btn sm" href={`${videoUrl(a.videoId)}?baixar`}>Baixar</a>}<button className="btn sm icon danger" aria-label={`Excluir ${a.nome}`} onClick={() => setDel([a.id])}><X size={14} /></button></div></td>
                 </tr>))}</tbody></table></div> : <Empty title="Nenhum arquivo aqui ainda." />}
+            {espaco && <span className="small" style={{ color: espaco.bytes > GRATIS_GB * 1e9 ? "var(--danger)" : "var(--muted)" }}>Vídeos brutos de todos os clientes: {espaco.videos ? fmtSize(espaco.bytes) : "0 MB"} de {GRATIS_GB} GB grátis.{espaco.bytes > GRATIS_GB * 1e9 ? " O que passa disso é cobrado pela Cloudflare. Apague os vídeos já editados para voltar ao grátis." : ""}</span>}
             <span className="small muted">Destino do envio: {pasta || "Novos arquivos"}. {LIMITES} Arquivos usados em conteúdos visíveis também ficam disponíveis naquele post.</span>
           </section>
         ) : (

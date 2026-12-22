@@ -38,6 +38,7 @@ python3 scripts/teste-modais.py                                    # abre os mod
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 python3 scripts/teste-cliente.py                                   # aprovação única: vale a da equipe ou a do cliente no portal
 python3 scripts/teste-material.py                                  # material do post, dia de gravação e logo separado da foto de perfil
+python3 scripts/teste-videos.py                                    # vídeos brutos no R2 simulado (precisa do wrangler dev; veja o topo do arquivo)
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 ```
@@ -60,4 +61,5 @@ Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam cap
 
 ## Hospedagem
 Cloudflare Workers com arquivos estáticos (`wrangler.jsonc`, `public/_redirects`, `public/_headers`).
+`worker/index.js` atende só `/api/videos`: vídeos brutos no R2 (bucket `spectra-videos`, 10 GB grátis, depois pago por GB).
 Publica sozinho a cada envio ao ramo de produção configurado na Cloudflare. Detalhes em `docs/HANDOFF.md`.
