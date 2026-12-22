@@ -51,7 +51,7 @@ export default function DirectorBar() {
   return (
     <section className="diretor-barra" aria-label="Conversa com o Diretor">
       {ultimo && <div className="diretor-conversa" aria-live="polite">
-        <p className="voce">{ultimo.instrucoes}</p>
+        <p className="voce"><b>Você:</b> {ultimo.instrucoes}</p>
         <p className="ele"><b>Diretor:</b> {fala(ultimo, ligado)}</p>
         <div className="row small" style={{ gap: 14 }}><Link to="/agentes/especialistas">Ver pedidos</Link>
           {ultimo.status === "aguardando_resposta" && <button type="button" className="link" onClick={() => { setNovo(!novo); campo.current?.focus(); }}>{novo ? "Responder à pergunta" : "Fazer outro pedido"}</button>}</div>

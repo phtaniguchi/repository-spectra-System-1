@@ -36,7 +36,7 @@ export default function DirectorRequest({ clienteId, post, onClose }: { clienteI
         <button className="btn primary" disabled={!texto.trim() || busy} onClick={enviar}><Send size={16} />{busy ? "Enviando…" : "Enviar ao Diretor"}</button></>}>
       <Field label="O que você precisa?" hint="Pode ser uma tarefa, várias de uma vez ou uma observação. O Diretor decide quem faz, e as entregas chegam em Aprovações.">
         <textarea className="ta" style={{ minHeight: 140 }} value={texto} onChange={(e) => setTexto(e.target.value)}
-          placeholder={post ? "Ex.: a legenda está longa demais e o fundo da arte pode ser mais claro." : "Ex.: 3 posts para a semana do Natal e o relatório do mês. Este cliente não gosta de emoji."} />
+          placeholder={post ? "Ex.: a legenda está longa demais e o fundo da arte pode ser mais claro." : "Ex.: 3 posts para a próxima semana e o relatório do mês. Este cliente não gosta de emoji."} />
       </Field>
       {atalhos.length > 0 && <div className="row" style={{ gap: 6 }}>{atalhos.map((a) => <button key={a} type="button" className="chip" onClick={() => setTexto((t) => (t.trim() ? `${t.trimEnd()}\n${a}` : a))}>{a}</button>)}</div>}
       {!post && <div className="grid g2">

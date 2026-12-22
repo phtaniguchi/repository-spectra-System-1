@@ -199,7 +199,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-barra { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .diretor-conversa { display: flex; flex-direction: column; gap: 8px; }
 .diretor-conversa p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
-.diretor-conversa .voce { align-self: flex-end; max-width: min(640px, 88%); background: var(--ink-3); border-radius: 14px; padding: 8px 14px; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.diretor-conversa .voce { max-width: 720px; color: var(--on-dark-2); white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
 .diretor-conversa .ele { max-width: 720px; color: var(--on-dark); }
 .diretor-conversa a, .diretor-conversa .link { color: #c3aef7; background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .diretor-campo { display: flex; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
