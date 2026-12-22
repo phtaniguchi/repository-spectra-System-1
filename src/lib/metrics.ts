@@ -1,5 +1,4 @@
 import { today, thisMonth } from "./format";
-import { clientEnergy } from "./game";
 import { postStatus, type Analise, type Briefing, type Cliente, type Post, type Tarefa } from "./types";
 
 export const isLate = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada && !!t.data && t.data < today();
@@ -16,6 +15,7 @@ export function onboardingSteps(c: Cliente, tarefas: Tarefa[], briefing?: Briefi
   ];
 }
 
+/** Energia do cliente (0–100): 40% onboarding + 30% calendário do mês aprovado + 30% entregas no prazo. */
 export function energyOf(c: Cliente, tarefas: Tarefa[], posts: Post[], briefing?: Briefing, analises: Analise[] = []) {
   const st = onboardingSteps(c, tarefas, briefing, analises);
   const ob = (st.filter((s) => s.ok).length / st.length) * 100;
@@ -23,5 +23,6 @@ export function energyOf(c: Cliente, tarefas: Tarefa[], posts: Post[], briefing?
   const cal = mes.length ? (mes.filter((p) => postStatus(p) === "Aprovado").length / mes.length) * 100 : 0;
   const abertas = tarefas.filter(isOpen);
   const prazo = abertas.length ? (abertas.filter((t) => !isLate(t)).length / abertas.length) * 100 : 100;
-  return { energia: clientEnergy(ob, cal, prazo), onboarding: Math.round(ob), calendario: Math.round(cal), prazo: Math.round(prazo) };
+  return { energia: Math.round(ob * 0.4 + cal * 0.3 + prazo * 0.3), onboarding: Math.round(ob), calendario: Math.round(cal), prazo: Math.round(prazo) };
 }
+export const energyColor = (v: number) => (v >= 60 ? "var(--ok)" : v >= 35 ? "var(--warn)" : "var(--danger)");

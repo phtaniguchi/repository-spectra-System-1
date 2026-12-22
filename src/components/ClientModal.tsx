@@ -57,7 +57,7 @@ export default function ClientModal({ cliente, onClose }: { cliente?: Doc<Client
           </div>
         </Field>
         <Field label="Serviços do cliente"><Chips options={SERVICOS} value={d.servicos ?? []} onChange={(v) => set("servicos", v)} /></Field>
-        <Field label="Meta de leads por mês" hint="O Analista compara os resultados com esta meta; meta batida vale +100 XP."><input className="in" type="number" min={0} style={{ width: 160 }} value={d.meta?.metaLeadsMes ?? ""} onChange={(e) => set("meta", { ...d.meta, metaLeadsMes: Number(e.target.value) || 0 })} /></Field>
+        <Field label="Meta de leads por mês" hint="O Analista compara os resultados com esta meta."><input className="in" type="number" min={0} style={{ width: 160 }} value={d.meta?.metaLeadsMes ?? ""} onChange={(e) => set("meta", { ...d.meta, metaLeadsMes: Number(e.target.value) || 0 })} /></Field>
       </Modal>
       {confirm && <Confirm danger text={`Mover ${cliente?.nome} para a lixeira?`} yes="Excluir cliente" onNo={() => setConfirm(false)} onYes={excluir} />}
     </>

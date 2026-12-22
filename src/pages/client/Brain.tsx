@@ -3,11 +3,10 @@ import { Brain as BrainIcon, Trash2 } from "lucide-react";
 import { sb } from "@/lib/supabase";
 import { useDocs } from "@/lib/db";
 import { useMemoria } from "@/lib/hooks";
-import { giveXp } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";
 import type { Briefing, Memoria } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
-import { Empty, Field, Xp, errMsg, useToast } from "@/components/ui";
+import { Empty, Field, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
 const CATS: { k: Memoria["categoria"]; n: string; d: string }[] = [
@@ -36,8 +35,7 @@ export default function Brain() {
     try {
       const { error } = await sb.from("marca_memoria").insert({ cliente_id: c.id, categoria: cat, texto: texto.trim(), fonte: "manual" });
       if (error) throw error;
-      await giveXp("memoria_marca", c.id, c.id);
-      setTexto(""); toast("Regra registrada. Todos os agentes passam a seguir.", 5);
+      setTexto(""); toast("Regra registrada. Todos os agentes passam a seguir.");
     } catch (e) { toast(errMsg(e)); }
   };
   const toggle = async (m: Memoria) => { await sb.from("marca_memoria").update({ ativo: !m.ativo }).eq("id", m.id); };
@@ -60,7 +58,7 @@ export default function Brain() {
         <div className="row" style={{ alignItems: "flex-end" }}>
           <Field label="Categoria" style={{ width: 200 }}><select className="sel" value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])}>{CATS.map((x) => <option key={x.k} value={x.k}>{x.n}</option>)}</select></Field>
           <Field label="Nova regra ou aprendizado" style={{ flex: "1 1 360px" }}><input className="in" value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Ex.: preços e prazos só aparecem no conteúdo depois de aprovados pelo Pedro." /></Field>
-          <button className="btn primary" onClick={add}>Adicionar <Xp>+5</Xp></button>
+          <button className="btn primary" onClick={add}>Adicionar</button>
         </div>
         <div className="row" style={{ gap: 6 }}>
           <button className={`chip ${!filtro ? "on" : ""}`} onClick={() => setFiltro("")}>Tudo {rows.length}</button>

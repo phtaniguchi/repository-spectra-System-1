@@ -1,12 +1,12 @@
 // Modelos de dados. Os nomes seguem os campos já gravados pela versão anterior.
 
 export type Estagio = "lead" | "contato" | "diagnostico" | "proposta" | "negociacao" | "ganho" | "perdido";
-export const ESTAGIOS: { k: Estagio; n: string; dica: string; xp: number }[] = [
-  { k: "lead", n: "Lead novo", dica: "Toda conexão começa aqui.", xp: 10 },
-  { k: "contato", n: "Contato iniciado", dica: "Hora de abrir a conversa.", xp: 15 },
-  { k: "diagnostico", n: "Diagnóstico", dica: "Entenda o próximo desafio.", xp: 25 },
-  { k: "proposta", n: "Proposta enviada", dica: "Mostre o que podemos criar.", xp: 40 },
-  { k: "negociacao", n: "Negociação", dica: "Mais perto de um novo sim.", xp: 50 },
+export const ESTAGIOS: { k: Estagio; n: string; dica: string }[] = [
+  { k: "lead", n: "Lead novo", dica: "Toda conexão começa aqui." },
+  { k: "contato", n: "Contato iniciado", dica: "Hora de abrir a conversa." },
+  { k: "diagnostico", n: "Diagnóstico", dica: "Entenda o próximo desafio." },
+  { k: "proposta", n: "Proposta enviada", dica: "Mostre o que podemos criar." },
+  { k: "negociacao", n: "Negociação", dica: "Mais perto de um novo sim." },
 ];
 export const ORIGENS = ["Indicação", "Instagram", "WhatsApp", "Site", "Prospecção ativa", "Evento / networking", "Cliente atual", "Outro"];
 export const SERVICOS = ["Conteúdo orgânico", "Tráfego pago", "Serviços comerciais", "Estruturação de perfil", "Kit de marca", "Outros"];
@@ -321,7 +321,6 @@ export interface Automacao {
   execucoes: number;
 }
 
-export interface XpEvento { id: string; user_id: string; tipo: string; pontos: number; ref: string | null; cliente_id: string | null; criado_em: string }
 
 export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
 export type { Doc } from "./db";

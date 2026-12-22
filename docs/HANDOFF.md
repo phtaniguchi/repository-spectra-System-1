@@ -18,9 +18,9 @@ Atualizado em 10/12/2026 (Fase 1 dos especialistas). Este documento passa o trab
 ## 2. Decisões já tomadas
 - Evoluir este repositório (não começar outro); React + TypeScript + Vite; entrega por ramo + PR.
 - Hospedagem na **Cloudflare** (tudo num lugar só), não no Netlify.
-- Gamificação no **modelo agente**: XP por supervisionar (aprovar, aprovar rápido, pegar erro, zerar a fila), ensinar
-  (regras no cérebro da marca, playbooks) e por resultado (aprovado pelo cliente de primeira, metas, oportunidade ganha).
-  Níveis Faísca 0 · Prisma 500 · Feixe 1500 · Espectro 4000 · Supernova 10000 (`src/lib/game.ts`).
+- **Sem XP nem jogo** (pedido do Pedro em 21/12/2026: não ficou prático). Saíram pontos, níveis, conquistas, ranking, recompensas
+  e a página "Sistema de jogo". Ficou o que mede o trabalho: energia do cliente, placar dos agentes e metas de conteúdo.
+  A tabela `xp_eventos` e o ajuste `config/jogo` continuam no banco, sem uso; apagar só com o ok dele.
 - Autonomia por ação de cada agente: **faz sozinho · faz e avisa · pede aprovação · só sugere**. O que vai para o
   cliente passa pelo Revisor de compliance.
 - Ajuste explicado na fila de aprovação vira regra no **cérebro da marca** (`marca_memoria`), lido por todos os agentes.
@@ -201,8 +201,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
    visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.
 6. **Atendimento e comercial** — WhatsApp/DMs para os agentes de atendimento e SDR; captura de leads no CRM.
-7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac; 4 recompensas do jogo marcadas
-   `breve: true` em `src/lib/game.ts` ainda não contam sozinhas.
+7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac.
 8. ~~**Virada oficial**~~ — feita em 13/12/2026: domínio `aceleradoraspectra.com.br` no site, PR #1 na `main`,
    Cloudflare publicando da `main`, Netlify parado, worker antigo desligado. Sobra: avaliar o plano pago do Supabase
    (no gratuito o projeto **pausa após ~7 dias sem uso** e não tem backup automático) e então ligar a proteção contra

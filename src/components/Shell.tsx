@@ -2,45 +2,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Home, Inbox, Target, Orbit, CalendarDays, ListChecks, Folder, Bot, Workflow, Activity, Clapperboard, PenTool,
-  Users, Trophy, Wallet, Menu, Search, RefreshCw, Bell, Zap, Flame, HelpCircle, LogOut, Lock, Laptop, Send,
+  Users, Wallet, Menu, Search, RefreshCw, Bell, LogOut, Lock, Laptop, Send,
 } from "lucide-react";
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { acessoDaRota, pode } from "@/lib/acesso";
 import { contarFila } from "@/lib/fila";
-import { levelOf } from "@/lib/game";
 import { useMacs, usePropostas } from "@/lib/especialistas";
 import { usePerguntasDoDiretor } from "@/lib/diretor";
 import DirectorRequest from "./DirectorRequest";
-import { Avatar, Bar } from "./ui";
+import { Avatar } from "./ui";
 import { SpectraMark, SpectraName } from "./Brand";
-
-function useMyXp() {
-  const { me } = useAuth();
-  const [xp, setXp] = useState({ total: 0, hoje: 0, sequencia: 0 });
-  useEffect(() => {
-    if (!me) return;
-    let alive = true;
-    const run = async () => {
-      const { data } = await sb.from("xp_eventos").select("pontos,criado_em").eq("user_id", me.id).limit(5000);
-      if (!alive || !data) return;
-      const todayStr = new Date().toDateString();
-      const days = new Set(data.map((r) => new Date(r.criado_em).toDateString()));
-      let seq = 0;
-      const d = new Date();
-      while (days.has(d.toDateString())) { seq++; d.setDate(d.getDate() - 1); }
-      setXp({
-        total: data.reduce((s, r) => s + r.pontos, 0),
-        hoje: data.filter((r) => new Date(r.criado_em).toDateString() === todayStr).reduce((s, r) => s + r.pontos, 0),
-        sequencia: seq,
-      });
-    };
-    run();
-    const ch = sb.channel(`xp-me-${uid()}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "xp_eventos", filter: `user_id=eq.${me.id}` }, run).subscribe();
-    return () => { alive = false; sb.removeChannel(ch); };
-  }, [me]);
-  return xp;
-}
 
 function usePendingApprovals() {
   const [n, setN] = useState(0);
@@ -65,13 +37,11 @@ const Item = ({ to, icon, label, badge, end }: { to: string; icon: ReactNode; la
 
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { me } = useAuth();
-  const xp = useMyXp();
   const pend = usePendingApprovals();
   const { rows: propostas } = usePropostas();
   const propPend = me?.papel === "admin" ? propostas.filter((p) => p.status === "pendente").length : 0;
   const perguntas = usePerguntasDoDiretor();
   const ve = (to: string) => acessoDaRota(me, to) !== "nao";
-  const lv = levelOf(xp.total);
   const ic = { size: 18, strokeWidth: 1.8 };
   return (
     <nav className={`sidebar ${open ? "open" : ""}`} aria-label="Navegação principal" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate(); }}>
@@ -83,12 +53,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="player">
         <div className="row nowrap">
           <Avatar name={me?.nome || me?.email} size={40} />
-          <div className="grow"><div style={{ fontWeight: 600 }}>{me?.nome || me?.email}</div><div className="small" style={{ color: "var(--on-dark-2)" }}>Nível {lv.n} · {lv.nome}</div></div>
-          <span title="Dias seguidos com XP" className="row nowrap" style={{ gap: 3, background: "#3a2a12", color: "var(--amber-light)", borderRadius: 999, padding: "4px 8px", fontSize: 12, fontWeight: 700 }}><Flame size={13} />{xp.sequencia}</span>
-        </div>
-        <Bar pct={lv.pct} color="linear-gradient(90deg,#8e6bea,#f2b23a)" />
-        <div className="row small" style={{ justifyContent: "space-between", color: "var(--on-dark-2)" }}>
-          <span>{xp.total.toLocaleString("pt-BR")}{lv.next ? ` / ${lv.next.min.toLocaleString("pt-BR")}` : ""} XP</span><span>{lv.next ? `Próximo: ${lv.next.nome}` : "Nível máximo"}</span>
+          <div className="grow"><div style={{ fontWeight: 600 }}>{me?.nome || me?.email}</div></div>
         </div>
       </div>
 
@@ -114,7 +79,6 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>
         {ve("/margem") && <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />}
-        <Item to="/jogo" icon={<Trophy {...ic} />} label="Sistema de jogo" />
         {ve("/equipe") && <Item to="/equipe" icon={<Users {...ic} />} label="Equipe e acessos" />}
         <span className="nav-item locked"><Lock {...ic} />Inteligência<span style={{ marginLeft: "auto", fontSize: 10 }}>Em breve</span></span>
       </div>
@@ -122,7 +86,6 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div style={{ marginTop: "auto" }} className="col">
         <p style={{ margin: 0, padding: "0 10px", fontFamily: "var(--f-display)", fontSize: 13, color: "#a9a3bd" }}>Stay inspired,<br />never stop creating.</p>
         <div className="row nowrap" style={{ gap: 6 }}>
-          <NavLink to="/jogo" className="btn" style={{ flex: 1, background: "var(--ink-2)", color: "var(--on-dark)", border: 0 }}><HelpCircle size={16} />Ajuda</NavLink>
           <button className="btn icon" aria-label="Idioma: português" style={{ background: "var(--ink-2)", color: "var(--on-dark)", border: 0 }}>PT</button>
           <button className="btn icon" aria-label="Sair da conta" style={{ background: "var(--ink-2)", color: "var(--on-dark)", border: 0 }} onClick={() => sb.auth.signOut()}><LogOut size={16} /></button>
         </div>
@@ -135,13 +98,12 @@ const CRUMBS: [RegExp, string][] = [
   [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Aprovações"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
   [/^\/clientes/, "Clientes"], [/^\/conteudo/, "Conteúdo diário"], [/^\/tarefas/, "Tarefas & rotina"], [/^\/arquivos/, "Arquivos"],
   [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Diretor e pedidos"], [/^\/agentes/, "Central de agentes"],
-  [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/jogo/, "Sistema de jogo"], [/^\/equipe/, "Equipe e acessos"],
+  [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/equipe/, "Equipe e acessos"],
 ];
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
   const crumb = CRUMBS.find(([r]) => r.test(pathname))?.[1] ?? "";
-  const xp = useMyXp();
   const pend = usePendingApprovals();
   const { online } = useMacs();
   const { me } = useAuth();
@@ -163,7 +125,6 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" role="img" aria-label={syncing ? "Atualizando" : "Tudo sincronizado"} title={syncing ? "Atualizando…" : "Tudo sincronizado"} style={{ background: "currentColor" }} /></span>
         <NavLink to="/agentes/especialistas" className="row small" style={{ gap: 6, textDecoration: "none", color: online.length ? "var(--ok)" : "var(--muted)" }} title="Especialistas que rodam no Mac do Pedro">
           <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
-        <span className="xp"><Zap size={14} />+{xp.hoje} XP hoje</span>
         <button className="btn icon" aria-label="Atualizar indicadores" onClick={() => { setSyncing(true); window.dispatchEvent(new Event("atualizar")); setTimeout(() => setSyncing(false), 900); }}><RefreshCw size={18} /></button>
         <NavLink to="/aprovacoes" className="btn icon" aria-label={`Aprovações, ${pend} pendentes`} style={{ position: "relative" }}>
           <Bell size={18} />{pend > 0 && <span style={{ position: "absolute", top: -6, right: -6, background: "var(--violet)", color: "#fff", fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "2px 6px" }}>{pend}</span>}

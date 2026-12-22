@@ -9,7 +9,7 @@ import { baixarIcs, icsFrom, naCompetencia, setStatus, type TarefaMensal } from 
 import { STATUS_TAREFA, type Cliente, type Doc, type GrupoTarefa } from "@/lib/types";
 import { GroupModal, PeopleModal, RemindersModal, TaskModal, usePeople } from "@/components/TaskModals";
 import AgentButton from "@/components/AgentButton";
-import { Avatar, Bar, Confirm, Empty, Seg, Xp, errMsg, useToast } from "@/components/ui";
+import { Avatar, Bar, Confirm, Empty, Seg, errMsg, useToast } from "@/components/ui";
 
 interface Notif { tipo: string; texto: string; em: string; agente?: string; clienteId?: string; lidaPor?: string[] }
 
@@ -140,7 +140,6 @@ export default function Tasks() {
                 <button aria-expanded={!fechado} onClick={() => setFechados(fechado ? fechados.filter((x) => x !== g.id) : [...fechados, g.id])} className="row nowrap" style={{ border: 0, background: "none", cursor: "pointer", fontWeight: 700, letterSpacing: ".1em", fontSize: 13 }}><span className="dot" style={{ background: g.cor, borderRadius: 3 }} />{g.nome.toUpperCase()} <span className="muted">{doGrupo.length}</span></button>
                 <span className="small muted">{g.frequencia === "mensal" ? "Uma entrega por mês" : "Tarefas pontuais"}</span>
                 <Bar pct={doGrupo.length ? (ok / doGrupo.length) * 100 : 0} style={{ flex: "1 1 80px" }} />
-                {g.frequencia === "mensal" && doGrupo.length > 0 && <Xp>Mês fechado</Xp>}
                 <button className="btn sm" onClick={() => setModal({ grupoId: g.id })}><Plus size={14} />Adicionar tarefa</button>
               </div>
               {!fechado && (doGrupo.length ? (

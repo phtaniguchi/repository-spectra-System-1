@@ -44,7 +44,7 @@ Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam cap
 - `src/App.tsx` — rotas e porteiro (carregando → login → pendente → app; `/p/:token` é o portal público).
 - `src/lib/` — `supabase.ts` (cliente), `db.ts` (leitura/escrita de documentos + realtime), `types.ts` (todos os modelos),
   `auth.tsx` (sessão, perfil, recuperação de senha), `hooks.ts`, `agents.ts` (chama a função `agente` e aplica aprovações),
-  `game.ts` (XP, níveis, recompensas), `tasks.ts` (recorrência mensal), `metrics.ts`, `format.ts` (datas pt-BR/Brasília).
+  `tasks.ts` (recorrência mensal), `metrics.ts` (onboarding e energia do cliente), `format.ts` (datas pt-BR/Brasília).
 - `src/components/` — `Shell.tsx` (menu e topo), `ui.tsx` (componentes base), `Brand.tsx` (logos oficiais vetorizados),
   modais de oportunidade, cliente, post e tarefas.
 - `src/pages/` — uma página por área; `client/` são as abas do cliente; `agents/` são central, automações, execuções, vídeo e designer.

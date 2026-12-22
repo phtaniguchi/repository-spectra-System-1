@@ -93,7 +93,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .in:focus, .ta:focus, .sel:focus { border-color: var(--violet); outline: none; box-shadow: 0 0 0 3px var(--violet-soft); }
 .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500; cursor: pointer; }
 .chip.on { background: var(--violet-soft); border-color: var(--violet); color: var(--violet-dark); }
-.xp { display: inline-flex; align-items: center; gap: 3px; background: var(--amber-soft); color: var(--amber-ink); font-weight: 700; font-size: 12px; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #efebe4; color: #3b3748; white-space: nowrap; }
 .pill.ok { background: var(--ok-soft); color: var(--ok-ink); }
 .pill.warn { background: #fff8e8; color: var(--amber-ink); }
@@ -129,7 +128,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .modal-head { display: flex; align-items: flex-start; gap: 12px; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: #fff; z-index: 61; box-shadow: var(--shadow); padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 18px; z-index: 80; display: flex; gap: 10px; align-items: center; box-shadow: var(--shadow); }
-.toast .xp { background: var(--amber); color: var(--ink); }
 
 /* Kanban */
 .kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 10px; overflow-x: auto; align-items: start; }
@@ -206,5 +204,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-campo:focus-within { box-shadow: 0 0 0 3px var(--violet); }
 .diretor-campo textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; resize: none; padding: 11px 10px; font-size: 16px; line-height: 22px; }
 .diretor-campo textarea::placeholder { color: var(--muted); }
-/* No celular a barra vem antes do nível, e o botão fica só com o ícone (o texto continua para leitores de tela). */
-@media (max-width: 700px) { .heroi-nivel { order: 1; } .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* No celular o botão fica só com o ícone (o texto continua para leitores de tela). */
+@media (max-width: 700px) { .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

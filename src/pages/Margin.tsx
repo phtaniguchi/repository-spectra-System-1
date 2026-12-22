@@ -53,7 +53,6 @@ export default function Margin() {
               <td><b>{fmtBRL(l.margem)}</b></td>
               <td><div className="row nowrap small"><Bar pct={Math.max(0, l.pct)} color={l.pct >= f.metaMargem ? "var(--ok)" : l.pct >= f.metaMargem / 2 ? "var(--warn)" : "var(--danger)"} style={{ flex: 1 }} /><b style={{ width: 44, textAlign: "right" }}>{l.receita ? `${Math.round(l.pct)}%` : "—"}</b></div></td>
             </tr>))}</tbody></table></div>
-        <span className="small muted">Margem acima da meta no mês vale +50 XP por cliente para a equipe (Sistema de jogo).</span>
       </section>
       <section className="card">
         <p className="eb">PREMISSAS</p>

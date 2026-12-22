@@ -6,7 +6,7 @@ import { useClientes, usePosts } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 import type { Doc, MidiaItem, PedidoVideo } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
-import { Confirm, Empty, Field, Xp, errMsg, useToast } from "@/components/ui";
+import { Confirm, Empty, Field, errMsg, useToast } from "@/components/ui";
 
 const FORMATOS = ["Reels orgânico", "Criativo de anúncio", "Seguir referência", "Stories", "Aula / explicação", "Vídeo institucional"];
 const ENQ: { k: PedidoVideo["enquadramento"]; n: string; w: number; h: number }[] = [{ k: "9:16", n: "vertical", w: 18, h: 32 }, { k: "16:9", n: "horizontal", w: 36, h: 20 }, { k: "4:5", n: "feed", w: 24, h: 30 }, { k: "1:1", n: "quadrado", w: 26, h: 26 }];
@@ -60,8 +60,7 @@ export default function Video() {
 
   return (
     <main className="main">
-      <section className="page-head"><div className="grow"><p className="eb">SPECTRA / AGENTES DE CRIAÇÃO</p><h1 className="h1">Editor de vídeos.</h1><p className="muted" style={{ margin: 0 }}>Da gravação à entrega, com a direção de cada cliente.</p></div>
-        <div className="card dark" style={{ padding: "12px 16px", minWidth: 260 }}><span className="eb">CONQUISTA · DIRETOR DE CENA</span><div className="bar"><i style={{ width: `${Math.min(100, (pedidos.filter((x) => x.status === "Aprovado").length / 10) * 100)}%`, background: "var(--amber)" }} /></div><span className="small" style={{ color: "var(--on-dark-2)" }}>{pedidos.filter((x) => x.status === "Aprovado").length} de 10 pedidos aprovados</span></div></section>
+      <section className="page-head"><div className="grow"><p className="eb">SPECTRA / AGENTES DE CRIAÇÃO</p><h1 className="h1">Editor de vídeos.</h1><p className="muted" style={{ margin: 0 }}>Da gravação à entrega, com a direção de cada cliente.</p></div></section>
 
       <div className="row" style={{ alignItems: "flex-start", gap: 18 }}>
         <section className="card" style={{ flex: "3 1 560px" }}>
@@ -106,7 +105,7 @@ export default function Video() {
                 <span className="row nowrap"><Upload size={14} /><b className="small">{n}</b><span className="grow" /><span className="small muted">{sel.anexos?.[k]?.length ?? 0}</span></span>
                 <span className="small muted">{acc.replace(/,/g, ", ")} · até 90 MB por arquivo</span><input type="file" hidden multiple accept={acc} onChange={(e) => anexar(k, e.target.files)} /></label>))}
             <button className="btn dark" style={{ minHeight: 52 }} onClick={() => patchDoc<PedidoVideo>("pedidos_video", sel.id, { status: "Na fila" }).then(() => toast("Pedido enviado para a fila do Mac."))}>Iniciar edição no Mac</button>
-            <span className="small muted">A ligação com o app de edição do Mac ainda precisa ser apontada para esta versão; até lá, a situação do pedido é atualizada aqui. <Xp>Aprovado conta para Diretor de cena</Xp></span>
+            <span className="small muted">A ligação com o app de edição do Mac ainda precisa ser apontada para esta versão; até lá, a situação do pedido é atualizada aqui.</span>
           </> : <Empty title="Nenhum pedido na fila." />}
         </section>
       </div>

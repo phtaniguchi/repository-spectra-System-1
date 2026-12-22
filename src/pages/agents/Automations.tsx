@@ -5,13 +5,12 @@ import { useRows } from "@/lib/db";
 import { useAgentes, useClientes } from "@/lib/hooks";
 import { ACOES, runPlaybook } from "@/lib/agents";
 import { DIAS_SEMANA, proximaAgenda, textoAgenda } from "@/lib/agenda";
-import { giveXp } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";
 import { TIPOS_MAC, rodaNoMac, useMacs } from "@/lib/especialistas";
 import type { Automacao } from "@/lib/types";
 
 const acoesMac = (agente: string) => TIPOS_MAC[agente] ?? [];
-import { Avatar, Empty, Field, Modal, Xp, errMsg, useToast } from "@/components/ui";
+import { Avatar, Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
 
 const GATILHOS: Record<string, string> = {
   oportunidade_ganha: "Oportunidade ganha no CRM", oportunidade_criada: "Oportunidade criada no CRM",
@@ -38,8 +37,7 @@ export default function Automations() {
     const body = { nome: edit.nome, descricao: edit.descricao ?? "", gatilho, passos: edit.passos };
     const { error } = edit.id ? await sb.from("automacoes").update(body).eq("id", edit.id) : await sb.from("automacoes").insert(body);
     if (error) { toast(errMsg(error)); return; }
-    await giveXp("playbook_criado", edit.id ?? body.nome);
-    toast("Playbook salvo.", 40); setEdit(null);
+    toast("Playbook salvo."); setEdit(null);
   };
   const executar = async () => {
     if (!rodar) return;
@@ -54,7 +52,7 @@ export default function Automations() {
     <main className="main">
       <section className="page-head">
         <div className="grow"><p className="eb">GATILHO → PLAYBOOK → AGENTES</p><h1 className="h1">Automações.</h1><p className="muted" style={{ margin: 0 }}>Seus processos viram playbooks: quando algo acontece, uma sequência de agentes trabalha, cada um com sua autonomia.</p></div>
-        <button className="btn primary" onClick={() => setEdit({ nome: "", descricao: "", gatilho: { tipo: "manual" }, passos: [] })}><Plus size={16} />Novo playbook <Xp>+40</Xp></button>
+        <button className="btn primary" onClick={() => setEdit({ nome: "", descricao: "", gatilho: { tipo: "manual" }, passos: [] })}><Plus size={16} />Novo playbook</button>
       </section>
       <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 12 }}>As automações rodam no servidor, mesmo com o portal fechado: na agenda (horário de Brasília), no CRM e quando o cliente pede ajuste no portal. Cada passo vira um pedido aos especialistas do Mac (assinatura, sem crédito pago) e passa pela fila de aprovação. Passo de cliente sem cliente escolhido roda para cada cliente ativo.</div>
       {loading ? <div className="loading">Carregando…</div> : rows.map((a) => (
