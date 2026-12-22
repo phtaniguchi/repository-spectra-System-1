@@ -95,13 +95,13 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
         {ve("/tarefas") && <Item to="/tarefas" icon={<ListChecks {...ic} />} label="Tarefas & rotina" />}
         {ve("/arquivos") && <Item to="/arquivos" icon={<Folder {...ic} />} label="Arquivos" />}
       </div>
-      <MenuAgentes ve={ve} avisos={propPend + perguntas} />
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>
         {ve("/margem") && <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />}
         {ve("/equipe") && <Item to="/equipe" icon={<Users {...ic} />} label="Equipe e acessos" />}
         <span className="nav-item locked"><Lock {...ic} />Inteligência<span style={{ marginLeft: "auto", fontSize: 10 }}>Em breve</span></span>
       </div>
+      <MenuAgentes ve={ve} avisos={propPend + perguntas} />
 
       <div style={{ marginTop: "auto" }} className="col">
         <p style={{ margin: 0, padding: "0 10px", fontFamily: "var(--f-display)", fontSize: 13, color: "#a9a3bd" }}>Stay inspired,<br />never stop creating.</p>
