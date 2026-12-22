@@ -108,8 +108,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { online } = useMacs();
   const { me } = useAuth();
   const [diretor, setDiretor] = useState(false);
-  // Dentro de um cliente, o pedido já sai com ele.
-  const cliente = pathname.match(/^\/clientes\/([^/]+)/)?.[1];
+  // Sem o botão no CRM (a venda é feita pela equipe) e na tela de um cliente (o pedido sai do Quartel-general ou do post).
+  const semDiretor = /^\/(crm|clientes\/.)/.test(pathname);
   const [syncing, setSyncing] = useState(false);
   return (
     <header className="topbar">
@@ -121,8 +121,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("busca-global", { detail: (e.target as HTMLInputElement).value })); }} />
       </label>
       <div className="row" style={{ marginLeft: "auto" }}>
-        {/* No CRM não: a venda é feita pela equipe, sem agentes. */}
-        {pode(me, "agentes", true) && !pathname.startsWith("/crm") && <button className="btn primary" onClick={() => setDiretor(true)}><Send size={16} />Falar com o Diretor</button>}
+        {pode(me, "agentes", true) && !semDiretor && <button className="btn primary" onClick={() => setDiretor(true)}><Send size={16} />Falar com o Diretor</button>}
         <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" role="img" aria-label={syncing ? "Atualizando" : "Tudo sincronizado"} title={syncing ? "Atualizando…" : "Tudo sincronizado"} style={{ background: "currentColor" }} /></span>
         <NavLink to="/agentes/especialistas" className="row small" style={{ gap: 6, textDecoration: "none", color: online.length ? "var(--ok)" : "var(--muted)" }} title="Especialistas que rodam no Mac do Pedro">
           <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
@@ -131,7 +130,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <Bell size={18} />{pend > 0 && <span style={{ position: "absolute", top: -6, right: -6, background: "var(--violet)", color: "#fff", fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "2px 6px" }}>{pend}</span>}
         </NavLink>
       </div>
-      {diretor && <DirectorRequest clienteId={cliente ? decodeURIComponent(cliente) : undefined} onClose={() => setDiretor(false)} />}
+      {diretor && <DirectorRequest onClose={() => setDiretor(false)} />}
     </header>
   );
 }
