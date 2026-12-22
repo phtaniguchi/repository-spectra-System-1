@@ -32,7 +32,10 @@ with sync_playwright() as p:
     campo.fill("Post sobre volta às aulas"); campo.press("Shift+Enter"); assert len(TAB["demandas"])==n; campo.press("Enter"); pg.wait_for_timeout(500)
     d=ult(); assert len(TAB["demandas"])==n+1 and (d["agente_id"],d["cliente_id"],d["instrucoes"])==("diretor",None,"Post sobre volta às aulas") and campo.input_value()=="",d
     q=linha("demandas","d23"); q["criado_por"]="outra"; d.update(criado_por=uid,criado_em=agora); ir("/"); t=bar.inner_text(); assert "volta às aulas" in t and "Diretor: Recebi." in t,t; pg.screenshot(path="/tmp/shots/dir-quartel.png")
-    q["criado_por"]=uid; ir("/"); campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q
+    sel=bar.get_by_label("Cliente do pedido"); nome=sel.locator("option").nth(2).inner_text(); cid=sel.locator("option").nth(2).get_attribute("value"); sel.select_option(cid); campo.fill("Post da semana"); pg.screenshot(path="/tmp/shots/dir-quartel-cliente.png"); campo.press("Enter"); pg.wait_for_timeout(500)
+    d=ult(); assert (d["cliente_id"],d["instrucoes"])==(cid,"Post da semana"),d; d.update(criado_por=uid,criado_em="2099-01-01T00:00:00Z"); ir("/"); assert f"Você ({nome}):" in bar.inner_text(),bar.inner_text()
+    pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cliente-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
+    q["criado_por"]=uid; ir("/"); assert bar.get_by_label("Cliente do pedido").count()==0; campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q
     q.update(status="aguardando_resposta",entrada={}); pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
     # no post: um botão só, o post salvo vai junto
     ir("/clientes/c1/conteudo?post=q4"); t=dlg().inner_text(); assert "Redator" not in t and "Designer" not in t,t

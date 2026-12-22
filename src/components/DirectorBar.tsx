@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Send } from "lucide-react";
 import { recarregar, useRows } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
+import { useClientes } from "@/lib/hooks";
 import { useMacs } from "@/lib/especialistas";
 import { DIRETOR, avisoDeEnvio, pedirAoDiretor, responderAoDiretor, saidaDoDiretor } from "@/lib/diretor";
 import type { Demanda } from "@/lib/types";
@@ -27,6 +28,8 @@ export default function DirectorBar() {
   const { me } = useAuth();
   const { online, prontos } = useMacs();
   const { rows } = useRows<Demanda>("demandas", (q) => q.select("*").eq("agente_id", DIRETOR).eq("criado_por", me?.id ?? "").neq("status", "cancelada").order("criado_em", { ascending: false }).limit(20), [me?.id]);
+  const { ativos: clientes } = useClientes();
+  const [cli, setCli] = useState("");
   const [texto, setTexto] = useState("");
   const [novo, setNovo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,12 +39,14 @@ export default function DirectorBar() {
   const ultimo = rows.find((d) => d.status === "aguardando_resposta") ?? rows.find((d) => Date.now() - new Date(d.criado_em).getTime() < DIA);
   const respondendo = !novo && ultimo?.status === "aguardando_resposta";
 
+  const nomeCliente = clientes.find((c) => c.id === ultimo?.cliente_id)?.nome;
+
   const enviar = async () => {
     if (!texto.trim() || busy) return;
     setBusy(true);
     try {
       if (respondendo && ultimo) { await responderAoDiretor(ultimo, texto); toast("Resposta enviada ao Diretor."); }
-      else { await pedirAoDiretor({ texto, clienteId: null }); toast(avisoDeEnvio(ligado)); }
+      else { await pedirAoDiretor({ texto, clienteId: cli || null }); toast(avisoDeEnvio(ligado)); }
       recarregar("demandas");
       setTexto(""); setNovo(false);
       if (campo.current) campo.current.style.height = "";
@@ -51,12 +56,14 @@ export default function DirectorBar() {
   return (
     <section className="diretor-barra" aria-label="Conversa com o Diretor">
       {ultimo && <div className="diretor-conversa" aria-live="polite">
-        <p className="voce"><b>Você:</b> {ultimo.instrucoes}</p>
+        <p className="voce"><b>Você{nomeCliente ? ` (${nomeCliente})` : ""}:</b> {ultimo.instrucoes}</p>
         <p className="ele"><b>Diretor:</b> {fala(ultimo, ligado)}</p>
         <div className="row small" style={{ gap: 14 }}><Link to="/agentes/especialistas">Ver pedidos</Link>
           {ultimo.status === "aguardando_resposta" && <button type="button" className="link" onClick={() => { setNovo(!novo); campo.current?.focus(); }}>{novo ? "Responder à pergunta" : "Fazer outro pedido"}</button>}</div>
       </div>}
       <form className="diretor-campo" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+        {!respondendo && <select className="sel" aria-label="Cliente do pedido" value={cli} onChange={(e) => setCli(e.target.value)}>
+          <option value="">Cliente (opcional)</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>}
         <textarea ref={campo} rows={1} value={texto} aria-label={respondendo ? "Sua resposta ao Diretor" : "Pedido ao Diretor"}
           placeholder={respondendo ? "Escreva a resposta" : "Peça algo ao Diretor"}
           onChange={(e) => { setTexto(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; }}
