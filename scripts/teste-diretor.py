@@ -37,6 +37,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cliente-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
     q["criado_por"]=uid; ir("/"); assert bar.get_by_label("Cliente do pedido").count()==0; campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q
     q.update(status="aguardando_resposta",entrada={}); pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
+    ir("/crm"); assert pg.get_by_role("button",name="Falar com o Diretor").count()==0 and pg.get_by_role("button",name="Ajuda do módulo").count()==0; pg.screenshot(path="/tmp/shots/crm-sem-diretor.png")
     # no post: um botão só, o post salvo vai junto
     ir("/clientes/c1/conteudo?post=q4"); t=dlg().inner_text(); assert "Redator" not in t and "Designer" not in t,t
     clicar("Falar com o Diretor",dlg()); clicar("Crie a arte deste post.",dlg()); pg.screenshot(path="/tmp/shots/dir-post.png"); clicar("Enviar ao Diretor")

@@ -30,7 +30,6 @@ export default function Crm() {
   const [perder, setPerder] = useState<Doc<Oportunidade> | null>(null);
   const [motivo, setMotivo] = useState("");
   const [hist, setHist] = useState(false);
-  const [ajuda, setAjuda] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -122,7 +121,6 @@ export default function Crm() {
         <div className="grow"><p className="eb">CONEXÕES QUE MOVEM A SPECTRA</p><h1 className="h1">CRM & oportunidades.</h1><p className="muted" style={{ margin: 0 }}>Da primeira conversa à próxima grande parceria.</p></div>
         <div className="row">
           <button className="btn" onClick={() => setHist(true)}><History size={16} />Histórico</button>
-          <button className="btn" onClick={() => setAjuda(true)}>Ajuda do módulo</button>
           <button className="btn primary" onClick={() => setModal({})}><Plus size={16} />Nova oportunidade</button>
         </div>
       </section>
@@ -220,13 +218,6 @@ export default function Crm() {
           {[...atividades].sort((a, b) => b.em.localeCompare(a.em)).slice(0, 300).map((a) => <div key={a.id} className="list-row"><div className="grow"><b>{a.nome}</b> <span className="muted">{a.texto}</span><div className="small muted">{fmtDateTime(a.em)}</div></div></div>)}
           {!atividades.length && <Empty title="Uma história para começar">Criações, alterações e exclusões aparecerão aqui.</Empty>}
         </Drawer>
-      )}
-      {ajuda && (
-        <Modal eyebrow="AJUDA DO MÓDULO · MISSÃO DE INÍCIO" title="Uma conexão por vez." onClose={() => setAjuda(false)}>
-          {[["Cadastre a oportunidade.", "Contato, origem, valor e próximo passo na fase Básico."], ["Conecte a presença digital.", "Guarde os links das redes sociais da marca."], ["Registre o combinado.", "Contratos, escopos, serviços e condições de pagamento."], ["Movimente a conversa.", "Arraste os cards ou altere a etapa. Ganha cria o cliente e preserva os contratos."]].map(([t, d], i) => (
-            <div key={t} className="row nowrap"><span className="pill violet">{i + 1}</span><span><b>{t}</b> <span className="muted">{d}</span></span></div>
-          ))}
-        </Modal>
       )}
     </main>
   );
