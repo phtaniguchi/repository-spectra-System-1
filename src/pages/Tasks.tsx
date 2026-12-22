@@ -77,7 +77,7 @@ export default function Tasks() {
       ) : (
         <section className="page-head">
           <div className="grow"><p className="eb">UM BOM PROCESSO FAZ A CRIAÇÃO FLUIR</p><h1 className="h1">Tarefas & rotina.</h1><p className="muted" style={{ margin: 0 }}>Cada cliente no centro. Cada entrega no seu tempo. O Gerente de projetos aponta o que está parado.</p></div>
-          <AgentButton className="btn" agente="gerente" acao="planejar_semana" clienteId={null} entrada={() => ({ tarefas_abertas: doMes.filter((t) => t.status !== "Concluída").map((t) => ({ titulo: t.titulo, cliente: clientes.find((c) => c.id === t.clienteId)?.nome, data: t.data, status: t.status })) })}>Pedir ao Gerente: planejar a semana</AgentButton>
+          <AgentButton className="btn" agente="gerente" acao="planejar_semana" clienteId={null} entrada={() => ({ tarefas_abertas: doMes.filter((t) => t.status !== "Concluída").map((t) => ({ titulo: t.titulo, cliente: clientes.find((c) => c.id === t.clienteId)?.nome, data: t.data, status: t.status })) })}>Planejar a semana</AgentButton>
         </section>
       )}
 

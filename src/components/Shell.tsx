@@ -2,14 +2,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Home, Inbox, Target, Orbit, CalendarDays, ListChecks, Folder, Bot, Workflow, Activity, Clapperboard, PenTool,
-  Users, Trophy, Wallet, Menu, Search, RefreshCw, Bell, Zap, Flame, HelpCircle, LogOut, Lock, Laptop,
+  Users, Trophy, Wallet, Menu, Search, RefreshCw, Bell, Zap, Flame, HelpCircle, LogOut, Lock, Laptop, Send,
 } from "lucide-react";
 import { sb, uid } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { acessoDaRota } from "@/lib/acesso";
+import { acessoDaRota, pode } from "@/lib/acesso";
 import { contarFila } from "@/lib/fila";
 import { levelOf } from "@/lib/game";
 import { useMacs, usePropostas } from "@/lib/especialistas";
+import { usePerguntasDoDiretor } from "@/lib/diretor";
+import DirectorRequest from "./DirectorRequest";
 import { Avatar, Bar } from "./ui";
 import { SpectraMark, SpectraName } from "./Brand";
 
@@ -67,6 +69,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const pend = usePendingApprovals();
   const { rows: propostas } = usePropostas();
   const propPend = me?.papel === "admin" ? propostas.filter((p) => p.status === "pendente").length : 0;
+  const perguntas = usePerguntasDoDiretor();
   const ve = (to: string) => acessoDaRota(me, to) !== "nao";
   const lv = levelOf(xp.total);
   const ic = { size: 18, strokeWidth: 1.8 };
@@ -102,7 +105,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       <div className="nav-group">
         {ve("/agentes") && <span className="nav-label">AGENTES</span>}
         {ve("/agentes") && <Item to="/agentes" end icon={<Bot {...ic} />} label="Central de agentes" />}
-        {ve("/agentes/especialistas") && <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Especialistas" badge={propPend || undefined} />}
+        {ve("/agentes/especialistas") && <Item to="/agentes/especialistas" icon={<Laptop {...ic} />} label="Diretor e pedidos" badge={propPend + perguntas || undefined} />}
         {ve("/automacoes") && <Item to="/automacoes" icon={<Workflow {...ic} />} label="Automações" />}
         {ve("/execucoes") && <Item to="/execucoes" icon={<Activity {...ic} />} label="Execuções e custos" />}
         {ve("/agentes/video") && <Item to="/agentes/video" icon={<Clapperboard {...ic} />} label="Editor de vídeos" />}
@@ -131,7 +134,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
 const CRUMBS: [RegExp, string][] = [
   [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Aprovações"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
   [/^\/clientes/, "Clientes"], [/^\/conteudo/, "Conteúdo diário"], [/^\/tarefas/, "Tarefas & rotina"], [/^\/arquivos/, "Arquivos"],
-  [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Especialistas"], [/^\/agentes/, "Central de agentes"],
+  [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Diretor e pedidos"], [/^\/agentes/, "Central de agentes"],
   [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/jogo/, "Sistema de jogo"], [/^\/equipe/, "Equipe e acessos"],
 ];
 
@@ -141,6 +144,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const xp = useMyXp();
   const pend = usePendingApprovals();
   const { online } = useMacs();
+  const { me } = useAuth();
+  const [diretor, setDiretor] = useState(false);
+  // Dentro de um cliente, o pedido já sai com ele.
+  const cliente = pathname.match(/^\/clientes\/([^/]+)/)?.[1];
   const [syncing, setSyncing] = useState(false);
   return (
     <header className="topbar">
@@ -152,7 +159,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("busca-global", { detail: (e.target as HTMLInputElement).value })); }} />
       </label>
       <div className="row" style={{ marginLeft: "auto" }}>
-        <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" style={{ background: "currentColor" }} />{syncing ? "Atualizando…" : "Tudo sincronizado"}</span>
+        {pode(me, "agentes", true) && <button className="btn primary" onClick={() => setDiretor(true)}><Send size={16} />Falar com o Diretor</button>}
+        <span className="row small" style={{ gap: 6, color: syncing ? "var(--warn)" : "var(--ok)" }}><span className="dot" role="img" aria-label={syncing ? "Atualizando" : "Tudo sincronizado"} title={syncing ? "Atualizando…" : "Tudo sincronizado"} style={{ background: "currentColor" }} /></span>
         <NavLink to="/agentes/especialistas" className="row small" style={{ gap: 6, textDecoration: "none", color: online.length ? "var(--ok)" : "var(--muted)" }} title="Especialistas que rodam no Mac do Pedro">
           <Laptop size={15} />{online.length ? "Mac do Pedro online" : "Mac do Pedro desligado"}</NavLink>
         <span className="xp"><Zap size={14} />+{xp.hoje} XP hoje</span>
@@ -161,6 +169,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <Bell size={18} />{pend > 0 && <span style={{ position: "absolute", top: -6, right: -6, background: "var(--violet)", color: "#fff", fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "2px 6px" }}>{pend}</span>}
         </NavLink>
       </div>
+      {diretor && <DirectorRequest clienteId={cliente ? decodeURIComponent(cliente) : undefined} onClose={() => setDiretor(false)} />}
     </header>
   );
 }

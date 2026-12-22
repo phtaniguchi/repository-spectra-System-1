@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Pause, Play, Settings2, Zap } from "lucide-react";
+import { Pause, Play, Settings2 } from "lucide-react";
 import { sb } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { useAgentes, useAprovacoes, useClientes, useExecucoes } from "@/lib/hooks";
+import { useAgentes, useAprovacoes, useExecucoes } from "@/lib/hooks";
 import { ACOES } from "@/lib/agents";
 import { fmtUSD, thisMonth } from "@/lib/format";
 import { AUTONOMIA, type Agente, type Autonomia } from "@/lib/types";
-import AgentButton from "@/components/AgentButton";
 import { Avatar, Bar, Confirm, Field, Modal, errMsg, useToast } from "@/components/ui";
 
 export function useScore() {
@@ -56,11 +55,8 @@ export default function Agents() {
   const { isAdmin } = useAuth();
   const toast = useToast();
   const { rows: agentes, loading } = useAgentes();
-  const { ativos: clientes } = useClientes();
   const score = useScore();
   const [cfg, setCfg] = useState<Agente | null>(null);
-  const [pedir, setPedir] = useState<Agente | null>(null);
-  const [acao, setAcao] = useState(""); const [cli, setCli] = useState(""); const [inst, setInst] = useState("");
   const [parar, setParar] = useState(false);
   const ativos = agentes.filter((a) => a.ativo).length;
   const toggle = async (a: Agente) => { const { error } = await sb.from("agentes").update({ ativo: !a.ativo }).eq("id", a.id); if (error) toast(errMsg(error)); };
@@ -92,7 +88,6 @@ export default function Agents() {
                 <div className="row" style={{ gap: 4 }}>{Object.entries(a.autonomia).map(([k, v]) => <span key={k} className={`pill ${v === "aprovar" ? "warn" : v === "sozinho" ? "ok" : v === "sugere" ? "" : "violet"}`} title={ACOES[k] ?? k}>{(ACOES[k] ?? k).split(" ")[0]} · {AUTONOMIA.find((x) => x.k === v)?.n}</span>)}</div>
                 <div className="row small muted">{s.ajustes} ajuste(s) pedidos · {s.erros} erro(s) · {s.pendentes ? <Link to="/aprovacoes">{s.pendentes} na fila</Link> : "fila limpa"}</div>
                 <div className="row">
-                  <button className="btn primary" disabled={!a.ativo} onClick={() => { setPedir(a); setAcao(Object.keys(a.autonomia)[0] ?? ""); }}><Zap size={16} />Pedir trabalho</button>
                   {isAdmin && <button className="btn" onClick={() => setCfg(a)}><Settings2 size={16} />Configurar</button>}
                   {isAdmin && <button className="btn icon" aria-label={a.ativo ? `Pausar ${a.nome}` : `Ativar ${a.nome}`} onClick={() => toggle(a)}>{a.ativo ? <Pause size={16} /> : <Play size={16} />}</button>}
                 </div>
@@ -101,18 +96,6 @@ export default function Agents() {
         </section>
       )}
       {cfg && <Config a={cfg} onClose={() => setCfg(null)} />}
-      {pedir && (
-        <Modal eyebrow={pedir.funcao.toUpperCase()} title={`Pedir trabalho a ${pedir.nome}`} onClose={() => setPedir(null)}
-          footer={<><span className="grow" /><button className="btn" onClick={() => setPedir(null)}>Cancelar</button>
-            <AgentButton agente={pedir.id} acao={acao} clienteId={cli || null} entrada={() => ({ instrucao: inst })} onDone={() => setPedir(null)}>Enviar ao agente</AgentButton></>}>
-          <div className="grid g2">
-            <Field label="Ação"><select className="sel" value={acao} onChange={(e) => setAcao(e.target.value)}>{Object.keys(pedir.autonomia).map((k) => <option key={k} value={k}>{ACOES[k] ?? k}</option>)}</select></Field>
-            <Field label="Cliente"><select className="sel" value={cli} onChange={(e) => setCli(e.target.value)}><option value="">Geral (sem cliente)</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Field>
-          </div>
-          <Field label="O que você precisa?" hint="O agente já lê o cérebro da marca e o briefing do cliente escolhido."><textarea className="ta" value={inst} onChange={(e) => setInst(e.target.value)} placeholder="Ex.: 4 posts para a semana do Natal, foco em presentes corporativos." /></Field>
-          <span className="small muted">Autonomia desta ação: <b>{AUTONOMIA.find((x) => x.k === pedir.autonomia[acao])?.n ?? "Pede aprovação"}</b>.</span>
-        </Modal>
-      )}
       {parar && <Confirm danger text="Pausar todos os agentes agora? Nada novo será executado até você reativar." yes="Pausar todos" onNo={() => setParar(false)} onYes={pararTodos} />}
     </main>
   );

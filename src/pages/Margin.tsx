@@ -35,7 +35,7 @@ export default function Margin() {
   return (
     <main className="main">
       <section className="page-head"><div className="grow"><p className="eb">NUMA AGÊNCIA AGENTE, A MARGEM É O PLACAR</p><h1 className="h1">Margem por cliente.</h1><p className="muted" style={{ margin: 0 }}>Mensalidade − custo dos agentes − horas humanas de supervisão. Valores do mês atual; custo de IA estimado pelos tokens.</p></div>
-        <AgentButton className="btn" agente="financeiro" acao="preparar_cobranca" clienteId={null} entrada={() => ({ mes, clientes: linhas.map((l) => ({ cliente: l.c.nome, mensalidade: l.receita })) })}>Pedir ao Financeiro: preparar cobranças</AgentButton></section>
+        <AgentButton className="btn" agente="financeiro" acao="preparar_cobranca" clienteId={null} entrada={() => ({ mes, clientes: linhas.map((l) => ({ cliente: l.c.nome, mensalidade: l.receita })) })}>Preparar cobranças</AgentButton></section>
       <section className="grid g4">
         <div className="card" style={{ gap: 4 }}><span className="eb">Receita recorrente</span><b style={{ fontSize: 26 }}>{fmtBRL(tot.r)}</b></div>
         <div className="card" style={{ gap: 4 }}><span className="eb">Custo dos agentes</span><b style={{ fontSize: 26 }}>{fmtBRL(tot.ia)}</b></div>

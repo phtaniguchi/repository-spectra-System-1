@@ -43,9 +43,9 @@ def handle2(route):
             else: rows.append({"id":f"g{len(rows)}","criado_em":agora,"status":"na_fila","aprovacao_id":None,**r} if nome=="demandas" else {"id":f"g{len(rows)}",**r})
         return route.fulfill(status=201,json=[])
     if m=="PATCH":
-        for r in rows:
-            if "eq."+str(r["id"])==idq: r.update(json.loads(rq.post_data))
-        return route.fulfill(json=[])
+        mud=[r for r in rows if "eq."+str(r["id"])==idq]
+        for r in mud: r.update(json.loads(rq.post_data))
+        return route.fulfill(json=mud)
     sai=[r for r in rows if not idq.startswith("eq.") or "eq."+str(r["id"])==idq]
     for c in ("status","aprovacao_id"):
         if c in q: sai=[r for r in sai if "eq."+str(r.get(c))==q[c][0]]

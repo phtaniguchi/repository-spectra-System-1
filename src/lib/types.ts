@@ -326,7 +326,7 @@ export interface XpEvento { id: string; user_id: string; tipo: string; pontos: n
 export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
 export type { Doc } from "./db";
 
-export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "cancelada";
+export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "aguardando_resposta" | "cancelada";
 /** Pedido feito pela equipe a um especialista que roda no Mac. */
 export interface Demanda {
   id: string;
@@ -346,6 +346,10 @@ export interface Demanda {
   arquivos: unknown[];
   erro: string | null;
   aprovacao_id: string | null;
+  /** Pedido feito ao Diretor de onde esta parte saiu. */
+  origem_id?: string | null;
+  /** Por que o Diretor mandou para este agente. */
+  motivo?: string | null;
   criado_por: string | null;
   criado_em: string;
   atualizado_em: string;

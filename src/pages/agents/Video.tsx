@@ -89,7 +89,7 @@ export default function Video() {
             <button className="btn primary" onClick={criar}>Criar pedido</button>
             <button className="btn" onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([texto(p, nomeCli(p.clienteId))], { type: "text/plain" })); a.download = "pedido-de-edicao.txt"; a.click(); }}><Download size={16} />Baixar pedido</button>
             <button className="btn" onClick={() => navigator.clipboard.writeText(texto(p, nomeCli(p.clienteId))).then(() => toast("Pedido copiado."))}><Copy size={16} />Copiar pedido</button>
-            <AgentButton className="btn" agente="editor_video" acao="preparar_pedido" clienteId={p.clienteId || null} disabled={!p.clienteId} entrada={() => ({ rascunho: p })}>Pedir ao Editor de vídeo para completar</AgentButton>
+            <AgentButton className="btn" agente="editor_video" acao="preparar_pedido" clienteId={p.clienteId || null} disabled={!p.clienteId} entrada={() => ({ rascunho: p })}>Completar o pedido</AgentButton>
           </div>
         </section>
 
