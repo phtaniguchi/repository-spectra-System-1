@@ -4,7 +4,7 @@ Precisa de: pip install playwright && playwright install chromium"""
 import json, time, sys, os
 os.makedirs("/tmp/shots", exist_ok=True)
 from playwright.sync_api import sync_playwright
-BASE="http://localhost:4173"
+BASE=os.environ.get("BASE","http://localhost:4173")
 uid="11111111-1111-1111-1111-111111111111"
 user={"id":uid,"aud":"authenticated","role":"authenticated","email":"equipe@exemplo.test","user_metadata":{"nome":"Pedro"},"app_metadata":{}}
 sess={"access_token":"x.y.z","token_type":"bearer","expires_in":360000,"expires_at":int(time.time())+360000,"refresh_token":"r","user":user}

@@ -6,12 +6,11 @@ import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { useClientes, useFila } from "@/lib/hooks";
 import { podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
-import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/lib/cliente";
-import AgentButton from "./AgentButton";
 import LinkPortal from "./LinkPortal";
+import DirectorRequest from "./DirectorRequest";
 import PublicarPost from "./PublicarPost";
 import { CartoesEtapa, Previa, Selo } from "./PostVisual";
 import { Avatar, Confirm, Field, Modal, errMsg, useToast } from "./ui";
@@ -61,28 +60,13 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const [repMidia, setRepMidia] = useState(false);
   const [del, setDel] = useState(false);
   const [publicar, setPublicar] = useState<{ id: string; modo?: "horario" | "ja" } | null>(null);
+  const [diretor, setDiretor] = useState<string | null>(null);
   // Estável entre as teclas digitadas: a janela devolve o foco ao primeiro campo quando esta função muda.
-  const fechar = useCallback(() => { if (!publicar) onClose(); }, [publicar, onClose]);
+  const fechar = useCallback(() => { if (!publicar && !diretor) onClose(); }, [publicar, diretor, onClose]);
   const { items: notas } = useDocs<Mensagem>("mensagens", [["clienteId", p.clienteId]]);
   const { items: biblioteca } = useDocs<Arquivo>("arquivos", [["clienteId", p.clienteId]]);
   const cli = clientes.find((c) => c.id === p.clienteId);
-  const { prontos, online } = useMacs();
-  const [pedindoArte, setPedindoArte] = useState(false);
-  const designerPronto = prontos.has("designer");
-  const pedirArte = async () => {
-    if (!id) return;
-    setPedindoArte(true);
-    try {
-      await pedirAoEspecialista({
-        agente_id: "designer", cliente_id: p.clienteId, tipo: "criar_arte", prioridade: "normal",
-        titulo: `Arte: ${p.titulo || "post"}`,
-        instrucoes: `Criar a arte deste post (${p.formato}, ${p.canal}) seguindo a direção de arte e o roteiro.`,
-        entrada: { post_id: id, post: { titulo: p.titulo, data: p.data, formato: p.formato, canal: p.canal, tema: p.etapas.tema.texto,
-          roteiro: p.etapas.roteiro.texto, direcao: p.etapas.direcao.texto, legenda: p.etapas.legenda.texto } },
-      });
-      toast(online.length ? "Pedido enviado ao Designer. A arte chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.");
-    } catch (e) { toast(errMsg(e)); } finally { setPedindoArte(false); }
-  };
+  const comDiretor = demandas.some((d) => d.tipo === "distribuir" && !!id && d.entrada?.post_id === id && ["na_fila", "em_producao", "aguardando_cota"].includes(d.status));
   const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: { ...x.etapas[k], ...patch } } }));
   const meta = ETAPAS_POST.find((e) => e.k === etapa)!;
 
@@ -150,6 +134,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     onData={(d) => { base.current = { ...base.current, ...d }; setP((x) => ({ ...x, ...d })); }} />;
   const abrirPublicar = async (modo?: "horario" | "ja") => { const salvo = await salvar(false); if (salvo) setPublicar({ id: salvo, modo }); };
 
+  // O Diretor lê o post que está salvo.
+  const falarComDiretor = async () => { const salvo = await salvar(false); if (salvo) setDiretor(salvo); };
+
   return (<>
     <Modal size="post" solto title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}>
       <header className="post-topo">
@@ -170,10 +157,8 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>
           <Previa post={p} />
-          <AgentButton className="btn sm" agente="redator" acao="escrever_post" clienteId={p.clienteId} entrada={() => ({ post_atual: p, ...(id ? { post_id: id } : {}), pedido: "Complete ou melhore roteiro, direção e legenda deste post." })}>Pedir textos ao Redator</AgentButton>
-          <button className="btn sm" disabled={!id || !designerPronto || pedindoArte} onClick={pedirArte}
-            title={!id ? "Salve o post antes de pedir a arte" : !designerPronto ? "O Designer ainda não está pronto no Mac" : "O Designer cria a arte em PNG a partir da direção de arte"}>
-            {pedindoArte ? "Enviando…" : designerPronto ? "Pedir arte ao Designer" : "Arte pelo Designer · em breve"}</button>
+          <button className="btn sm" disabled={!id && !p.etapas.tema.texto.trim()} onClick={falarComDiretor} title={id || p.etapas.tema.texto.trim() ? "Salva o post e abre o pedido" : "Defina o tema antes"}><Send size={14} />Falar com o Diretor</button>
+          {comDiretor && <span className="small muted">O Diretor está com um pedido sobre este post.</span>}
         </div>
 
         <div className="col" style={{ gap: 18, minWidth: 0 }}>
@@ -254,5 +239,6 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       {del && id && <Confirm danger text="Excluir este conteúdo?" yes="Excluir conteúdo" onNo={() => setDel(false)} onYes={async () => { await deleteDoc("posts", id); toast("Conteúdo excluído."); onClose(); }} />}
     </Modal>
     {janelaPublicar}
+    {diretor && <DirectorRequest clienteId={p.clienteId} post={{ id: diretor, titulo: p.titulo, temTexto: !!(p.etapas.roteiro.texto || p.etapas.legenda.texto).trim(), video: p.formato === "Reels" }} onClose={() => setDiretor(null)} />}
   </>);
 }

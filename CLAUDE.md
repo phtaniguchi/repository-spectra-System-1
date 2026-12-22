@@ -19,6 +19,7 @@ Antes de qualquer tarefa grande, leia `docs/HANDOFF.md` (estado atual, decisões
   "pendente"; contas de teste poluem a equipe.
 - **Nunca gravar segredos no repositório.** A chave publicável do Supabase (`sb_publishable_…`) pode ficar no código;
   chaves de IA, `service_role` e senhas ficam só nos segredos do Supabase / Keychain do Mac.
+- **A equipe pede tudo ao Diretor**, nunca a um especialista pelo nome. Botão novo que cria trabalho não cita agente.
 - **Agentes nunca publicam nada para cliente sem passar pela fila de aprovação** e pelo Revisor de compliance.
 - **Nunca trocar para chave de API paga por conta própria** quando a cota da assinatura acabar: pausar e perguntar ao Pedro.
 - Tabelas de documento têm `cliente_id` **gerado** a partir de `data->>'clienteId'`: nunca escreva `cliente_id` direto.
@@ -36,6 +37,7 @@ npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as
 python3 scripts/teste-modais.py                                    # abre os modais principais
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 python3 scripts/teste-cliente.py                                   # aprovação do cliente no portal antes de publicar
+python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
 

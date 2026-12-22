@@ -58,7 +58,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
         doMac = await ajusteParaEspecialista(a, fb);
         if (!doMac) runAgent(a.agente_id, a.tipo, a.cliente_id, { pedido_original: out, ajuste_pedido: fb }, "ajuste_na_fila").catch((e) => toast(errMsg(e)));
       }
-      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "Ajuste enviado ao especialista do Mac." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.", pts);
+      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "O Diretor já repassou o ajuste." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.", pts);
       onDone();
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };

@@ -266,7 +266,7 @@ export function situacoes(p: Post, id: string | undefined, cartoes: Cartao[], de
   const naFila = cartoes.find((c) => c.postId === id && !!id);
   const fazendo = new Set<EtapaKey>();
   for (const d of demandas) if (id && d.entrada?.post_id === id && ["na_fila", "em_producao", "aguardando_cota"].includes(d.status))
-    for (const k of (d.entrada.etapas as EtapaKey[] | undefined) ?? (d.tipo === "criar_arte" ? ["midia"] : d.tipo === "revisar_publicacao" ? [] : ["roteiro", "direcao", "legenda"]) as EtapaKey[]) fazendo.add(k);
+    for (const k of (d.entrada.etapas as EtapaKey[] | undefined) ?? (d.tipo === "criar_arte" ? ["midia"] : ["revisar_publicacao", "distribuir"].includes(d.tipo) ? [] : ["roteiro", "direcao", "legenda"]) as EtapaKey[]) fazendo.add(k);
   return Object.fromEntries(ETAPAS_POST.map(({ k }) => {
     const s = p.etapas[k].status;
     return [k, naFila && k in naFila.etapas ? "Em aprovação" : fazendo.has(k) && s !== "Aprovado" ? "Em produção" : s === "Rascunho" ? "A fazer" : s === "Ajuste" ? "Em ajuste" : s];

@@ -23,7 +23,7 @@ export default function AgentButton({ agente, acao, clienteId, entrada, children
           const e = entrada();
           const pedido = [e.pedido, e.instrucao, e.tarefa, e.alteracoes].find((x) => typeof x === "string" && x.trim()) as string | undefined;
           await pedirAoEspecialista({ agente_id: agente, cliente_id: clienteId, tipo: acao, prioridade: "normal", titulo: ACOES[acao] ?? acao, instrucoes: pedido ?? ACOES[acao] ?? acao, entrada: e });
-          toast(online.length ? "Pedido enviado ao especialista do Mac. A entrega chega na fila de aprovação em alguns minutos." : "Pedido na fila. O especialista começa quando o Mac do Pedro ligar.");
+          toast(online.length ? "O Diretor já repassou ao especialista. A entrega chega em Aprovações em alguns minutos." : "Pedido na fila. O especialista começa quando o Mac do Pedro ligar.");
           onDone?.();
           return;
         }

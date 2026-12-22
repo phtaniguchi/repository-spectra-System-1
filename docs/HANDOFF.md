@@ -134,6 +134,14 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      (planejar_semana), financeiro (preparar_cobranca), editor_video (preparar_pedido), analista
      (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento, SDR e tráfego seguem pela IA paga.
    - Pedido do Redator feito de dentro de um post (`post_id`) atualiza o mesmo post ao aprovar.
+4c. **Agente Diretor (21/12/2026, verificador 1.7.0, migração `20261222000500_v2_agente_diretor.sql`):**
+   - "Falar com o Diretor" (topo de todas as telas, cliente e post) cria demanda `diretor/distribuir` em texto livre. No Mac,
+     ele roda antes dos outros: `diretor_contexto` → Claude → `diretor_distribuir` (o banco confere tudo e cria as partes, com
+     `origem_id` e `motivo`). Pode perguntar (`aguardando_resposta`) e registrar observações (`registrar_observacao`, na fila).
+   - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.
+   - Passagens automáticas (gatilhos no banco): 4 textos aprovados e sem mídia → arte (menos Reels); tema aprovado sem textos →
+     Redator; briefing respondido → regras da marca e, se não houver, análise. Pausar o Diretor desliga as passagens.
+   - Ordem para pôr no ar: migração → `instalar.sh` no Mac → site.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)
@@ -206,7 +214,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - `src/lib/fila.ts` junta as entregas dos agentes (`aprovacoes`) e as etapas enviadas pela equipe em um cartão por post.
     As decisões por etapa ficam em `aprovacoes.conteudo.decisoes`; a entrega fecha quando não sobra etapa aberta.
   - Post novo proposto por agente só entra no calendário na primeira decisão. Mudar uma etapa aprovada manda ela de volta para a fila.
-  - **O cliente também aprova** (pedido do Pedro em 21/12/2026, migração `20261221234500_v2_cliente_aprova.sql`): equipe aprova as 5 etapas →
+  - **O cliente também aprova** (pedido do Pedro em 21/12/2026, migração `20261222003000_v2_cliente_aprova.sql`): equipe aprova as 5 etapas →
     o post aparece no portal → o cliente aprova → `publicacao_pedir` libera. A resposta fica em `post_cliente`, que a equipe só lê
     (`src/lib/cliente.ts`); o ok vale só para a versão que ele viu. "Pedir ajuste" devolve as etapas marcadas para Aprovações com o recado.
     Enquanto o post é refeito, o portal mostra só o título e a conversa. Teste: `scripts/teste-cliente.py`.

@@ -16,7 +16,7 @@ export default function Designer() {
             Também dá para pedir uma peça avulsa em Especialistas. A arte passa pelo Revisor e pela fila de aprovação; ao aprovar, vai para a etapa Mídia do post e para Arquivos.
             Sem kit visual o resultado é simples: preencha a aba Visual do cliente para artes com a cara da marca.</p>
         </div>
-        <Link className="btn" to="/agentes/especialistas">Abrir Especialistas</Link>
+        <Link className="btn" to="/agentes/especialistas">Ver os pedidos</Link>
       </section>
     </main>
   );

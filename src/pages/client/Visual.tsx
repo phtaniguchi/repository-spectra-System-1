@@ -51,7 +51,7 @@ export default function Visual() {
   const pronto = secoes.filter(Boolean).length;
   const gravar = async (kk: KitVisual) => { await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); };
   const salvar = async () => { try { await gravar(k); toast("Kit salvo."); } catch (e) { toast(errMsg(e)); } };
-  const avisoPedido = (novo: boolean) => novo ? (online.length ? "Pedido enviado ao Designer do Mac. O kit chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.")
+  const avisoPedido = (novo: boolean) => novo ? (online.length ? "O Diretor repassou ao Designer. O kit chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.")
     : "Já existe um pedido de kit na fila: ele vai usar o que está salvo agora.";
   /** Salva o kit (o Designer lê o que está salvo) e pede o kit ao Designer do Mac. */
   const pedirKit = async (motivo: string, foco?: "logo" | "elementos") => {
