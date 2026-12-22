@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Anexos from "@/components/Anexos";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
@@ -78,6 +79,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       {open && (
         <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
           {out.resultado && <div className="md">{out.resultado}</div>}
+          {out.anexos?.length ? <Anexos itens={out.anexos} /> : null}
           {out.artes?.length ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
             <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" style={{ display: "flex", flexDirection: "column", gap: 4, textDecoration: "none" }}>
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />

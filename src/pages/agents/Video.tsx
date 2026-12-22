@@ -5,7 +5,9 @@ import { useAuth } from "@/lib/auth";
 import { useClientes, usePosts } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 import type { Doc, MidiaItem, PedidoVideo } from "@/lib/types";
+import { MAX_MB } from "@/lib/anexos";
 import AgentButton from "@/components/AgentButton";
+import Anexos from "@/components/Anexos";
 import { Confirm, Empty, Field, errMsg, useToast } from "@/components/ui";
 
 const FORMATOS = ["Reels orgânico", "Criativo de anúncio", "Seguir referência", "Stories", "Aula / explicação", "Vídeo institucional"];
@@ -50,7 +52,7 @@ export default function Video() {
     if (!files || !sel) return;
     try {
       const novos: MidiaItem[] = [];
-      for (const f of Array.from(files)) { if (f.size > 90e6) { toast(`${f.name} passa de 90 MB.`); continue; } const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo }); }
+      for (const f of Array.from(files)) { if (f.size > MAX_MB * 1024 * 1024) { toast(`${f.name} passa de ${MAX_MB} MB, o limite por arquivo do plano atual.`); continue; } const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo }); }
       const anexos = { brutos: [], referencia: [], imagens: [], ...sel.anexos };
       await patchDoc<PedidoVideo>("pedidos_video", sel.id, { anexos: { ...anexos, [campo]: [...anexos[campo], ...novos] } });
       toast("Anexos enviados.");
@@ -101,9 +103,9 @@ export default function Video() {
             <select className="sel" aria-label="Situação do pedido" value={sel.status} onChange={(e) => patchDoc<PedidoVideo>("pedidos_video", sel.id, { status: e.target.value as PedidoVideo["status"] })}>{["Rascunho", "Na fila", "Editando", "Em revisão", "Aprovado"].map((s) => <option key={s}>{s}</option>)}</select>
             <div className="row"><button className="btn" style={{ flex: 1 }} onClick={() => { setP({ ...sel }); }}>Editar pedido</button><button className="btn danger" style={{ flex: 1 }} onClick={() => setDel(true)}>Excluir da produção</button></div>
             {([["brutos", "Vídeos brutos", ".mp4,.mov,.webm"], ["referencia", "Vídeo de referência", ".mp4,.mov,.webm"], ["imagens", "Imagens e prints", ".jpg,.jpeg,.png,.webp"]] as const).map(([k, n, acc]) => (
-              <label key={k} className="col" style={{ border: "1.5px dashed #cfc8dc", borderRadius: 12, background: "var(--soft)", padding: 12, cursor: "pointer", gap: 2 }}>
+              <div key={k} className="col" style={{ gap: 6 }}><label className="col" style={{ border: "1.5px dashed #cfc8dc", borderRadius: 12, background: "var(--soft)", padding: 12, cursor: "pointer", gap: 2 }}>
                 <span className="row nowrap"><Upload size={14} /><b className="small">{n}</b><span className="grow" /><span className="small muted">{sel.anexos?.[k]?.length ?? 0}</span></span>
-                <span className="small muted">{acc.replace(/,/g, ", ")} · até 90 MB por arquivo</span><input type="file" hidden multiple accept={acc} onChange={(e) => anexar(k, e.target.files)} /></label>))}
+                <span className="small muted">{acc.replace(/,/g, ", ")} · até {MAX_MB} MB por arquivo</span><input type="file" hidden multiple accept={acc} onChange={(e) => anexar(k, e.target.files)} /></label><Anexos itens={sel.anexos?.[k] ?? []} /></div>))}
             <button className="btn dark" style={{ minHeight: 52 }} onClick={() => patchDoc<PedidoVideo>("pedidos_video", sel.id, { status: "Na fila" }).then(() => toast("Pedido enviado para a fila do Mac."))}>Iniciar edição no Mac</button>
             <span className="small muted">A ligação com o app de edição do Mac ainda precisa ser apontada para esta versão; até lá, a situação do pedido é atualizada aqui.</span>
           </> : <Empty title="Nenhum pedido na fila." />}
