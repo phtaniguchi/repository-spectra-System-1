@@ -4,7 +4,7 @@ import { deleteDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { fmtDateTime } from "@/lib/format";
 import type { Doc, ItemCriativo } from "@/lib/types";
-import { Empty, Field, Modal, Xp, errMsg, useToast } from "@/components/ui";
+import { Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
 const TIPOS = [
@@ -38,7 +38,7 @@ export default function Creative() {
 
   return (
     <section className="card">
-      <div className="row"><div className="grow"><p className="eb">UM BOM INSIGHT MERECE UM LUGAR</p><h2 className="h2">Bora criar para {c.nome}?</h2><p className="small muted" style={{ margin: 0 }}>Ideias soltas, referências e possibilidades. Tudo conectado à marca e lido pelos agentes.</p></div><Xp>Ideia usada em post: +15 XP</Xp></div>
+      <div className="row"><div className="grow"><p className="eb">UM BOM INSIGHT MERECE UM LUGAR</p><h2 className="h2">Bora criar para {c.nome}?</h2><p className="small muted" style={{ margin: 0 }}>Ideias soltas, referências e possibilidades. Tudo conectado à marca e lido pelos agentes.</p></div></div>
       <div className="grid g3" style={{ gridTemplateColumns: "repeat(6,minmax(0,1fr))" }}>
         {TIPOS.map(({ k, ic: Ic }) => k === "Upload"
           ? <label key={k} className="col" style={{ border: "1px solid var(--line)", background: "var(--soft)", borderRadius: 16, minHeight: 84, alignItems: "center", justifyContent: "center", cursor: "pointer", fontWeight: 600 }}><Ic size={22} color="var(--violet)" />{k}<input type="file" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>

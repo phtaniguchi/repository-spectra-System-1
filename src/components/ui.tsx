@@ -64,8 +64,6 @@ export function Empty({ title, children, action }: { title: string; children?: R
   return <div className="empty"><b>{title}</b>{children && <span>{children}</span>}{action}</div>;
 }
 
-export function Xp({ children }: { children: ReactNode }) { return <span className="xp">{children}</span>; }
-
 export function Bar({ pct, color, style }: { pct: number; color?: string; style?: React.CSSProperties }) {
   return <div className="bar" style={style} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
     <i style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;
@@ -115,21 +113,21 @@ export function Confirm({ text, onYes, onNo, yes = "Confirmar", danger }: { text
   );
 }
 
-// ---------- Toast com XP ----------
-type ToastMsg = { id: number; text: string; xp?: number };
-const ToastCtx = createContext<(text: string, xp?: number) => void>(() => {});
+// ---------- Toast ----------
+type ToastMsg = { id: number; text: string };
+const ToastCtx = createContext<(text: string) => void>(() => {});
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [msgs, setMsgs] = useState<ToastMsg[]>([]);
-  const push = useCallback((text: string, xp?: number) => {
+  const push = useCallback((text: string) => {
     const id = Date.now() + Math.random();
-    setMsgs((m) => [...m, { id, text, xp }]);
+    setMsgs((m) => [...m, { id, text }]);
     setTimeout(() => setMsgs((m) => m.filter((x) => x.id !== id)), 3800);
   }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div aria-live="polite">
-        {msgs.slice(-1).map((m) => <div className="toast" key={m.id}>{m.text}{m.xp ? <span className="xp">+{m.xp} XP</span> : null}</div>)}
+        {msgs.slice(-1).map((m) => <div className="toast" key={m.id}>{m.text}</div>)}
       </div>
     </ToastCtx.Provider>
   );

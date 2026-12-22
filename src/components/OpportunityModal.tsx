@@ -5,7 +5,7 @@ import { uid } from "@/lib/supabase";
 import { ESTAGIOS, ORIGENS, SERVICOS, type Contrato, type Doc, type Oportunidade } from "@/lib/types";
 import { useAuth } from "@/lib/auth";
 import { runPlaybooks } from "@/lib/agents";
-import { Chips, Field, Modal, Xp, errMsg, useToast } from "./ui";
+import { Chips, Field, Modal, errMsg, useToast } from "./ui";
 
 const vazio = (): Oportunidade => ({ nome: "", status: "Ativo", estagio: "lead", servicos: [], redes: {}, contratos: [] });
 const contratoVazio = (): Contrato => ({ titulo: "", status: "Ativo", tipo: "recorrente", servicos: [], valor: "", repeticoes: 0, periodicidade: "Mensal", pagamento: "PIX" });
@@ -48,7 +48,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }
 
   return (
     <Modal size="mid" eyebrow="CRM / NOVA CONEXÃO" title={opp ? `${opp.nome}.` : "Nova oportunidade."} sub="Tudo o que você precisa para começar uma boa parceria." onClose={onClose}
-      footer={<><span className="small muted grow">Ficha {Math.round((completa / 4) * 100)}% completa {completa === 4 && <Xp>pronta</Xp>}</span><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar oportunidade</button></>}>
+      footer={<><span className="small muted grow">Ficha {Math.round((completa / 4) * 100)}% completa {completa === 4 && <span className="pill ok">pronta</span>}</span><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar oportunidade</button></>}>
       <div className="grid g3" role="tablist">
         {([["basico", "01", "Básico", "A conexão"], ["redes", "02", "Redes", "A presença"], ["contratos", "03", "Contratos", "O combinado"]] as const).map(([k, n, t, s]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="row nowrap" style={{ textAlign: "left", border: tab === k ? "2px solid var(--violet)" : "1px solid var(--line)", background: tab === k ? "var(--violet-soft)" : "#fff", borderRadius: 14, padding: "10px 14px", cursor: "pointer" }}>
@@ -86,7 +86,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }
 
       {tab === "redes" && (
         <div className="col">
-          <b>Onde a marca acontece</b><span className="small muted">Os perfis reunidos em um só lugar. {redesN >= 2 && <Xp>2+ redes</Xp>}</span>
+          <b>Onde a marca acontece</b><span className="small muted">Os perfis reunidos em um só lugar. {redesN >= 2 && <span className="pill ok">2+ redes</span>}</span>
           {([["instagram", "Instagram", "@username ou https://instagram.com/…"], ["tiktok", "TikTok", "@username ou https://tiktok.com/@…"], ["youtube", "YouTube", "https://youtube.com/@canal"], ["facebook", "Facebook", "https://facebook.com/pagina"], ["linkedin", "LinkedIn", "https://linkedin.com/company/…"]] as const).map(([k, n, ph]) => (
             <Field key={k} label={n}><input className="in" value={d.redes?.[k] ?? ""} onChange={(e) => set("redes", { ...d.redes, [k]: e.target.value })} placeholder={ph} /></Field>
           ))}

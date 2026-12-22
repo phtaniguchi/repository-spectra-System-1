@@ -12,9 +12,6 @@ Plataforma interna da Spectra, redesenhada em torno de uma ideia: **os agentes d
 ### Autonomia dos agentes
 Cada ação de cada agente tem um nível: **Faz sozinho** · **Faz e avisa** (cai na caixa de entrada) · **Pede aprovação** (cai na fila) · **Só sugere**. O que vai para o cliente passa antes pelo **Revisor de compliance**. Ajustes explicados na fila viram regras no **cérebro da marca**, que todos os agentes leem.
 
-### Gamificação
-XP por supervisionar (aprovar, aprovar rápido, pegar erro, zerar a fila), ensinar (regras no cérebro, playbooks) e por resultado (aprovado pelo cliente de primeira, metas, oportunidades ganhas). Níveis: Faísca → Prisma → Feixe → Espectro → Supernova.
-
 ## Stack
 
 - React 18 + TypeScript + Vite, react-router, lucide-react
@@ -54,5 +51,4 @@ O primeiro cadastro vira administrador; os seguintes ficam pendentes até serem 
 
 - Conexão oficial com Meta (Instagram/Facebook) para publicar e ler métricas — botões aparecem desativados.
 - Fila do editor de vídeo ainda não está ligada ao app do Mac.
-- 4 recompensas do jogo marcadas "em breve" ainda não contam sozinhas.
 - Dados do app antigo (worker `aceleradoraspectra`, hoje desligado) não foram migrados.
