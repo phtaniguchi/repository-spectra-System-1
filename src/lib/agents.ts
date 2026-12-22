@@ -3,7 +3,7 @@ import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
 import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
-import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type MidiaItem, type PedidoVideo, type Post } from "./types";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrente, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -28,6 +28,11 @@ export interface AgentOutput {
   logo_id?: string;
   /** Campos da análise (Onboarding) que o Estrategista preencheu ao escrever o documento. */
   materiais?: Partial<Record<"instagram" | "perfil" | "campanhas" | "resultados" | "complementos", string>>;
+  /** Oferta do cliente e três promessas; a equipe escolhe uma ao aprovar a análise. */
+  oferta?: Oferta;
+  promessas?: Promessa[];
+  /** Concorrentes sugeridos pelo Espião; a equipe confirma até três ao aprovar. */
+  concorrentes?: Concorrente[];
   /** Post pronto para as redes: a versão exata que o Revisor conferiu. */
   publicacao?: PublicacaoPedida;
   /** Arquivos que vieram com o pedido ao Diretor (só no pedido de edição de vídeo). */
@@ -57,8 +62,28 @@ export async function runAgent(agente_id: string, acao: string, cliente_id: stri
   return d as AgentResult;
 }
 
+/** O que a equipe escolheu na própria aprovação. */
+export interface Escolhas { promessa?: string; concorrentes?: Concorrente[] }
+export const MAX_CONCORRENTES = 3;
+
+/** A promessa e a oferta ficam no cérebro da marca, onde todos os agentes leem. A versão nova pausa a anterior. */
+export async function guardarEstrategia(cid: string, promessa?: string, oferta?: Oferta) {
+  const regras = [
+    ...(promessa ? [{ categoria: "posicionamento", inicio: "Promessa principal:", texto: promessa }] : []),
+    ...(oferta ? [{ categoria: "oferta", inicio: "Oferta principal:", texto: `${oferta.descricao}${oferta.trava ? ` O que trava a compra: ${oferta.trava}` : ""}` }] : []),
+  ];
+  if (!regras.length) return false;
+  for (const r of regras) {
+    const { error } = await sb.from("marca_memoria").update({ ativo: false }).eq("cliente_id", cid).eq("fonte", "analise").eq("ativo", true).like("texto", `${r.inicio}%`);
+    if (error) throw error;
+  }
+  const { error } = await sb.from("marca_memoria").insert(regras.map((r) => ({ cliente_id: cid, categoria: r.categoria, texto: `${r.inicio} ${r.texto}`, fonte: "analise" })));
+  if (error) throw error;
+  return true;
+}
+
 /** Aplica o resultado aprovado no lugar certo da plataforma. */
-export async function applyApproval(a: Aprovacao, auto = false): Promise<string> {
+export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolhas = {}): Promise<string> {
   const out = a.conteudo as AgentOutput;
   const cid = a.cliente_id;
   const done: string[] = [];
@@ -135,11 +160,24 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
     done.push("perguntas no Briefing");
   }
 
+  // Concorrentes confirmados: o banco pede o estudo sozinho quando este documento é gravado.
+  if (cid && a.tipo === "sugerir_concorrentes") {
+    const confirmados = (escolhas.concorrentes ?? []).slice(0, MAX_CONCORRENTES).map(({ nome, instagram, site, cidade }) => JSON.parse(JSON.stringify({ nome, instagram, site, cidade })) as Concorrente);
+    if (!confirmados.length) throw new Error("Escolha pelo menos um concorrente.");
+    const id = `${cid}-concorrentes`, patch = { confirmados, confirmadosEm: new Date().toISOString() };
+    if (await getDoc("analises", id)) await patchDoc("analises", id, patch);
+    else await saveDoc("analises", { clienteId: cid, concorrencia: true, ...patch }, id);
+    done.push(`${confirmados.length} concorrente(s) confirmado(s); o estudo já foi pedido`);
+  }
+
   if (cid && a.tipo === "gerar_analise") {
-    const list = await listDocs<{ versao?: number; materiais?: boolean } & Record<string, unknown>>("analises", [["clienteId", cid]]);
-    const versoes = list.filter((x) => !x.materiais);
+    const list = await listDocs<{ versao?: number; materiais?: boolean; concorrencia?: boolean; aprovada?: boolean } & Record<string, unknown>>("analises", [["clienteId", cid]]);
+    const versoes = list.filter((x) => !x.materiais && !x.concorrencia);
+    for (const x of versoes) if (x.aprovada) await patchDoc("analises", x.id, { aprovada: false });
     await saveDoc("analises", { clienteId: cid, documento: out.resultado ?? "", versao: Math.max(0, ...versoes.map((x) => x.versao ?? 0)) + 1, aprovada: true, em: new Date().toISOString(),
-      ...(out.materiais ? { materiaisUsados: out.materiais } : {}) });
+      ...(out.materiais ? { materiaisUsados: out.materiais } : {}), ...(out.oferta ? { oferta: out.oferta } : {}),
+      ...(out.promessas?.length ? { promessas: out.promessas } : {}), ...(escolhas.promessa ? { promessa: escolhas.promessa } : {}) });
+    if (await guardarEstrategia(cid, escolhas.promessa, out.oferta)) done.push(escolhas.promessa ? "oferta e promessa no cérebro da marca" : "oferta no cérebro da marca");
     done.push("análise aprovada no Onboarding");
     if (out.materiais) {
       // Preenche só os campos ainda vazios: o que a equipe digitou não é trocado.
@@ -190,6 +228,8 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
 export const ACOES: Record<string, string> = {
   gerar_briefing: "Gerar perguntas do briefing",
   gerar_analise: "Gerar análise de público e mercado",
+  sugerir_concorrentes: "Confirmar concorrentes",
+  estudar_concorrentes: "Estudar os concorrentes",
   gerar_calendario: "Gerar calendário do mês",
   buscar_datas: "Buscar datas estratégicas",
   escrever_post: "Escrever post",

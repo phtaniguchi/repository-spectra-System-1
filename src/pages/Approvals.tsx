@@ -11,8 +11,9 @@ import { etapasAbertas, nomeAgente, type Cartao } from "@/lib/fila";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
 import { addDays, fmtDateTime, fmtDay, plural, thisMonth, today, TZ } from "@/lib/format";
-import { ETAPAS_POST, type Aprovacao, type Doc, type Memoria, type Post } from "@/lib/types";
+import { ETAPAS_POST, type Aprovacao, type Concorrente, type Doc, type Memoria, type Post } from "@/lib/types";
 import AprovarPost, { CATS } from "@/components/AprovarPost";
+import { EscolherConcorrentes, EscolherPromessa } from "@/components/Concorrentes";
 import { capaDoPost, PilulaData } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
 import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
@@ -22,7 +23,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const toast = useToast();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const [open, setOpen] = useState(a.prioridade === "alta" || a.tipo === "revisar_publicacao");
+  const [open, setOpen] = useState(a.prioridade === "alta" || ["revisar_publicacao", "sugerir_concorrentes"].includes(a.tipo) || !!(a.conteudo as AgentOutput).promessas?.length);
   const [mode, setMode] = useState<null | "ajuste" | "rejeitar">(null);
   const [fb, setFb] = useState("");
   const [vira, setVira] = useState(true);
@@ -32,6 +33,10 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const cli = clientes.find((c) => c.id === a.cliente_id);
   const out = a.conteudo as AgentOutput;
   const pend = a.status === "pendente";
+  // O que se escolhe aqui mesmo: até três concorrentes, ou uma das três promessas da análise.
+  const [concorrentes, setConcorrentes] = useState<Concorrente[]>([]);
+  const [promessa, setPromessa] = useState("");
+  const falta = a.tipo === "sugerir_concorrentes" && !concorrentes.length ? "Marque os concorrentes para aprovar." : a.tipo === "gerar_analise" && out.promessas?.length && !promessa ? "Escolha uma das promessas para aprovar." : "";
   const publica = a.tipo === "revisar_publicacao";
 
   const decide = async (status: Aprovacao["status"]) => {
@@ -39,7 +44,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
     setBusy(true);
     try {
       let feito = "";
-      if (status === "aprovado") feito = await applyApproval(a);
+      if (status === "aprovado") feito = await applyApproval(a, false, { concorrentes, promessa: promessa || undefined });
       const { error } = await sb.from("aprovacoes").update({ status, feedback: fb || null, decidido_por: me?.id, decidido_em: new Date().toISOString() }).eq("id", a.id);
       if (error) throw error;
       if (a.execucao_id) await sb.from("agente_execucoes").update({ status: status === "aprovado" ? "concluida" : "cancelada" }).eq("id", a.execucao_id);
@@ -80,6 +85,9 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       {open && (
         <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
           {out.resultado && <div className="md">{out.resultado}</div>}
+          {out.oferta && <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 6 }}><b>Oferta</b><span className="small">{out.oferta.descricao}</span>{out.oferta.trava && <span className="small"><b>O que trava a compra:</b> {out.oferta.trava}</span>}</div>}
+          {out.promessas?.length ? <EscolherPromessa id={a.id} lista={out.promessas} valor={promessa} onChange={setPromessa} pendente={pend} /> : null}
+          {out.concorrentes?.length ? <EscolherConcorrentes lista={out.concorrentes} valor={concorrentes} onChange={setConcorrentes} pendente={pend} /> : null}
           {out.anexos?.length ? <Anexos itens={out.anexos} /> : null}
           {out.artes?.length ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
             <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" style={{ display: "flex", flexDirection: "column", gap: 4, textDecoration: "none" }}>
@@ -119,9 +127,10 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
 
       {pend && !mode && (
         <div className="row">
-          <button className="btn ok" disabled={busy} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : "Aprovar"}</button>
+          <button className="btn ok" disabled={busy || !!falta} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : a.tipo === "sugerir_concorrentes" ? "Confirmar e estudar" : "Aprovar"}</button>
           {!publica && <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>}
           <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />{publica ? "Não publicar" : "Rejeitar"}</button>
+          {falta && <span className="small muted">{falta}</span>}
         </div>
       )}
       {pend && mode && (

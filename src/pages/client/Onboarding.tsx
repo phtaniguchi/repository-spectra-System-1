@@ -5,21 +5,24 @@ import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
 import { onboardingSteps } from "@/lib/metrics";
 import { fmtDateTime } from "@/lib/format";
-import type { Analise, Briefing, MidiaItem } from "@/lib/types";
+import type { Analise, Briefing, KitVisual, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
+import Concorrentes from "@/components/Concorrentes";
+import { guardarEstrategia } from "@/lib/agents";
 import { useCliente } from "./ClientLayout";
 
-interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[] }
+interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
 
 export default function Onboarding() {
   const { cliente: c } = useCliente();
   const toast = useToast();
   const { items: tarefas } = useTarefas(c.id);
   const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", c.id]]);
+  const { items: kits } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
   const { items: docs } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
   const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
-  const analises = docs.filter((d) => !d.materiais && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
+  const analises = docs.filter((d) => !d.materiais && !(d as { concorrencia?: boolean }).concorrencia && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
   const [m, setM] = useState<Materiais>({ clienteId: c.id, materiais: true, prints: [] });
   const [salvo, setSalvo] = useState(true);
   const [ver, setVer] = useState<string>("");
@@ -49,6 +52,10 @@ export default function Onboarding() {
   const salvar = async () => {
     try { await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true); toast("Materiais salvos."); } catch (e) { toast(errMsg(e)); }
   };
+  const responderLogo = async (temLogo: "sim" | "nao") => {
+    const novo = { ...m, clienteId: c.id, temLogo };
+    try { await saveDoc("analises", novo, matDoc?.id ?? `${c.id}-materiais`); setM(novo); setSalvo(true); } catch (e) { toast(errMsg(e)); }
+  };
   const addPrints = async (files: FileList | null) => {
     if (!files) return;
     const atuais = m.prints ?? [];
@@ -63,6 +70,7 @@ export default function Onboarding() {
     try {
       for (const x of analises) if (x.aprovada && x.id !== a.id) await patchDoc("analises", x.id, { aprovada: false });
       await patchDoc("analises", a.id, { aprovada: true, desatualizada: false });
+      await guardarEstrategia(c.id, a.promessa, a.oferta);
       toast("Análise aprovada para os calendários.");
     } catch (e) { toast(errMsg(e)); }
   };
@@ -98,6 +106,8 @@ export default function Onboarding() {
         </ol>
       </section>
 
+      <Concorrentes clienteId={c.id} />
+
       <section className="card" id="analise">
         <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Análise de público, mercado e tendências</h2><p className="small muted" style={{ margin: 0 }}>Reúna o cenário atual. O Estrategista transforma os materiais em um documento estratégico completo.</p></div></div>
         <div className="row" style={{ background: "var(--soft)", borderRadius: 16, padding: 14 }}>
@@ -109,7 +119,11 @@ export default function Onboarding() {
         <div className="grid g2">
           <div className="card soft" style={{ padding: 14 }}><b>Perfil atual</b>
             <Field label="Instagram do cliente"><input className="in" value={m.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} placeholder="@cliente ou https://instagram.com/cliente" /></Field>
-            <Field label="Situação do perfil"><textarea className="ta" value={m.perfil ?? ""} onChange={(e) => set("perfil", e.target.value)} placeholder="O que já funciona, dificuldades, frequência de publicação e referências…" /></Field></div>
+            <Field label="Situação do perfil"><textarea className="ta" value={m.perfil ?? ""} onChange={(e) => set("perfil", e.target.value)} placeholder="O que já funciona, dificuldades, frequência de publicação e referências…" /></Field>
+            <div className="row" role="group" aria-label="O cliente tem logo?"><b className="small">O cliente tem logo?</b>
+              {kits[0]?.logoId ? <span className="pill ok">Logo já enviado</span> : <>
+                {(["sim", "nao"] as const).map((k) => <button key={k} className={`chip ${m.temLogo === k ? "on" : ""}`} aria-pressed={m.temLogo === k} onClick={() => responderLogo(k)}>{k === "sim" ? "Sim" : "Não"}</button>)}
+                {m.temLogo === "sim" && <Link className="small" to={`/clientes/${c.id}/visual`}>Enviar o logo na aba Visual</Link>}</>}</div></div>
           <div className="card soft" style={{ padding: 14 }}><b>Campanhas de tráfego</b>
             <Field label="Situação atual das campanhas"><textarea className="ta" style={{ minHeight: 130 }} value={m.campanhas ?? ""} onChange={(e) => set("campanhas", e.target.value)} placeholder="Objetivos, canais, ofertas, orçamento, destino e dificuldades. Sem campanhas? Informe aqui." /></Field></div>
           <div className="card soft" style={{ padding: 14 }}><b>Resultados atuais <span className="muted small">· opcional</span></b>
@@ -118,12 +132,12 @@ export default function Onboarding() {
             <Field label="Observações e referências"><textarea className="ta" value={m.complementos ?? ""} onChange={(e) => set("complementos", e.target.value)} placeholder="Concorrentes, região atendida, links, prioridades e restrições…" /></Field></div>
         </div>
         <div className="row">
-          <label className="btn" style={{ cursor: "pointer" }}><Upload size={16} />Adicionar prints (perfil, campanhas, métricas)<input type="file" hidden multiple accept="image/*" onChange={(e) => addPrints(e.target.files)} /></label>
+          <label className="btn" style={{ cursor: "pointer", whiteSpace: "normal" }}><Upload size={16} />Adicionar prints (perfil, campanhas, métricas)<input type="file" hidden multiple accept="image/*" onChange={(e) => addPrints(e.target.files)} /></label>
           {(m.prints ?? []).map((p, i) => <span key={p.id} className="pill">{p.nome}<button aria-label={`Remover ${p.nome}`} style={{ border: 0, background: "none", cursor: "pointer" }} onClick={() => set("prints", m.prints!.filter((_, j) => j !== i))}>×</button></span>)}
           <span className="small muted">Até 8 prints, 5 MB cada.</span>
         </div>
         <div className="row" style={{ background: "var(--violet-soft)", borderRadius: 14, padding: 12 }}>
-          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Diagnóstico, público, mercado, tendências, oportunidades, posicionamento, plano de ação e fontes. Roda no Mac do Pedro (assinatura); passa pelo Revisor, entra na fila e, ao aprovar, preenche os campos vazios acima.</span>
+          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Público, concorrentes, oferta, três promessas para escolher, posicionamento e plano de ação. Roda no Mac do Pedro (assinatura); passa pelo Revisor, entra na fila e, ao aprovar, preenche os campos vazios acima.</span>
           <span className="small" style={{ fontWeight: 600, color: salvo ? "var(--ok-ink)" : "var(--amber-ink)" }}>{salvo ? "✓ Materiais salvos" : "Alterações não salvas"}</span>
           <button className="btn" onClick={salvar}>Salvar materiais</button>
           <button className="btn primary" disabled={pedindo} onClick={() => pedirAnalise("Análise estratégica", "Escrever a análise de público, mercado e tendências e preencher os campos da análise.", {})}><Send size={16} />Gerar arquivo da análise</button>
@@ -144,6 +158,7 @@ export default function Onboarding() {
             <div key={a.id} className="col" style={{ border: `1px solid ${a.aprovada ? "#cfe6da" : "var(--line)"}`, background: a.aprovada ? "#f1f8f4" : "#fff", borderRadius: 16, padding: 14 }}>
               <div className="row nowrap"><span className="pill bad">DOC</span><b className="grow">Análise estratégica v{a.versao ?? 1} · {fmtDateTime(a.em)}</b>{a.aprovada && <span className="pill ok">Aprovada</span>}</div>
               {a.desatualizada && <span className="small" style={{ color: "var(--amber-ink)" }}>Versão anterior: os materiais ou o briefing foram alterados.</span>}
+              {a.promessa && <span className="small"><b>Promessa escolhida:</b> {a.promessa}</span>}
               <div className="row">{!a.aprovada && <button className="btn ok" onClick={() => aprovar(a)}>Aprovar para os calendários</button>}<button className="btn" onClick={() => setAberta(a)}><Eye size={16} />Abrir</button><button className="btn" onClick={() => baixar(a)}><Download size={16} />Baixar</button></div>
             </div>
           ))}

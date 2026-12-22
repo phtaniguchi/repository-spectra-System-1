@@ -21,6 +21,7 @@ Antes de qualquer tarefa grande, leia `docs/HANDOFF.md` (estado atual, decisões
   chaves de IA, `service_role` e senhas ficam só nos segredos do Supabase / Keychain do Mac.
 - **A equipe pede tudo ao Diretor**, nunca a um especialista pelo nome. Botão novo que cria trabalho não cita agente.
 - **Agentes nunca publicam nada para cliente sem passar pela fila de aprovação** e pelo Revisor de compliance.
+- **Só o Espião pesquisa na internet**, e nunca com o briefing do cliente junto de páginas abertas (veja `verificar.mjs`).
 - **Nunca trocar para chave de API paga por conta própria** quando a cota da assinatura acabar: pausar e perguntar ao Pedro.
 - Tabelas de documento têm `cliente_id` **gerado** a partir de `data->>'clienteId'`: nunca escreva `cliente_id` direto.
 - Atualizações parciais de documento passam por `merge_doc` (lista fechada de tabelas na função; inclua a tabela nova lá).
@@ -39,6 +40,7 @@ python3 scripts/teste-aprovacoes.py                                # aprovação
 python3 scripts/teste-cliente.py                                   # aprovação única: vale a da equipe ou a do cliente no portal
 python3 scripts/teste-material.py                                  # material do post, dia de gravação e logo separado da foto de perfil
 python3 scripts/teste-videos.py                                    # vídeos brutos no R2 simulado (precisa do wrangler dev; veja o topo do arquivo)
+node scripts/teste-espiao.mjs && python3 scripts/teste-espiao.py    # Espião: regras das fontes, concorrentes, estudo e promessa
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 ```

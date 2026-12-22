@@ -242,6 +242,29 @@ export interface Analise {
   aprovada?: boolean;
   desatualizada?: boolean;
   em?: string;
+  oferta?: Oferta;
+  promessas?: Promessa[];
+  /** A promessa que a equipe escolheu ao aprovar. */
+  promessa?: string;
+}
+export interface Oferta { descricao: string; trava?: string }
+export interface Promessa { texto: string; por_que?: string }
+
+/** Concorrente sugerido pelo Espião ou escrito pela equipe. */
+export interface Concorrente { nome: string; instagram?: string; site?: string; cidade?: string; por_que?: string; citado?: boolean; fonte?: string }
+interface ComFonte { texto: string; fonte: string }
+export interface EstudoConcorrentes {
+  resumo?: string;
+  concorrentes: { nome: string; instagram?: string; site?: string; promete: ComFonte[]; publica: ComFonte[]; funciona: ComFonte[]; anuncios: ComFonte[]; nao_encontrado: string[] }[];
+  espaco_livre: { texto: string; base?: string; fontes: string[] }[];
+  mudou: ComFonte[];
+  avisos?: string[];
+}
+/** Um por cliente, na tabela de análises, com id "<cliente>-concorrentes". */
+export interface Concorrencia {
+  clienteId: string; concorrencia: true;
+  confirmados?: Concorrente[]; confirmadosEm?: string;
+  estudo?: EstudoConcorrentes; estudoEm?: string; alerta?: boolean; checagens?: { regra: string; ok: boolean; nota?: string }[];
 }
 
 export interface DataEstrategica { clienteId: string; ano: number; data: string; nome: string; ideia?: string }
