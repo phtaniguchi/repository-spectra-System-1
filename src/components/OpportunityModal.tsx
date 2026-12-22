@@ -74,7 +74,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }
           <b>A conversa em movimento</b>
           <div className="grid g3">
             <Field label="Estágio do funil"><select className="sel" value={d.estagio} onChange={(e) => set("estagio", e.target.value as Oportunidade["estagio"])}>{ESTAGIOS.map((s) => <option key={s.k} value={s.k}>{s.n}</option>)}<option value="ganho">Ganha</option><option value="perdido">Perdida</option></select></Field>
-            <Field label="Responsável"><input className="in" value={d.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} placeholder="Quem acompanha? (pessoa ou agente SDR)" /></Field>
+            <Field label="Responsável"><input className="in" value={d.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} placeholder="Quem acompanha?" /></Field>
             <Field label="Valor negociado (R$)" hint="Valor de referência, sem somar cobranças futuras."><input className="in" type="number" min={0} step="0.01" value={d.valor ?? ""} onChange={(e) => set("valor", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="0,00" /></Field>
             <Field label="Data do próximo passo"><input className="in" type="date" value={d.proximoPasso ?? ""} onChange={(e) => set("proximoPasso", e.target.value)} /></Field>
             <Field label="Qual é o próximo passo?" style={{ gridColumn: "span 2" }}><input className="in" value={d.proximoPassoTexto ?? ""} onChange={(e) => set("proximoPassoTexto", e.target.value)} placeholder="Ex.: Enviar proposta ou agendar reunião de diagnóstico" /></Field>

@@ -132,7 +132,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    - Estrategista devolve `materiais` em `gerar_analise`; ao aprovar, preenchem os campos vazios do Onboarding.
    - `AgentButton` manda ao Mac tudo o que está em `TIPOS_MAC` (`rodaNoMac`). Novos especialistas: gerente
      (planejar_semana), financeiro (preparar_cobranca), editor_video (preparar_pedido), analista
-     (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento, SDR e tráfego seguem pela IA paga.
+     (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento e tráfego seguem pela IA paga.
    - Pedido do Redator feito de dentro de um post (`post_id`) atualiza o mesmo post ao aprovar.
 4c. **Agente Diretor (21/12/2026, verificador 1.7.0, migração `20261222000500_v2_agente_diretor.sql`):**
    - "Falar com o Diretor" (topo de todas as telas, cliente, post e a barra de conversa do Quartel-general, `DirectorBar.tsx`) cria demanda `diretor/distribuir` em texto livre. No Mac,
@@ -156,7 +156,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    cada ocorrência dispara uma vez, só até 30 min depois). Todo passo vira demanda para o Mac (nunca API paga);
    o próximo passo nasce quando o anterior é entregue (gatilho em `demandas`), com `resultado_do_passo_anterior`.
    "Executar agora" = `automacao_executar`; CRM = `automacoes_evento`; ajuste no portal = gatilho em `post_conversa`.
-   Passos de agentes fora do Mac (SDR, Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
+   Passos de agentes fora do Mac (Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
 3. **Conexão com a Meta** (Instagram/Facebook) — **parte 1 (conectar) feita em 13/12/2026**, testada com a conta do Pedro
    (página Agência Spectra + @spectra_aceleradora conectadas). Modelo igual ao do PodePostar: cada cliente conecta
    a própria conta (nem todos estão no portfólio da Spectra).
@@ -200,7 +200,8 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    colados no painel. Passo a passo em `docs/email-proprio.md`. Testado em 13/12/2026: o "Esqueci minha senha" chegou com remetente, visual e link certos.
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
    visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.
-6. **Atendimento e comercial** — WhatsApp/DMs para os agentes de atendimento e SDR; captura de leads no CRM.
+6. **Atendimento e comercial** — WhatsApp/DMs para o agente de atendimento; captura de leads no CRM. O agente SDR foi retirado
+   (21/12/2026): o Pedro faz a venda pessoalmente. O CRM continua. Não propor automação de venda.
 7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac.
 8. ~~**Virada oficial**~~ — feita em 13/12/2026: domínio `aceleradoraspectra.com.br` no site, PR #1 na `main`,
    Cloudflare publicando da `main`, Netlify parado, worker antigo desligado. Sobra: avaliar o plano pago do Supabase

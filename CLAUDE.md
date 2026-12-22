@@ -51,7 +51,7 @@ Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam cap
 - `src/styles/app.css` — tokens de design (tinta `#15131d`, papel `#f5f3ee`, violeta `#6a45c9`, âmbar `#f2b23a`; Inter + Space Grotesk).
 - `supabase/functions/agente` — executa um agente (contexto do cliente + cérebro da marca → modelo → revisor → fila).
   `supabase/functions/ia` — função simples da v1.
-- `supabase/migrations/` — schema completo; `supabase/seed.sql` — 11 agentes e 6 automações.
+- `supabase/migrations/` — schema completo; `supabase/seed.sql` — 10 agentes e 5 automações.
 - `public/legacy/` — versão anterior (HTML único), servida em `/legacy`.
 - `docs/inventario-v1.md` — mapa de todas as telas e botões do app original (referência para não perder funcionalidade).
 

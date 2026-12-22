@@ -161,7 +161,7 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
     done.push(`${n} data(s) estratégica(s)`);
   }
 
-  if (cid && ["responder_cliente", "relatorio_semanal", "redigir_proposta", "followup"].includes(a.tipo)) {
+  if (cid && ["responder_cliente", "relatorio_semanal"].includes(a.tipo)) {
     await saveDoc("mensagens", { clienteId: cid, texto: `[${a.titulo}] ${out.resultado ?? ""}`, por: "agente:" + a.agente_id, porNome: a.agente_id, em: new Date().toISOString() });
     done.push("registro em Mensagens internas");
   }
@@ -186,9 +186,6 @@ export const ACOES: Record<string, string> = {
   preparar_pedido: "Preparar pedido de edição",
   sugerir_otimizacao: "Sugerir otimização de campanha",
   ajustar_verba: "Ajustar verba de anúncio",
-  qualificar_lead: "Qualificar lead",
-  redigir_proposta: "Redigir proposta",
-  followup: "Fazer follow-up",
   responder_cliente: "Responder cliente",
   relatorio_semanal: "Relatório semanal",
   analisar_resultados: "Analisar resultados",
