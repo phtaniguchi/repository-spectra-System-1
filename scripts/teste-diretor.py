@@ -21,11 +21,13 @@ with sync_playwright() as p:
     dlg=lambda: pg.get_by_role("dialog").last
     def clicar(n,onde=None,**k): (onde or pg).get_by_role("button",name=n,**k).first.click(); pg.wait_for_timeout(500)
     ult=lambda: TAB["demandas"][-1]
-    # de qualquer tela, sem escolher agente; dentro de um cliente o pedido já sai com ele
+    # do topo, sem escolher agente; na tela do cliente os botões não aparecem
     ir("/"); clicar("Falar com o Diretor"); t=dlg().inner_text(); assert not any(x in t for x in ("Redator","Designer","Especialista")),t
     dlg().locator("textarea").fill("Organize a semana\ne prepare as cobranças"); pg.screenshot(path="/tmp/shots/dir-pedir.png"); clicar("Enviar ao Diretor")
     d=ult(); assert (d["agente_id"],d["tipo"],d["cliente_id"],d["titulo"])==("diretor","distribuir",None,"Organize a semana") and "cobranças" in d["instrucoes"],d
-    ir("/clientes/c2/cerebro"); clicar("Falar com o Diretor"); dlg().locator("textarea").fill("Não gosta de emoji"); clicar("Enviar ao Diretor"); assert ult()["cliente_id"]=="c2"
+    for r in ("/clientes/c1","/clientes/c2/cerebro"):
+        ir(r); assert all(pg.get_by_role("button",name=n,exact=True).count()==0 for n in ("Falar com o Diretor","Pedidos")),r
+    ir("/clientes/c1"); pg.screenshot(path="/tmp/shots/cliente-topo.png")
     # no Quartel-general: escreve na barra, Enter envia, e a conversa continua ali
     ir("/"); bar=pg.get_by_label("Conversa com o Diretor"); campo=bar.locator("textarea"); assert "De qual cliente é a promoção?" in bar.inner_text()
     pg.screenshot(path="/tmp/shots/dir-quartel-pergunta.png"); clicar("Fazer outro pedido",bar); n=len(TAB["demandas"])
