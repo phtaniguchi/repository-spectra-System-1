@@ -31,7 +31,8 @@ export default function Portal() {
     const { data, error } = await sb.rpc("portal_dados", { p_token: token });
     setD(error ? null : (data as Dados | null));
   }, [token]);
-  useEffect(() => { load(); }, [load]);
+  // A equipe também pode aprovar: ao voltar para esta página, mostra a situação atual.
+  useEffect(() => { load(); window.addEventListener("focus", load); return () => window.removeEventListener("focus", load); }, [load]);
   if (d === undefined) return <div className="loading">Abrindo seu universo… Um instante para reunir as novidades da sua marca.</div>;
   if (!d) return <div className="loading">Este link não está mais ativo. Fale com a equipe da Spectra.</div>;
   const posts = d.posts.filter((p) => (p.mes ?? p.data?.slice(0, 7)) === mes && p.canal === canal).sort((a, b) => `${a.data}${a.hora}`.localeCompare(`${b.data}${b.hora}`));
@@ -44,7 +45,7 @@ export default function Portal() {
     setEnviando(true);
     const { error } = await sb.rpc("portal_responder", { p_token: token, p_post_id: aberto.id, p_acao: acao, p_nota: nota, p_versao: aberto.versao, p_etapas: acao === "ajuste" ? mudar : null });
     setEnviando(false);
-    if (error) { toast(errMsg(error)); return; }
+    if (error) { toast(errMsg(error)); if (/já está aprovado|mudou enquanto/.test(error.message)) { abrir(null); load(); } return; }
     toast(acao === "aprovar" ? "Aprovado. Obrigado!" : acao === "ajuste" ? "Pedido de ajuste enviado à equipe." : "Comentário enviado.");
     abrir(null); load();
   };

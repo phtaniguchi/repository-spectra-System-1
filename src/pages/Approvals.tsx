@@ -6,14 +6,12 @@ import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useAgentes, useAprovacoes, useClientes, useFila } from "@/lib/hooks";
-import { ROTULO_CLIENTE, useSituacaoCliente, type RespostaCliente } from "@/lib/cliente";
+import { ROTULO_CLIENTE, useRespostas, type RespostaCliente } from "@/lib/cliente";
 import { etapasAbertas, nomeAgente, type Cartao } from "@/lib/fila";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
 import { addDays, fmtDateTime, fmtDay, plural, thisMonth, today, TZ } from "@/lib/format";
 import { ETAPAS_POST, type Aprovacao, type Doc, type Memoria, type Post } from "@/lib/types";
-import LiberarPost from "@/components/LiberarPost";
-import LinkPortal from "@/components/LinkPortal";
 import AprovarPost, { CATS } from "@/components/AprovarPost";
 import { capaDoPost, PilulaData } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
@@ -180,7 +178,7 @@ export default function Approvals() {
   const { rows: todas } = useAprovacoes();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const { respostas, situacao: sitCliente, loading: lendoCli } = useSituacaoCliente();
+  const { respostas } = useRespostas();
   const toast = useToast();
   const [cliente, agente, de, ate, aberto] = ["cliente", "agente", "de", "ate", "post"].map((k) => sp.get(k) ?? "");
   const mudar = (v: Record<string, string>) => setSp((x) => { for (const [k, y] of Object.entries(v)) if (y) x.set(k, y); else x.delete(k); return x; }, { replace: true });
@@ -192,9 +190,6 @@ export default function Approvals() {
   const publicacoes = outras.filter((a) => a.tipo === "revisar_publicacao" && doFiltro(a));
   const resto = outras.filter((a) => a.tipo !== "revisar_publicacao" && doFiltro(a)).sort((a, b) => (a.prioridade === "alta" ? 0 : 1) - (b.prioridade === "alta" ? 0 : 1));
   const decididos = todas.filter((a) => a.status !== "pendente" && doFiltro(a));
-  // Já aprovados pela equipe, parados no cliente. Posts de mais de 30 dias atrás ficam de fora.
-  const noCliente = agente || lendoCli ? [] : posts.filter((p) => sitCliente(p, p.id) === "esperando" && !cartoes.some((c) => c.postId === p.id) && (!cliente || p.clienteId === cliente) && naData(p.data) && (!p.data || p.data >= addDays(today(), -30)))
-    .sort((a, b) => `${a.data}${a.hora}`.localeCompare(`${b.data}${b.hora}`));
   const filtrando = !!(cliente || agente || comData);
   const mostrados = lista.length + publicacoes.length + resto.length;
   const hoje = today(), fimMes = `${thisMonth()}-${String(new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
@@ -231,9 +226,6 @@ export default function Approvals() {
         {!!publicacoes.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Prontos para ir ao ar</h2>{publicacoes.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
         {!!lista.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Posts <span className="muted">{lista.length}</span></h2><div className="cartoes-post">{lista.map((c) => <CartaoPost key={c.chave} c={c} r={c.postId ? respostas.get(c.postId) : undefined} onOpen={() => mudar({ post: c.chave })} />)}</div></section>}
         {!!resto.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Outras entregas <span className="muted">{resto.length}</span></h2>{resto.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
-        {!!noCliente.length && <section className="card"><div><h2 className="h2">Esperando o cliente <span className="muted">{noCliente.length}</span></h2><span className="small muted">Vocês já aprovaram. Falta o ok do cliente no portal. Se ele não responder, vocês podem liberar o post.</span></div>
-          {noCliente.map((p) => <div key={p.id} className="list-row" style={{ flexWrap: "wrap" }}><Link className="grow" style={{ fontWeight: 600 }} to={`/clientes/${p.clienteId}/conteudo?post=${p.id}`}>{p.titulo || "Sem título"}</Link>
-            <span className="small muted">{clientes.find((c) => c.id === p.clienteId)?.nome}</span>{respostas.get(p.id)?.status === "vencida" && <span className="pill">Mudou depois do ok</span>}<PilulaData p={p} /><LinkPortal clienteId={p.clienteId} /><LiberarPost postId={p.id} titulo={p.titulo} /></div>)}</section>}
         {!mostrados && (filtrando && pend ? <Empty title="Nada com esses filtros." action={<button className="btn" onClick={() => mudar({ cliente: "", agente: "", de: "", ate: "" })}>Limpar filtros</button>}>{plural(pend, "item espera", "itens esperam")} decisão fora deles.</Empty>
           : <Empty title="Nada esperando você." action={<Link className="btn primary" to="/agentes">Pedir trabalho a um agente</Link>}>Quando um agente terminar uma etapa, ela aparece aqui.</Empty>)}
       </>}

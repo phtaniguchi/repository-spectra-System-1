@@ -6,11 +6,10 @@ import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useAgentes, useClientes } from "@/lib/hooks";
-import { equipeAprova, type RespostaCliente } from "@/lib/cliente";
+import type { RespostaCliente } from "@/lib/cliente";
 import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
-import LinkPortal from "./LinkPortal";
 import { CartoesEtapa, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, errMsg, useToast } from "./ui";
 
@@ -70,9 +69,9 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     <Modal size="mid" solto title="Post decidido" onClose={onClose}>
       <div className="festa"><span className="etapa-ic">{festa.aprovado ? <PartyPopper size={36} /> : <CheckCheck size={36} />}</span>
         <h2>{festa.aprovado ? "Post aprovado!" : "Tudo decidido neste post."}</h2>
-        <p className="muted" style={{ margin: 0 }}>{festa.titulo}<br />{festa.aprovado ? equipeAprova(clientes.find((x) => x.id === festa.clienteId)) ? "As cinco etapas estão aprovadas. Neste cliente a equipe decide sozinha: já pode publicar." : "As cinco etapas estão aprovadas. Agora é a vez do cliente: o post já aparece no portal dele." : "As etapas que faltam voltam para cá assim que ficarem prontas."}</p>
+        <p className="muted" style={{ margin: 0 }}>{festa.titulo}<br />{festa.aprovado ? "As cinco etapas estão aprovadas. Falta só publicar." : "As etapas que faltam voltam para cá assim que ficarem prontas."}</p>
         <div className="row" style={{ justifyContent: "center" }}>
-          <Link className="btn" to={`/clientes/${festa.clienteId}/conteudo?post=${festa.postId}`}>Ver o post</Link>{festa.aprovado && !equipeAprova(clientes.find((x) => x.id === festa.clienteId)) && <LinkPortal className="btn" clienteId={festa.clienteId} />}
+          <Link className="btn" to={`/clientes/${festa.clienteId}/conteudo?post=${festa.postId}`}>{festa.aprovado ? "Abrir o post para publicar" : "Ver o post"}</Link>
           {total > 0 ? <button className="btn primary" onClick={() => onIr(0)}>Próximo da fila ({total})</button> : <button className="btn primary" onClick={onClose}>Fechar</button>}</div></div>
     </Modal>);
   if (!cartao) return (

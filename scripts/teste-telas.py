@@ -62,7 +62,7 @@ TAB["posts"]+=[_pronto("p2"),_pronto("p3")]
 TAB["meta_envios"]=[{"id":f"en{i}","grupo":"g1","cliente_id":"c1","post_id":"p3","conexao_id":cx,"rede":rd,"conta":ct,"formato":"imagem","quando":agora,"status":s,"aprovado_em":agora,"link":lk,"publicado_em":agora if s=="publicado" else None,"erro":er,"criado_em":agora}
  for i,(cx,rd,ct,s,lk,er) in enumerate([("mc1","instagram","@spectra_aceleradora","publicado","https://instagram.com/p/x",None),("mc2","facebook","Spectra Aceleradora","erro",None,"A conta não está conectada. Reconecte na aba Redes e tente de novo.")])]
 aprov.append({"id":"a4","execucao_id":None,"agente_id":"qa","cliente_id":"c1","tipo":"revisar_publicacao","titulo":"Publicar: Post pronto","resumo":"Versão final revisada.","conteudo":{"publicacao":{"grupo":"g2","contas":[{"rede":"instagram","conta":"@spectra_aceleradora"}],"formato":"imagem","legenda":"Legenda final do post.","midias":[{"id":"arte.jpg","tipo":"image/jpeg"}],"capa_id":None,"quando":_amanha+"T13:00:00Z"}},"checagens":[{"regra":"Sem promessas","ok":True}],"status":"pendente","prioridade":"normal","feedback":None,"decidido_por":None,"decidido_em":None,"criado_em":agora})
-TAB["post_cliente"]=[{"post_id":i,"cliente_id":"c1","status":"aprovado","etapas":None,"nota":None,"em":agora} for i in ("p2","p3")]
+TAB["post_cliente"]=[]
 CHAMADAS=[]
 def handle(route):
     url=route.request.url
