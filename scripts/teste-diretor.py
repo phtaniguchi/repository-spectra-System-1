@@ -34,7 +34,9 @@ with sync_playwright() as p:
     campo.fill("Post sobre volta às aulas"); campo.press("Shift+Enter"); assert len(TAB["demandas"])==n; campo.press("Enter"); pg.wait_for_timeout(500)
     d=ult(); assert len(TAB["demandas"])==n+1 and (d["agente_id"],d["cliente_id"],d["instrucoes"])==("diretor",None,"Post sobre volta às aulas") and campo.input_value()=="",d
     q=linha("demandas","d23"); q["criado_por"]="outra"; d.update(criado_por=uid,criado_em=agora); ir("/"); t=bar.inner_text(); assert "volta às aulas" in t and "Diretor: Recebi." in t,t; pg.screenshot(path="/tmp/shots/dir-quartel.png")
-    sel=bar.get_by_label("Cliente do pedido"); nome=sel.locator("option").nth(2).inner_text(); cid=sel.locator("option").nth(2).get_attribute("value"); sel.select_option(cid); campo.fill("Post da semana"); pg.screenshot(path="/tmp/shots/dir-quartel-cliente.png"); campo.press("Enter"); pg.wait_for_timeout(500)
+    sel=bar.get_by_label("Cliente do pedido"); nome=sel.locator("option").nth(2).inner_text(); cid=sel.locator("option").nth(2).get_attribute("value"); sel.select_option(cid); campo.fill("Post da semana")
+    cx=[x.bounding_box() for x in (sel,campo,bar.get_by_role("button",name="Enviar"))]; assert max(x["y"] for x in cx)-min(x["y"] for x in cx)<1 and max(x["height"] for x in cx)-min(x["height"] for x in cx)<1,cx
+    pg.screenshot(path="/tmp/shots/dir-quartel-cliente.png"); campo.press("Enter"); pg.wait_for_timeout(500)
     d=ult(); assert (d["cliente_id"],d["instrucoes"])==(cid,"Post da semana"),d; d.update(criado_por=uid,criado_em="2099-01-01T00:00:00Z"); ir("/"); assert f"Você ({nome}):" in bar.inner_text(),bar.inner_text()
     pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cliente-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
     q["criado_por"]=uid; ir("/"); assert bar.get_by_label("Cliente do pedido").count()==0; campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q

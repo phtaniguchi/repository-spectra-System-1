@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Send } from "lucide-react";
+import { ChevronDown, Orbit, Send } from "lucide-react";
 import { recarregar, useRows } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useClientes } from "@/lib/hooks";
 import { useMacs } from "@/lib/especialistas";
 import { DIRETOR, avisoDeEnvio, pedirAoDiretor, responderAoDiretor, saidaDoDiretor } from "@/lib/diretor";
 import type { Demanda } from "@/lib/types";
-import { errMsg, useToast } from "./ui";
+import { Avatar, errMsg, useToast } from "./ui";
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -30,6 +30,7 @@ export default function DirectorBar() {
   const { rows } = useRows<Demanda>("demandas", (q) => q.select("*").eq("agente_id", DIRETOR).eq("criado_por", me?.id ?? "").neq("status", "cancelada").order("criado_em", { ascending: false }).limit(20), [me?.id]);
   const { ativos: clientes } = useClientes();
   const [cli, setCli] = useState("");
+  const escolhido = clientes.find((c) => c.id === cli);
   const [texto, setTexto] = useState("");
   const [novo, setNovo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,8 +63,12 @@ export default function DirectorBar() {
           {ultimo.status === "aguardando_resposta" && <button type="button" className="link" onClick={() => { setNovo(!novo); campo.current?.focus(); }}>{novo ? "Responder à pergunta" : "Fazer outro pedido"}</button>}</div>
       </div>}
       <form className="diretor-campo" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
-        {!respondendo && <select className="sel" aria-label="Cliente do pedido" value={cli} onChange={(e) => setCli(e.target.value)}>
-          <option value="">Cliente (opcional)</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>}
+        {!respondendo && <div className={`diretor-cliente ${escolhido ? "on" : ""}`}>
+          <span className="ic" aria-hidden="true">{escolhido ? <Avatar name={escolhido.nome} color={escolhido.fotoId ? "#fff" : (escolhido.cor || "var(--ink)")} photo={escolhido.fotoId} size={28} square /> : <Orbit size={18} />}</span>
+          <select aria-label="Cliente do pedido" value={cli} onChange={(e) => setCli(e.target.value)}>
+            <option value="">Escolher cliente</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+          <ChevronDown className="seta" size={16} aria-hidden="true" />
+        </div>}
         <textarea ref={campo} rows={1} value={texto} aria-label={respondendo ? "Sua resposta ao Diretor" : "Pedido ao Diretor"}
           placeholder={respondendo ? "Escreva a resposta" : "Peça algo ao Diretor"}
           onChange={(e) => { setTexto(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; }}
