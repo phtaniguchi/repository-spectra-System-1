@@ -12,6 +12,7 @@ export const STATUS_DEMANDA: Record<StatusDemanda, [string, string]> = {
   entregue: ["Entregue", "ok"],
   erro: ["Erro", "bad"],
   aguardando_cota: ["Aguardando cota", "warn"],
+  aguardando_resposta: ["Esperando sua resposta", "warn"],
   cancelada: ["Cancelada", ""],
 };
 

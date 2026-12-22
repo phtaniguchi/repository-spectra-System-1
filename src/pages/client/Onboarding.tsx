@@ -37,7 +37,7 @@ export default function Onboarding() {
       const { clienteId: _c, materiais: _m, prints: _p, ...campos } = m;
       await pedirAoEspecialista({ agente_id: "estrategista", cliente_id: c.id, tipo: "gerar_analise", prioridade: "normal", titulo: `${titulo}: ${c.nome}`, instrucoes,
         entrada: { ...entrada, materiais: campos, servicos: c.servicos } });
-      toast(online.length ? "Pedido enviado ao Estrategista do Mac. A análise chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Estrategista começa quando o Mac do Pedro ligar.");
+      toast(online.length ? "O Diretor repassou ao Estrategista. A análise chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Estrategista começa quando o Mac do Pedro ligar.");
     } catch (e) { toast(errMsg(e)); } finally { setPedindo(false); }
   };
   // Atualiza os campos quando o documento muda (ex.: o Estrategista preencheu), sem apagar o que está sendo digitado.

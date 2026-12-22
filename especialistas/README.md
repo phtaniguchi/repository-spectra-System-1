@@ -4,7 +4,8 @@ Os especialistas são o Claude Code rodando com a **assinatura do Claude do Pedr
 suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados (`aprendizados.md`).
 
 ## Como funciona
-1. A equipe faz um pedido no portal (Especialistas → "Pedir ao especialista"). Ele entra na fila (`demandas`).
+1. A equipe pede tudo ao **Diretor** ("Falar com o Diretor", em qualquer tela). O pedido entra na fila (`demandas`); a cada
+   rodada o Diretor lê primeiro, reparte entre os especialistas e eles já começam na mesma rodada. Se faltar algo, ele pergunta.
 2. A cada 5 minutos o **verificador** (`verificador/verificar.mjs`) avisa que o Mac está ligado e confere a fila.
    **Fila vazia não gasta nada da assinatura**: o Claude só é chamado quando há pedido.
 3. Havendo pedido, o especialista escreve (só pode ler a própria pasta: não edita arquivos, não roda comandos,

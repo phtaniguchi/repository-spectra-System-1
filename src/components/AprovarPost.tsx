@@ -119,7 +119,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
       let r: Resultado | null = null, fechadas: number, msg: string;
       if (modo === "ajuste") {
         const x = await ajustarEtapa(c, etapa, texto, me?.id); r = x; fechadas = x.fechadas;
-        msg = x.quem === "equipe" ? "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `Ajuste enviado ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
+        msg = x.quem === "equipe" ? "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `O Diretor repassou o ajuste ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
       } else { fechadas = await recusar(c, tudo ? null : etapa, texto, me?.id); msg = tudo ? "Post recusado. Ele não entra no calendário." : "Versão recusada. O post fica como estava."; }
       if (vira) await sb.from("marca_memoria").insert({ cliente_id: c.clienteId, categoria: cat, texto, fonte: "feedback" });
       toast(msg, await premiar(fechadas, sobraram, vira, erro));

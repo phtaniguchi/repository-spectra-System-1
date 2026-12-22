@@ -198,6 +198,8 @@ export const ACOES: Record<string, string> = {
   cobrar_atrasos: "Apontar atrasos",
   preparar_cobranca: "Preparar cobrança",
   extrair_memoria: "Extrair regras para o cérebro da marca",
+  distribuir: "Distribuir o trabalho",
+  registrar_observacao: "Guardar observação sobre a marca",
 };
 
 type Playbook = { id: string; nome?: string; passos: { agente_id: string; acao: string }[]; execucoes: number };
