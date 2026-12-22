@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import Anexos from "@/components/Anexos";
+import { anexosDe } from "@/lib/anexos";
 import { Link, useSearchParams } from "react-router-dom";
 import { Copy, KeyRound, Laptop, RotateCcw, Send, X } from "lucide-react";
 import { sb } from "@/lib/supabase";
@@ -135,6 +137,7 @@ function Pedido({ d, partes }: { d: Demanda; partes: Demanda[] }) {
         {d.prioridade === "alta" && <span className="pill bad">Alta</span>}</div>
       {livre && <>
         <p style={{ margin: 0, fontSize: 16, whiteSpace: "pre-wrap" }}>{d.instrucoes}</p>
+        <Anexos itens={anexosDe(d.entrada)} />
         {respostasDe(d).map((r, i) => <div key={i} className="small muted">{r.pergunta} <b style={{ color: "var(--text)" }}>{r.resposta}</b></div>)}
         {(d.status === "na_fila" || d.status === "em_producao") && <div className="row small muted"><span className="grow">{d.status === "na_fila" ? "O Diretor lê na próxima rodada, em até 5 minutos." : "O Diretor está lendo agora."}</span>
           {d.status === "na_fila" && <button className="btn sm ghost" onClick={() => mudar(d, "cancelada", "Pedido cancelado.")}><X size={14} />Cancelar</button>}</div>}

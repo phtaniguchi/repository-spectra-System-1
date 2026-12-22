@@ -141,6 +141,10 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.
    - Passagens automáticas (gatilhos no banco): 4 textos aprovados e sem mídia → arte (menos Reels); tema aprovado sem textos →
      Redator; briefing respondido → regras da marca e, se não houver, análise. Pausar o Diretor desliga as passagens.
+   - **Anexos (verificador 1.8.0, migração `20261222020000_v2_anexos_diretor.sql`):** a barra do Quartel-general aceita até 5 arquivos por pedido
+     (`src/lib/anexos.ts`; 50 MB cada, limite do plano grátis do Supabase). Ficam em `entrada.anexos` e `diretor_distribuir` copia para cada parte.
+     O Mac baixa imagens e PDFs para o especialista abrir; vídeo e áudio ele só conhece pelo nome. O Editor ainda **não edita**: prepara o pedido
+     e, ao aprovar, material e direção entram em Editor de vídeos (`pedidos_video`). Ligar a edição de verdade no Mac é o próximo passo.
    - Ordem para pôr no ar: migração → `instalar.sh` no Mac → site.
 5. Preparar migração para API.
 

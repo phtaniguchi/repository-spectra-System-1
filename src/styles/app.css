@@ -200,7 +200,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-conversa .voce { max-width: 720px; color: var(--on-dark-2); white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
 .diretor-conversa .ele { max-width: 720px; color: var(--on-dark); }
 .diretor-conversa a, .diretor-conversa .link { color: #c3aef7; background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
-.diretor-campo { display: flex; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
+.diretor-campo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
 .diretor-campo:focus-within { box-shadow: 0 0 0 3px var(--violet); }
 /* Sem a aparência do navegador: no Safari ela ignora a altura e desalinha a barra. */
 .diretor-cliente { position: relative; width: 210px; height: 44px; flex: none; }
@@ -214,13 +214,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-cliente .seta { position: absolute; right: 12px; top: 14px; color: var(--muted); pointer-events: none; }
 .diretor-cliente.on .seta { color: var(--violet-dark); }
 .diretor-campo .btn { height: 44px; border-radius: 10px; }
+.diretor-anexo { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--line-2); color: var(--muted); cursor: pointer; transition: background .15s; }
+.diretor-anexo:hover { background: var(--line); color: var(--text); }
+.diretor-anexo.on { background: var(--violet-soft); color: var(--violet-dark); }
+.diretor-anexo:focus-visible { outline: 2px solid var(--violet); outline-offset: 0; }
+.diretor-arquivos { flex: 0 0 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.diretor-arquivos li { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; height: 32px; padding: 0 4px 0 10px; border-radius: 8px; background: var(--violet-soft); color: var(--violet-dark); font-size: 13px; font-weight: 600; }
+.diretor-arquivos svg { flex: none; }
+.diretor-arquivos span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diretor-arquivos small { flex: none; font-weight: 400; }
+.diretor-arquivos button { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.diretor-arquivos button:hover { background: #e8defb; }
+.anexos a { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .diretor-campo .btn:not(:disabled):hover { background: var(--violet-ink); border-color: var(--violet-ink); }
 .diretor-campo .btn:disabled { opacity: 1; background: var(--line-2); border-color: var(--line-2); color: var(--muted); }
 .diretor-campo textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; resize: none; padding: 11px 10px; font-size: 16px; line-height: 22px; }
 .diretor-campo textarea::placeholder { color: var(--muted); }
 /* No celular o botão fica só com o ícone (o texto continua para leitores de tela). */
 @media (max-width: 700px) { .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 700px) { .diretor-campo { flex-wrap: wrap; } .diretor-cliente { width: 100%; } }
+@media (max-width: 700px) { .diretor-cliente { width: auto; flex: 1 0 calc(100% - 52px); } }
 
 /* Cérebro da marca: cada categoria tem ícone e cor próprios (--c forte, --s suave) */
 [data-cat] { --c: #5b36be; --s: #f3eefd; }

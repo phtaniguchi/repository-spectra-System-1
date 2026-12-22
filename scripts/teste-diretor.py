@@ -39,6 +39,24 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/shots/dir-quartel-cliente.png"); campo.press("Enter"); pg.wait_for_timeout(500)
     d=ult(); assert (d["cliente_id"],d["instrucoes"])==(cid,"Post da semana"),d; d.update(criado_por=uid,criado_em="2099-01-01T00:00:00Z"); ir("/"); assert f"Você ({nome}):" in bar.inner_text(),bar.inner_text()
     pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cliente-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
+    # anexo: quadrado ao lado do cliente, recusa o que passa do limite, e segue com o pedido
+    anexo=bar.get_by_label("Anexar arquivo"); entrada=bar.locator("input[type=file]"); cx=anexo.bounding_box(); cs=sel.bounding_box(); assert cx["width"]==cx["height"]==44 and abs(cx["y"]-cs["y"])<1 and 0<cx["x"]-cs["x"]-cs["width"]<12,(cx,cs)
+    import tempfile; tmp=tempfile.mkdtemp(); grande=os.path.join(tmp,"grande.mp4"); open(grande,"wb").truncate(51*1024*1024)
+    entrada.set_input_files(grande); pg.wait_for_timeout(200); assert "passa de 50 MB" in pg.inner_text("body") and bar.locator("li").count()==0
+    entrada.set_input_files({"name":"nota.txt","mimeType":"text/plain","buffer":b"x"}); assert bar.locator("li").count()==0
+    entrada.set_input_files([{"name":"gravação do café.mov","mimeType":"video/quicktime","buffer":b"x"*3000000},{"name":"capa.png","mimeType":"image/png","buffer":b"x"*90000}]); assert bar.locator("li").count()==2
+    sel.select_option(cid); campo.fill("Edite este vídeo para o Reels"); pg.wait_for_timeout(6000); pg.screenshot(path="/tmp/shots/dir-anexo.png")
+    pg.set_viewport_size({"width":390,"height":844}); pg.wait_for_timeout(500); campo.fill("Edite este vídeo para o Reels, uns 30 segundos"); bar.evaluate("e=>e.scrollIntoView({block:'end'})"); pg.screenshot(path="/tmp/shots/dir-anexo-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
+    clicar("Tirar capa.png",bar); campo.press("Enter"); pg.wait_for_timeout(600); d=ult(); an=d["entrada"]["anexos"]
+    assert d["agente_id"]=="diretor" and [x["nome"] for x in an]==["gravação do café.mov"] and an[0]["id"].endswith(".mov") and an[0]["tipo"]=="video/quicktime" and bar.locator("li").count()==0,d
+    d.update(criado_por=uid,criado_em="2099-01-02T00:00:00Z"); ir("/"); assert bar.get_by_role("link",name="gravação do café.mov").count()==1
+    ir("/agentes/especialistas"); assert pg.locator("article.pedido",has_text="Edite este vídeo").get_by_role("link",name="gravação do café.mov").count()==1
+    # aprovar o pedido do Editor põe material e direção em Editor de vídeos
+    TAB["aprovacoes"].append(A("ev","editor_video","preparar_pedido",{"titulo":"Edição do café","resultado":"## Objetivo","pedido":{"formato":"Stories","enquadramento":"9:16"},"anexos":an})); TAB["aprovacoes"][-1]["titulo"]="Edição do café"
+    ir("/aprovacoes"); c=pg.locator("article",has_text="Edição do café"); clicar("Ver o que o agente fez",c); assert c.get_by_role("link",name="gravação do café.mov").count()==1; clicar("Aprovar",c)
+    v=TAB["pedidos_video"][-1]["data"]; assert v["formato"]=="Stories" and v["status"]=="Na fila" and v["anexos"]["brutos"]==an and v["direcionamento"]=="## Objetivo",v
+    ir("/agentes/video"); assert pg.get_by_role("link",name="gravação do café.mov").count()==1 and "50 MB" in pg.inner_text("main") and "90 MB" not in pg.inner_text("main"); pg.screenshot(path="/tmp/shots/dir-video.png",full_page=True)
+    d["criado_por"]="outra"
     q["criado_por"]=uid; ir("/"); assert bar.get_by_label("Cliente do pedido").count()==0; campo.fill("Café Serra"); campo.press("Enter"); pg.wait_for_timeout(500); assert q["status"]=="na_fila" and q["entrada"]["respostas"][0]["resposta"]=="Café Serra",q
     q.update(status="aguardando_resposta",entrada={}); pg.set_viewport_size({"width":390,"height":844}); ir("/"); bar.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/dir-quartel-cel.png"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.set_viewport_size({"width":1440,"height":950})
     ir("/crm"); assert pg.get_by_role("button",name="Falar com o Diretor").count()==0 and pg.get_by_role("button",name="Ajuda do módulo").count()==0; pg.screenshot(path="/tmp/shots/crm-sem-diretor.png")

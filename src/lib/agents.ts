@@ -1,8 +1,9 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
 import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
+import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
-import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type Post } from "./types";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type KitVisual, type MidiaItem, type PedidoVideo, type Post } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -29,6 +30,10 @@ export interface AgentOutput {
   materiais?: Partial<Record<"instagram" | "perfil" | "campanhas" | "resultados" | "complementos", string>>;
   /** Post pronto para as redes: a versão exata que o Revisor conferiu. */
   publicacao?: PublicacaoPedida;
+  /** Arquivos que vieram com o pedido ao Diretor (só no pedido de edição de vídeo). */
+  anexos?: MidiaItem[];
+  /** Formato que o Editor definiu para o vídeo. */
+  pedido?: Partial<Pick<PedidoVideo, "formato" | "enquadramento" | "duracao">>;
   uso_das_referencias?: { referencia: string; o_que_aproveitei?: string; como_ficou_proprio?: string }[];
 }
 
@@ -159,6 +164,15 @@ export async function applyApproval(a: Aprovacao, auto = false): Promise<string>
       n++;
     }
     done.push(`${n} data(s) estratégica(s)`);
+  }
+
+  // Pedido de edição com arquivo: entra na fila do Editor de vídeos, com o material e a direção juntos.
+  if (cid && a.tipo === "preparar_pedido" && out.anexos?.length) {
+    const imagem = (m: MidiaItem) => ehImagem(m) || /pdf$/i.test(m.tipo || m.nome || "");
+    await saveDoc<PedidoVideo>("pedidos_video", { clienteId: cid, formato: out.pedido?.formato ?? "Reels orgânico", enquadramento: out.pedido?.enquadramento ?? "9:16",
+      ...(out.pedido?.duracao ? { duracao: out.pedido.duracao } : {}), diretrizes: [], direcionamento: out.resultado ?? "", status: "Na fila", solicitadoPor: "Diretor", em: new Date().toISOString(),
+      anexos: { brutos: out.anexos.filter((m) => !imagem(m)), referencia: [], imagens: out.anexos.filter(imagem) } }, `pv-${a.id}`);
+    done.push("pedido e arquivos em Editor de vídeos");
   }
 
   if (cid && ["responder_cliente", "relatorio_semanal"].includes(a.tipo)) {
