@@ -23,7 +23,7 @@ with sync_playwright() as p:
     ult=lambda: TAB["demandas"][-1]
     # menu: um botão só para os agentes; abre ao clicar, fica aberto dentro deles e fecha ao sair
     ir("/"); menu=pg.get_by_role("navigation",name="Navegação principal"); ag=menu.get_by_role("button",name="Agentes"); op=menu.locator("#menu-agentes a")
-    assert ag.get_attribute("aria-expanded")=="false" and not op.first.is_visible() and ag.locator(".nav-badge").count()==1; pg.screenshot(path="/tmp/shots/menu-fechado.png")
+    assert ag.get_attribute("aria-expanded")=="false" and not op.first.is_visible() and ag.locator(".nav-badge").count()==1; assert ag.bounding_box()["y"]>menu.get_by_text("Inteligência").bounding_box()["y"]; pg.screenshot(path="/tmp/shots/menu-fechado.png")
     ag.click(); assert [x.split("\n")[0] for x in op.all_inner_texts()]==["Central de agentes","Diretor e pedidos","Automações","Execuções e custos","Editor de vídeos","Designer"],op.all_inner_texts()
     pg.wait_for_timeout(250); pg.screenshot(path="/tmp/shots/menu-aberto.png"); op.nth(2).click(); pg.wait_for_timeout(400); assert pg.url.endswith("/automacoes") and op.first.is_visible()
     menu.get_by_role("link",name="Clientes").click(); pg.wait_for_timeout(300); assert not op.first.is_visible()
