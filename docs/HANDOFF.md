@@ -218,8 +218,20 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - `src/lib/fila.ts` junta as entregas dos agentes (`aprovacoes`) e as etapas enviadas pela equipe em um cartão por post.
     As decisões por etapa ficam em `aprovacoes.conteudo.decisoes`; a entrega fecha quando não sobra etapa aberta.
   - Post novo proposto por agente só entra no calendário na primeira decisão. Mudar uma etapa aprovada manda ela de volta para a fila.
-  - O portal do cliente só mostra o post como aprovado depois das 5 etapas aprovadas (`resumoPortal` em `src/lib/types.ts`).
-  - A regra vale nas telas; o banco ainda não impede outra forma de aprovar. Teste: `scripts/teste-aprovacoes.py`.
+  - **O cliente também aprova, se for o caso** (pedidos do Pedro em 21 e 22/12/2026, migração `20261222031148_v2_cliente_aprova.sql`):
+    equipe aprova as 5 etapas (sempre) → o post aparece no portal → vem o ok final → `publicacao_pedir` libera. Nem todo cliente entra para aprovar:
+    no cadastro dele, "Quem dá o ok final nos posts" (`clientes.data.quemAprova`, padrão `cliente`) pode ser a equipe; e um post só pode ser
+    liberado com "Liberar sem o cliente" (`cliente_liberar`, guarda quem liberou). A tela nunca mostra a liberação da equipe como ok do cliente.
+    A resposta fica em `post_cliente`, que a equipe só lê (`src/lib/cliente.ts`); vale só para aquela versão do post. "Pedir ajuste" devolve as
+    etapas marcadas para Aprovações com o recado. Enquanto o post é refeito, o portal mostra só o título e a conversa. Teste: `scripts/teste-cliente.py`.
+- **Fluxo automático, etapa 1 de 5** (22/12/2026). Também entrou:
+  - **Logo = foto de perfil**: logo novo no kit visual (enviado, marcado ou achado pelo Designer) atualiza `clientes.fotoId`.
+  - **Material do post**: na etapa Mídia, arquivos com `arquivos.data.postId`. Também aparecem em Arquivos (pasta "A usar").
+  - **Dia de gravação**: Conteúdo → Gravação lista os Reels com roteiro aprovado e sem vídeo. O verificador (1.9.0) cria uma pasta por vídeo em
+    `~/Spectra/Gravações/<cliente>/`, com `Roteiro.txt`, e conta os vídeos de cada uma no batimento (`info.gravacoes`). Nunca apaga nem move nada.
+    Os brutos ficam no Mac (o Supabase gratuito aceita 50 MB por arquivo). A edição automática a partir da pasta é a etapa 5. Teste: `scripts/teste-material.py`.
+  - Falta: 2) Espião e estratégia no onboarding; 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
+  - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é travada no banco. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /
   `IA_MODELO_OPENAI`; custo estimado por `IA_PRECO_ENTRADA`/`IA_PRECO_SAIDA` (US$/milhão de tokens, padrão 3/15).

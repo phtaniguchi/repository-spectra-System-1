@@ -7,6 +7,8 @@ import { useFila } from "@/lib/hooks";
 import { podeEnviar, SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addMonths, fmtDay, MESES, thisMonth, today, weeksOfMonth } from "@/lib/format";
 import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Doc, type EtapaKey, type Post } from "@/lib/types";
+import { ROTULO_CLIENTE, useSituacaoCliente, type SituacaoCliente } from "@/lib/cliente";
+import ListaGravacao from "@/components/ListaGravacao";
 import PostEditor from "@/components/PostEditor";
 import { capaDoPost, Selo } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
@@ -17,10 +19,10 @@ const SITS: Situacao[] = ["A fazer", "Em produção", "Em aprovação", "Em ajus
 const FUNDO: Record<Situacao, string> = { "A fazer": "#fff", "Em produção": "var(--violet-soft)", "Em aprovação": "#fff8e3", "Em ajuste": "var(--danger-soft)", Aprovado: "#2f7d5b" };
 
 /** Cartão do calendário: a cor é a situação do post; ao passar o mouse aparece a arte e cada etapa. */
-function PostCard({ p, sit, onOpen, compact }: { p: Doc<Post>; sit: Record<EtapaKey, Situacao>; onOpen: () => void; compact?: boolean }) {
+function PostCard({ p, sit, cli, onOpen, compact }: { p: Doc<Post>; cli: SituacaoCliente | null; sit: Record<EtapaKey, Situacao>; onOpen: () => void; compact?: boolean }) {
   const st = situacaoGeral(sit), verde = st === "Aprovado";
   const capa = capaDoPost(p);
-  const pe = p.publicacao === "Publicado" ? "Publicado" : p.publicacao === "Programação automática" ? "A caminho das redes" : st;
+  const pe = p.publicacao === "Publicado" ? "Publicado" : p.publicacao === "Programação automática" ? "A caminho das redes" : cli ? ROTULO_CLIENTE[cli][0] : st;
   return (
     <button onClick={onOpen} className="semana-post" style={{ background: FUNDO[st], borderColor: verde ? "#1f5e43" : SITUACAO[st].cor, color: verde ? "#fff" : undefined }}>
       <span className="row nowrap small" style={{ gap: 5, opacity: .85 }}>{verde && <Check size={13} aria-hidden="true" />}{fmtDay(p.data)} · {p.hora}</span>
@@ -39,13 +41,15 @@ export default function Content() {
   const [sp, setSp] = useSearchParams();
   const { posts, cartoes, demandas } = useFila(c.id);
   const sits = useMemo(() => new Map(posts.map((p) => [p.id, situacoes(p, p.id, cartoes, demandas)])), [posts, cartoes, demandas]);
+  const { situacao: sitCliente } = useSituacaoCliente(c.id);
+  const cliDe = (p: Doc<Post>) => sitCliente(p, p.id);
   const sitDe = (p: Doc<Post>) => situacaoGeral(sits.get(p.id)!);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", c.id]]);
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
   const [fmt, setFmt] = useState(""); const [rede, setRede] = useState(""); const [tag, setTag] = useState(""); const [q, setQ] = useState("");
-  const [view, setView] = useState<"semanal" | "mensal" | "feed" | "lote">("semanal");
+  const [view, setView] = useState<"semanal" | "mensal" | "feed" | "gravacao" | "lote">("semanal");
   const [sel, setSel] = useState<string[]>([]);
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
@@ -107,7 +111,7 @@ export default function Content() {
           <select className="sel" style={{ width: 150 }} aria-label="Filtrar tag" value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Todas as tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
           <input className="in" style={{ flex: "1 1 180px", width: "auto" }} aria-label="Buscar conteúdo" placeholder="Buscar tema ou roteiro…" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn" onClick={exportar}><Download size={16} />Exportar calendário</button>
-          <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "semanal", n: "Semanal" }, { k: "mensal", n: "Mensal" }, { k: "feed", n: "Feed" }, { k: "lote", n: "Em lote" }]} />
+          <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "semanal", n: "Semanal" }, { k: "mensal", n: "Mensal" }, { k: "feed", n: "Feed" }, { k: "gravacao", n: "Gravação" }, { k: "lote", n: "Em lote" }]} />
         </div>
       </section>
 
@@ -117,7 +121,7 @@ export default function Content() {
         {weeksOfMonth(mes).map((w, i) => (
           <div key={w.ini} className="card" style={{ padding: 12, minHeight: 300 }}>
             <div className="row nowrap"><div className="grow"><b>Semana {i + 1}</b><div className="small muted">{fmtDay(w.ini)} – {fmtDay(w.fim)}</div></div><button className="btn sm icon" aria-label={`Adicionar conteúdo à semana ${i + 1}`} onClick={() => novo(w.ini)}><Plus size={14} /></button></div>
-            {list.filter((p) => (p.data ?? "") >= w.ini && (p.data ?? "") <= w.fim).map((p) => <PostCard key={p.id} p={p} sit={sits.get(p.id)!} onOpen={() => setEdit(p)} />)}
+            {list.filter((p) => (p.data ?? "") >= w.ini && (p.data ?? "") <= w.fim).map((p) => <PostCard key={p.id} p={p} sit={sits.get(p.id)!} cli={cliDe(p)} onOpen={() => setEdit(p)} />)}
             <button onClick={() => novo(w.ini)} className="empty" style={{ cursor: "pointer", background: "transparent", minHeight: 80, padding: 10 }}>Uma ideia cabe aqui.<b style={{ color: "var(--violet-ink)", fontSize: 13 }}>Adicionar conteúdo</b></button>
           </div>))}
       </section>}
@@ -145,11 +149,13 @@ export default function Content() {
         <span className="small muted">Prévia do perfil como o seguidor verá.</span>
       </section>}
 
+      {view === "gravacao" && <ListaGravacao posts={posts} onAbrir={setEdit} />}
+
       {view === "lote" && <section className="card">
         <div className="row"><label className="row"><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>
           <b>{sel.length} selecionado(s)</b>
           <button className="btn" disabled={!sel.length} onClick={enviarLote}><Inbox size={16} />Enviar para aprovação</button><span className="small muted">A decisão acontece na aba Aprovações.</span></div>
-        {list.map((p) => <label key={p.id} className="list-row"><input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /><div className="grow"><PostCard p={p} sit={sits.get(p.id)!} compact onOpen={() => setEdit(p)} /></div></label>)}
+        {list.map((p) => <label key={p.id} className="list-row"><input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /><div className="grow"><PostCard p={p} sit={sits.get(p.id)!} cli={cliDe(p)} compact onOpen={() => setEdit(p)} /></div></label>)}
       </section>}
 
       <div className="row small muted" style={{ justifyContent: "space-between" }}><span><b style={{ color: "var(--text)" }}>{list.length} conteúdo(s)</b> · {canal} · {MESES[m - 1]} {y}</span><span>Horários em Brasília · GMT−3</span></div>

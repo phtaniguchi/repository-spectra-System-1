@@ -1,3 +1,4 @@
+import { LIMITES, passaDoLimite } from "@/lib/anexos";
 import { useState } from "react";
 import { Upload, X } from "lucide-react";
 import { deleteDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
@@ -54,7 +55,7 @@ export function TaskModal({ tarefa, grupos, mes, clienteFixo, onClose }: { taref
     try {
       const novos = [];
       for (const f of Array.from(files)) {
-        if (f.size > (f.type.startsWith("video") ? 100e6 : 25e6)) { toast(`${f.name} passa do limite.`); continue; }
+        const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; }
         const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo });
         await saveDoc<Arquivo>("arquivos", { clienteId: t.clienteId, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "Novos arquivos", assetId: u.id, em: new Date().toISOString() });
       }
@@ -107,7 +108,7 @@ export function TaskModal({ tarefa, grupos, mes, clienteFixo, onClose }: { taref
           <Field label="Resumo da entrega"><textarea className="ta" value={ent.resumo ?? ""} onChange={(e) => setEnt({ resumo: e.target.value })} placeholder="Registre o que foi feito, os resultados e os próximos passos." /></Field>
           <div className="row"><b className="grow">Apresentações & arquivos · {ent.arquivos.length}</b>
             <select className="sel" style={{ width: 240 }} aria-label="Dos arquivos do cliente" value="" onChange={(e) => { const a = arquivos.find((x) => x.id === e.target.value); if (a?.assetId) setEnt({ arquivos: [...ent.arquivos, { id: a.assetId, nome: a.nome, tipo: a.tipo }] }); }}><option value="" disabled>Dos arquivos do cliente…</option>{arquivos.filter((a) => a.assetId).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></div>
-          <label className="empty" style={{ cursor: "pointer", padding: 14 }}><Upload size={18} />Anexar apresentação ou arquivo<span className="small">PDF, PowerPoint, documentos, imagens. Até 25 MB · vídeos até 100 MB.</span><input type="file" hidden multiple onChange={(e) => anexar(e.target.files)} /></label>
+          <label className="empty" style={{ cursor: "pointer", padding: 14 }}><Upload size={18} />Anexar apresentação ou arquivo<span className="small">PDF, PowerPoint, imagens e vídeos. {LIMITES}</span><input type="file" hidden multiple onChange={(e) => anexar(e.target.files)} /></label>
           {ent.arquivos.map((a, i) => <div key={a.id + i} className="row nowrap" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "6px 10px" }}><span className="pill violet">{(a.nome ?? "").split(".").pop()?.toUpperCase()}</span><span className="grow small">{a.nome}</span><button className="btn sm danger" onClick={() => setEnt({ arquivos: ent.arquivos.filter((_, j) => j !== i) })}><X size={12} />Retirar anexo</button></div>)}
           <span className="small muted">Os materiais ficam vinculados à entrega e aos arquivos do cliente. Não são liberados automaticamente no portal.</span>
         </div>

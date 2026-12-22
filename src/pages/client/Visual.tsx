@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, FileText, Link2, Plus, Send, Star, Trash2, Upload, X } from "lucide-react";
-import { saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAprovacoes } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 import { pedirKitVisual, useMacs } from "@/lib/especialistas";
 import type { AgentOutput } from "@/lib/agents";
-import type { Arquivo, KitVisual, MidiaItem } from "@/lib/types";
+import type { Arquivo, Cliente, KitVisual, MidiaItem } from "@/lib/types";
 import { Bar, Empty, Field, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
@@ -49,8 +49,13 @@ export default function Visual() {
 
   const secoes = [!!(k.essencia || k.tom), !!k.cores?.length, !!k.fontes?.length, !!(k.logoId || k.conceitoLogo), !!(k.grade || k.modelos), !!k.usosIncorretos?.length, propostas.some((p) => p.status === "aprovado")];
   const pronto = secoes.filter(Boolean).length;
-  const gravar = async (kk: KitVisual) => { await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); };
-  const salvar = async () => { try { await gravar(k); toast("Kit salvo."); } catch (e) { toast(errMsg(e)); } };
+  /** Logo novo no kit também vira a foto de perfil do cliente. Devolve se a foto mudou. */
+  const gravar = async (kk: KitVisual) => {
+    await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false);
+    if (!kk.logoId || kk.logoId === doc?.logoId || kk.logoId === c.fotoId) return false;
+    await patchDoc<Cliente>("clientes", c.id, { fotoId: kk.logoId }); return true;
+  };
+  const salvar = async () => { try { toast(await gravar(k) ? "Kit salvo. O logo virou a foto de perfil do cliente." : "Kit salvo."); } catch (e) { toast(errMsg(e)); } };
   const avisoPedido = (novo: boolean) => novo ? (online.length ? "O Diretor repassou ao Designer. O kit chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.")
     : "Já existe um pedido de kit na fila: ele vai usar o que está salvo agora.";
   /** Salva o kit (o Designer lê o que está salvo) e pede o kit ao Designer do Mac. */
@@ -68,9 +73,11 @@ export default function Visual() {
         novos.push({ id: u.id, nome: u.nome, tipo: u.tipo });
         await saveDoc<Arquivo>("arquivos", { clienteId: c.id, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "Marca", assetId: u.id, em: new Date().toISOString() });
       }
-      await gravar({ ...k, arquivosMarca: [...(k.arquivosMarca ?? []), ...novos] });
+      // Sem logo marcado, um arquivo chamado "logo" já entra como o logo.
+      const logo = k.logoId ? undefined : novos.find((m) => /image/.test(m.tipo ?? "") && /logo/i.test(m.nome ?? ""));
+      const foto = await gravar({ ...k, ...(logo ? { logoId: logo.id } : {}), arquivosMarca: [...(k.arquivosMarca ?? []), ...novos] });
       const novo = await pedirKitVisual(c.id, c.nome, "Arquivos da marca enviados: analise-os e preencha o kit visual conforme o modo escolhido.");
-      toast(`${novos.length} arquivo(s) da marca enviados. ${novo ? "O Designer vai analisar e preencher o kit (depois da sua aprovação)." : "O pedido de análise que já está na fila vai usá-los."}`);
+      toast(`${novos.length} arquivo(s) da marca enviados. ${foto ? "O logo virou a foto de perfil. " : ""}${novo ? "O Designer vai analisar e preencher o kit (depois da sua aprovação)." : "O pedido de análise que já está na fila vai usá-los."}`);
     } catch (e) { toast(errMsg(e)); } finally { setEnviando(false); }
   };
   const enviarRefs = async (files: FileList | null) => {
@@ -94,6 +101,15 @@ export default function Visual() {
     `## Composição\n${k.grade ?? ""}\n${k.alinhamento ?? ""}\n${k.quebras ?? ""}\n${k.modelos ?? ""}`, `## Usos incorretos\n${(k.usosIncorretos ?? []).map((u) => `- ${u}`).join("\n")}\n${k.observacoes ?? ""}`].join("\n\n"), "text/markdown");
   const ta = (key: keyof KitVisual, label: string, ph = "") => <Field label={label}><textarea className="ta" value={(k[key] as string) ?? ""} onChange={(e) => set(key, e.target.value as never)} placeholder={ph} /></Field>;
   const upload = async (f: File | undefined, onUp: (id: string) => void) => { if (!f) return; try { const u = await uploadFile(f); onUp(u.id); toast("Arquivo enviado."); } catch (e) { toast(errMsg(e)); } };
+
+  const enviarLogo = async (f?: File) => {
+    if (!f) return;
+    try {
+      const u = await uploadFile(f); const m = { id: u.id, nome: u.nome, tipo: u.tipo };
+      await saveDoc<Arquivo>("arquivos", { clienteId: c.id, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "Marca", assetId: u.id, em: new Date().toISOString() });
+      await gravar({ ...k, logoId: u.id, arquivosMarca: [...(k.arquivosMarca ?? []), m] }); toast("Logo salvo. Ele também virou a foto de perfil do cliente.");
+    } catch (e) { toast(errMsg(e)); }
+  };
 
   return (
     <section className="card">
@@ -194,7 +210,7 @@ export default function Visual() {
           <Field label="Logo"><select className="sel" value={k.logoId ?? ""} onChange={(e) => set("logoId", e.target.value || undefined)}><option value="">Sem logo selecionado</option>
             {imagensMarca.length ? <optgroup label="Arquivos da marca (Direção)">{imagensMarca.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</optgroup> : null}
             <optgroup label="Arquivos do cliente">{arquivos.filter((a) => a.assetId && /image/.test(a.tipo ?? "") && !imagensMarca.some((m) => m.id === a.assetId)).map((a) => <option key={a.id} value={a.assetId}>{a.nome}</option>)}</optgroup></select></Field>
-          <label className="btn" style={{ cursor: "pointer", alignSelf: "flex-start" }}><Upload size={16} />Enviar outro arquivo de logo<input type="file" hidden accept="image/*,.svg" onChange={(e) => upload(e.target.files?.[0], (id) => set("logoId", id))} /></label>
+          <label className="btn" style={{ cursor: "pointer", alignSelf: "flex-start" }}><Upload size={16} />Enviar outro arquivo de logo<input type="file" hidden accept="image/*,.svg" onChange={(e) => { enviarLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>
           {ta("conceitoLogo", "Conceito do logo")}{ta("versoes", "Versões permitidas e contexto de uso")}{ta("protecao", "Área de proteção")}{ta("tamanhoMin", "Tamanho mínimo e teste de redução")}
           <button className="btn" onClick={() => pedirKit("Revisar o logo: versões, área de proteção, tamanho mínimo e conceito (sem desenhar símbolo novo).", "logo")}>Revisar logo com o Designer</button></div>
         <div className="card soft" style={{ padding: 14 }}><b>Elementos e direção de imagem</b>{ta("elementos", "Elementos gráficos e padrões")}{ta("fotografia", "Fotografia, luz, cenários e tratamento")}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ExternalLink, FolderPlus, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
+import { LIMITES, passaDoLimite } from "@/lib/anexos";
 import { fmtDateTime, fmtSize } from "@/lib/format";
 import type { Arquivo, Doc, MidiaItem } from "@/lib/types";
 import { Avatar, Confirm, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
@@ -39,7 +40,7 @@ export default function Files() {
     if (!files || !cid) return;
     try {
       for (const f of Array.from(files)) {
-        if (f.size > (f.type.startsWith("video") ? 100e6 : 25e6)) { toast(`${f.name} passa do limite.`); continue; }
+        const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; }
         const u = await uploadFile(f);
         await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: destino, assetId: u.id, em: new Date().toISOString() });
       }
@@ -85,9 +86,9 @@ export default function Files() {
     if (!files) return;
     try {
       const novos: MidiaItem[] = [];
-      for (const f of Array.from(files)) { const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo }); }
+      for (const f of Array.from(files)) { const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; } const u = await uploadFile(f); novos.push({ id: u.id, nome: u.nome, tipo: u.tipo }); }
       await patchDoc<Captacao>("captacoes", c.id, { [campo]: [...c[campo], ...novos] } as Partial<Captacao>);
-      toast("Material adicionado.");
+      if (novos.length) toast("Material adicionado.");
     } catch (e) { toast(errMsg(e)); }
   };
   const status = async (c: Doc<Captacao>, s: Captacao["status"]) => {
@@ -134,13 +135,13 @@ export default function Files() {
                 <tr key={a.id}>
                   <td><input type="checkbox" aria-label={`Selecionar ${a.nome}`} checked={sel.includes(a.id)} onChange={(e) => setSel(e.target.checked ? [...sel, a.id] : sel.filter((x) => x !== a.id))} /></td>
                   <th scope="row" style={{ textAlign: "left" }}><div className="row nowrap">{/image/.test(a.tipo ?? "") && a.assetId ? <img src={blobUrl(a.assetId)} alt="" style={{ width: 34, height: 34, objectFit: "cover", borderRadius: 8 }} /> : <span className="pill violet">{a.nome.split(".").pop()?.toUpperCase()}</span>}
-                    <a href={a.assetId ? blobUrl(a.assetId) : a.url} target="_blank" rel="noreferrer" style={{ color: "var(--text)" }}>{a.nome}</a></div></th>
+                    <a href={a.assetId ? blobUrl(a.assetId) : a.url} target="_blank" rel="noreferrer" style={{ color: "var(--text)" }}>{a.nome}</a>{a.postId && <Link className="pill violet" to={`/clientes/${cid}/conteudo?post=${a.postId}`} title="Abrir o post que usa este material">Material de post</Link>}</div></th>
                   <td className="small muted">{fmtSize(a.tamanho)} · {fmtDateTime(a.em)}</td>
                   <td><select className="sel" style={{ minHeight: 34 }} aria-label={`Mover ${a.nome} para outra pasta`} value={a.pasta} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { pasta: e.target.value })}>{pastas.map((p) => <option key={p}>{p}</option>)}</select></td>
                   <td><label className="row small"><input type="checkbox" checked={!!a.portal} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { portal: e.target.checked })} />Liberado</label></td>
                   <td><div className="row nowrap" style={{ gap: 4 }}><button className="btn sm" onClick={() => { setRen(a); setNome(a.nome); }}>Renomear</button>{a.assetId && <a className="btn sm" href={blobUrl(a.assetId)} download={a.nome}>Baixar</a>}<button className="btn sm icon danger" aria-label={`Excluir ${a.nome}`} onClick={() => setDel([a.id])}><X size={14} /></button></div></td>
                 </tr>))}</tbody></table></div> : <Empty title="Nenhum arquivo aqui ainda." />}
-            <span className="small muted">Destino do envio: {pasta || "Novos arquivos"}. Imagens e documentos até 25 MB; vídeos MP4, MOV ou WEBM até 100 MB. Arquivos usados em conteúdos visíveis também ficam disponíveis naquele post.</span>
+            <span className="small muted">Destino do envio: {pasta || "Novos arquivos"}. {LIMITES} Arquivos usados em conteúdos visíveis também ficam disponíveis naquele post.</span>
           </section>
         ) : (
           <section className="card">
