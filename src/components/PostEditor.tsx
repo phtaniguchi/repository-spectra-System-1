@@ -8,9 +8,8 @@ import { useClientes, useFila } from "@/lib/hooks";
 import { podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type Post } from "@/lib/types";
-import { ROTULO_CLIENTE, useSituacaoCliente } from "@/lib/cliente";
+import { clienteDecide, ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/lib/cliente";
 import { LIMITES, passaDoLimite } from "@/lib/anexos";
-import LiberarPost from "./LiberarPost";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
 import DirectorRequest from "./DirectorRequest";
@@ -51,9 +50,10 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const vivo = posts.find((x) => x.id === id);
   const situacao = situacoes(vivo ?? p, id, cartoes, demandas);
   const geral = situacaoGeral(situacao);
-  const { respostas, situacao: sitCliente } = useSituacaoCliente(p.clienteId);
+  const { respostas } = useRespostas(p.clienteId);
   const resposta = id ? respostas.get(id) : undefined;
-  const doCliente = sitCliente(vivo ?? p, id);
+  const doCliente = situacaoCliente(vivo ?? p, resposta);
+  const noPortal = !!vivo && clienteDecide(vivo, !!cartoes.find((c) => c.postId === id)?.entregas.length);
   const mudou = (k: EtapaKey) => retrato(p, k) !== retrato(base.current, k);
   const programado = (vivo ?? p).publicacao === "Programação automática";
   const [etapa, setEtapa] = useState<EtapaKey>("tema");
@@ -152,10 +152,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         <button className="btn icon" aria-label="Fechar janela" onClick={fechar}><X size={18} /></button>
       </header>
       {programado && <div className="faixa"><Lock size={14} aria-hidden="true" /><span className="grow">A caminho das redes. Para mudar a data, cancele antes esta programação.</span><button className="btn sm" onClick={() => id && setPublicar({ id })}>Ver ou cancelar</button></div>}
-      {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações.</span><Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
+      {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">{noPortal ? "Este post espera aprovação: a de vocês, na aba Aprovações, ou a do cliente, no portal. Vale a primeira." : "Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações."}</span>{noPortal && <LinkPortal clienteId={p.clienteId} />}<Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
       {!programado && doCliente === "ajuste" && resposta?.nota && <div className="faixa warn"><MessageCircle size={14} aria-hidden="true" /><span>O cliente pediu: “{resposta.nota}”</span></div>}
-      {!programado && doCliente === "esperando" && <div className="faixa warn"><span className="grow">{resposta?.status === "vencida" ? "O post mudou depois do último ok. O cliente precisa aprovar a versão nova no portal, ou vocês liberam." : "A equipe aprovou. Falta o ok do cliente no portal. Se ele não responder, vocês podem liberar."}</span><LinkPortal clienteId={p.clienteId} />{id && <LiberarPost postId={id} titulo={p.titulo} />}</div>}
-      {!programado && (doCliente === "aprovou" || doCliente === "liberado" || doCliente === "equipe") && <div className="faixa ok">{doCliente === "aprovou" ? "Aprovado pela equipe e pelo cliente." : doCliente === "liberado" ? "Aprovado e liberado pela equipe, sem esperar o cliente." : "Aprovado. Neste cliente, a equipe decide sozinha."} <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
+      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && <div className="faixa ok">{doCliente === "aprovou" ? "Aprovado pelo cliente." : "Post aprovado."} <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
 
       <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>

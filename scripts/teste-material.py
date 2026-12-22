@@ -1,4 +1,4 @@
-"""Material do post, dia de gravação e logo como foto de perfil, com dados simulados. Rode com o vite preview na porta 4173."""
+"""Material do post, dia de gravação e logo separado da foto de perfil, com dados simulados. Rode com o vite preview na porta 4173."""
 import sys, os
 sys.argv=["x","/__none__"]
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-telas.py")).read().split("with sync_playwright() as p:")[0]
@@ -26,10 +26,8 @@ with sync_playwright() as p:
     m.locator("input[type=file]").set_input_files({**img,"name":"foto.png"}); pg.wait_for_timeout(600); a=corpos("/rest/v1/arquivos")[-1]; assert a["data"]["postId"]=="r1" and a["data"]["pasta"]=="A usar",a
     n=len(CHAMADAS); m.locator("input[type=file]").set_input_files({"name":"grande.png","mimeType":"image/png","buffer":b"0"*(26*1024*1024)}); pg.wait_for_timeout(500); assert len(CHAMADAS)==n and "passa de 25 MB" in pg.inner_text("body")
     ir("/arquivos?cliente=c1"); assert "material de post" in pg.inner_text("main").lower()
-    # logo enviado vira a foto de perfil
-    ir("/clientes/c1/visual"); pg.get_by_role("tab",name="Logo e elementos").or_(pg.get_by_role("button",name="Logo e elementos")).first.click(); pg.locator("label",has_text="Enviar outro arquivo de logo").locator("input").set_input_files(img); pg.wait_for_timeout(800)
-    k=corpos("/rest/v1/kits_visuais")[-1]["data"]["logoId"]; c=corpos("merge_doc")[-1]; assert c["p_table"]=="clientes" and c["p_patch"]=={"fotoId":k},c; pg.screenshot(path="/tmp/shots/mat-logo.png")
-    # salvar sem trocar o logo não mexe na foto
-    ir("/clientes/c1/visual"); n=len(corpos("merge_doc")); pg.get_by_role("button",name="Salvar kit").first.click(); pg.wait_for_timeout(500); assert len(corpos("merge_doc"))==n
+    # logo novo no kit não mexe na foto de perfil
+    ir("/clientes/c1/visual"); pg.get_by_role("tab",name="Logo e elementos").or_(pg.get_by_role("button",name="Logo e elementos")).first.click(); pg.locator("label",has_text="Enviar outro arquivo de logo").locator("input").set_input_files(img); pg.wait_for_timeout(600)
+    n=len(corpos("merge_doc")); pg.get_by_role("button",name="Salvar kit").first.click(); pg.wait_for_timeout(600); assert corpos("/rest/v1/kits_visuais")[-1]["data"]["logoId"] and len(corpos("merge_doc"))==n; pg.screenshot(path="/tmp/shots/mat-logo.png")
     pg.set_viewport_size({"width":390,"height":844}); ir("/clientes/c1/conteudo"); pg.get_by_role("tab",name="Gravação").click(); pg.wait_for_timeout(300); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.screenshot(path="/tmp/shots/mat-cel.png")
     print("ERRS",errs); assert not errs; print("Material, gravação e logo: tudo certo"); b.close()

@@ -27,7 +27,7 @@ function PortalModal({ c, onClose }: { c: Doc<Cliente>; onClose: () => void }) {
   return (
     <Modal eyebrow="SPECTRA" title="Portal do cliente." onClose={onClose}>
       <div className="row nowrap" style={{ alignItems: "flex-start" }}><ShieldCheck size={22} color="var(--violet)" /><div><b>Um link. Só o universo de {c.nome}.</b>
-        <p className="muted" style={{ margin: "6px 0 0" }}>Quem tiver o link vê os conteúdos que a equipe já aprovou, e as ideias e arquivos que você liberar. {c.quemAprova === "equipe" ? "Neste cliente, a equipe decide sozinha: ele acompanha, mas não precisa aprovar." : "Pode aprovar, pedir ajuste e comentar. Sem o ok dele, o post só sai se a equipe liberar."} Para mudar, use Editar cliente.</p></div></div>
+        <p className="muted" style={{ margin: "6px 0 0" }}>Quem tiver o link vê os posts prontos que a equipe mandou para aprovação, os já aprovados, e as ideias e arquivos que você liberar. Ele pode aprovar, pedir ajuste e comentar. Uma aprovação basta: a dele ou a de vocês.</p></div></div>
       <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}><b>Informações internas ficam com a Spectra.</b> CRM, contratos, briefing, rascunhos, cérebro da marca e mensagens internas não aparecem no portal.</div>
       <div className="row"><span className="pill">{ideias.filter((i) => i.portal).length} ideias liberadas</span><span className="pill">{arqs.filter((a) => a.portal).length} arquivos liberados</span></div>
       {acc === undefined ? <div className="loading">Carregando…</div> : acc?.ativo ? (

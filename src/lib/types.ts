@@ -71,8 +71,6 @@ export interface Cliente {
   areaArquivada?: boolean;
   portalToken?: string;
   portalAtivo?: boolean;
-  /** Quem dá o ok final nos posts. Sem escolha, o cliente aprova no portal. */
-  quemAprova?: "cliente" | "equipe";
   meta?: { metaLeadsMes?: number; mensalidade?: number };
   atualizadoEm?: string;
 }
