@@ -3,7 +3,7 @@ import { Send } from "lucide-react";
 import { useClientes } from "@/lib/hooks";
 import { recarregar } from "@/lib/db";
 import { useMacs } from "@/lib/especialistas";
-import { DIRETOR, pedirAoDiretor } from "@/lib/diretor";
+import { DIRETOR, avisoDeEnvio, pedirAoDiretor } from "@/lib/diretor";
 import type { Demanda } from "@/lib/types";
 import { Field, Modal, errMsg, useToast } from "./ui";
 
@@ -25,7 +25,7 @@ export default function DirectorRequest({ clienteId, post, onClose }: { clienteI
     try {
       await pedirAoDiretor({ texto, clienteId: cli || null, postId: post?.id, prioridade: prio });
       recarregar("demandas");
-      toast(ligado ? "O Diretor recebeu. Ele repassa em até 5 minutos." : "Pedido guardado. O Diretor repassa quando o Mac do Pedro ligar.");
+      toast(avisoDeEnvio(ligado));
       onClose();
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
   };

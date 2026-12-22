@@ -16,6 +16,9 @@ export const pedirAoDiretor = (p: { texto: string; clienteId: string | null; pos
   pedirAoEspecialista({ agente_id: DIRETOR, tipo: "distribuir", cliente_id: p.clienteId, titulo: tituloDe(p.texto), instrucoes: p.texto.trim(), prioridade: p.prioridade ?? "normal",
     entrada: { ...p.entrada, ...(p.postId ? { post_id: p.postId } : {}) } });
 
+export const avisoDeEnvio = (ligado: boolean) =>
+  ligado ? "O Diretor recebeu. Ele repassa em até 5 minutos." : "Pedido guardado. O Diretor repassa quando o Mac do Pedro ligar.";
+
 /** Responde à pergunta do Diretor: o mesmo pedido volta para a fila dele com a resposta. */
 export async function responderAoDiretor(d: Demanda, resposta: string) {
   const respostas = [...respostasDe(d), { pergunta: saidaDoDiretor(d).pergunta ?? "", resposta: resposta.trim() }];
