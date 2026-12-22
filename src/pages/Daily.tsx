@@ -4,7 +4,7 @@ import { useClientes, useFila } from "@/lib/hooks";
 import { SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addDays, DIAS, fmtDay, parseDay, today } from "@/lib/format";
 import { ETAPAS_POST, type Doc, type Post } from "@/lib/types";
-import { Avatar, Bar, Seg, Xp } from "@/components/ui";
+import { Avatar, Bar, Seg } from "@/components/ui";
 
 const COR: Record<Situacao | "Publicado", string> = { "A fazer": SITUACAO["A fazer"].cor, "Em produção": SITUACAO["Em produção"].cor, "Em aprovação": SITUACAO["Em aprovação"].cor, "Em ajuste": SITUACAO["Em ajuste"].cor, Aprovado: SITUACAO.Aprovado.cor, Publicado: "#15131d" };
 
@@ -31,7 +31,7 @@ export default function Daily() {
     <main className="main">
       <section className="page-head">
         <div className="grow"><p className="eb">PALCO DA SEMANA</p><h1 className="h1">Conteúdo diário.</h1><p className="muted" style={{ margin: 0 }}>Calendário de Feed e Stories de todos os clientes da Spectra.</p></div>
-        <div className="card row nowrap" style={{ padding: "12px 16px" }}><div><div className="eb">META DA SEMANA</div><b style={{ fontSize: 18 }}>{aprovSemana} de {meta} aprovados</b></div><Bar pct={(aprovSemana / meta) * 100} color="var(--ok)" style={{ width: 120 }} /><Xp>Mês fechado: conquista</Xp></div>
+        <div className="card row nowrap" style={{ padding: "12px 16px" }}><div><div className="eb">META DA SEMANA</div><b style={{ fontSize: 18 }}>{aprovSemana} de {meta} aprovados</b></div><Bar pct={(aprovSemana / meta) * 100} color="var(--ok)" style={{ width: 120 }} /></div>
       </section>
       <section className="card row" style={{ flexDirection: "row" }}>
         <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "dia", n: "Dia" }, { k: "semana", n: "Semana" }]} />

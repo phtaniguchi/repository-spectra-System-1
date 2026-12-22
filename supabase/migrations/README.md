@@ -6,6 +6,6 @@ Migrações já aplicadas no projeto Supabase "Spectra Workspace" (lqlnsbnafbccy
 - `20261209221007_v2_base_agente.sql` — agentes, agente_execucoes, aprovacoes, marca_memoria, automacoes, xp_eventos (RLS e tempo real)
 - `20261210034457_v2_portal_canal.sql` — portal do cliente passa a enviar canal e veiculação
 
-`../seed.sql` tem os 11 agentes e as 6 automações iniciais (todas desligadas), já inseridos em produção.
+`../seed.sql` tem os 10 agentes e as 5 automações iniciais (todas desligadas), já inseridos em produção.
 
 Nova mudança de schema = novo arquivo `AAAAMMDDHHMMSS_nome.sql` aqui, aplicado no projeto e versionado junto com o código.

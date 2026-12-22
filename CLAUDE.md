@@ -38,6 +38,7 @@ python3 scripts/teste-modais.py                                    # abre os mod
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 python3 scripts/teste-cliente.py                                   # aprovação do cliente no portal antes de publicar
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
+python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
 
@@ -45,14 +46,14 @@ Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam cap
 - `src/App.tsx` — rotas e porteiro (carregando → login → pendente → app; `/p/:token` é o portal público).
 - `src/lib/` — `supabase.ts` (cliente), `db.ts` (leitura/escrita de documentos + realtime), `types.ts` (todos os modelos),
   `auth.tsx` (sessão, perfil, recuperação de senha), `hooks.ts`, `agents.ts` (chama a função `agente` e aplica aprovações),
-  `game.ts` (XP, níveis, recompensas), `tasks.ts` (recorrência mensal), `metrics.ts`, `format.ts` (datas pt-BR/Brasília).
+  `tasks.ts` (recorrência mensal), `metrics.ts` (onboarding e energia do cliente), `format.ts` (datas pt-BR/Brasília).
 - `src/components/` — `Shell.tsx` (menu e topo), `ui.tsx` (componentes base), `Brand.tsx` (logos oficiais vetorizados),
   modais de oportunidade, cliente, post e tarefas.
 - `src/pages/` — uma página por área; `client/` são as abas do cliente; `agents/` são central, automações, execuções, vídeo e designer.
 - `src/styles/app.css` — tokens de design (tinta `#15131d`, papel `#f5f3ee`, violeta `#6a45c9`, âmbar `#f2b23a`; Inter + Space Grotesk).
 - `supabase/functions/agente` — executa um agente (contexto do cliente + cérebro da marca → modelo → revisor → fila).
   `supabase/functions/ia` — função simples da v1.
-- `supabase/migrations/` — schema completo; `supabase/seed.sql` — 11 agentes e 6 automações.
+- `supabase/migrations/` — schema completo; `supabase/seed.sql` — 10 agentes e 5 automações.
 - `public/legacy/` — versão anterior (HTML único), servida em `/legacy`.
 - `docs/inventario-v1.md` — mapa de todas as telas e botões do app original (referência para não perder funcionalidade).
 

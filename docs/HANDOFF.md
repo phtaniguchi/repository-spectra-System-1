@@ -18,9 +18,9 @@ Atualizado em 10/12/2026 (Fase 1 dos especialistas). Este documento passa o trab
 ## 2. Decisões já tomadas
 - Evoluir este repositório (não começar outro); React + TypeScript + Vite; entrega por ramo + PR.
 - Hospedagem na **Cloudflare** (tudo num lugar só), não no Netlify.
-- Gamificação no **modelo agente**: XP por supervisionar (aprovar, aprovar rápido, pegar erro, zerar a fila), ensinar
-  (regras no cérebro da marca, playbooks) e por resultado (aprovado pelo cliente de primeira, metas, oportunidade ganha).
-  Níveis Faísca 0 · Prisma 500 · Feixe 1500 · Espectro 4000 · Supernova 10000 (`src/lib/game.ts`).
+- **Sem XP nem jogo** (pedido do Pedro em 21/12/2026: não ficou prático). Saíram pontos, níveis, conquistas, ranking, recompensas
+  e a página "Sistema de jogo". Ficou o que mede o trabalho: energia do cliente, placar dos agentes e metas de conteúdo.
+  A tabela `xp_eventos` e o ajuste `config/jogo` continuam no banco, sem uso; apagar só com o ok dele.
 - Autonomia por ação de cada agente: **faz sozinho · faz e avisa · pede aprovação · só sugere**. O que vai para o
   cliente passa pelo Revisor de compliance.
 - Ajuste explicado na fila de aprovação vira regra no **cérebro da marca** (`marca_memoria`), lido por todos os agentes.
@@ -132,15 +132,19 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    - Estrategista devolve `materiais` em `gerar_analise`; ao aprovar, preenchem os campos vazios do Onboarding.
    - `AgentButton` manda ao Mac tudo o que está em `TIPOS_MAC` (`rodaNoMac`). Novos especialistas: gerente
      (planejar_semana), financeiro (preparar_cobranca), editor_video (preparar_pedido), analista
-     (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento, SDR e tráfego seguem pela IA paga.
+     (analisar_resultados); Estrategista ganhou `extrair_memoria`. Só atendimento e tráfego seguem pela IA paga.
    - Pedido do Redator feito de dentro de um post (`post_id`) atualiza o mesmo post ao aprovar.
 4c. **Agente Diretor (21/12/2026, verificador 1.7.0, migração `20261222000500_v2_agente_diretor.sql`):**
-   - "Falar com o Diretor" (topo de todas as telas, cliente e post) cria demanda `diretor/distribuir` em texto livre. No Mac,
+   - "Falar com o Diretor" (topo das telas, menos no CRM e dentro de um cliente; post e a barra de conversa do Quartel-general, `DirectorBar.tsx`) cria demanda `diretor/distribuir` em texto livre. No Mac,
      ele roda antes dos outros: `diretor_contexto` → Claude → `diretor_distribuir` (o banco confere tudo e cria as partes, com
      `origem_id` e `motivo`). Pode perguntar (`aguardando_resposta`) e registrar observações (`registrar_observacao`, na fila).
    - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.
    - Passagens automáticas (gatilhos no banco): 4 textos aprovados e sem mídia → arte (menos Reels); tema aprovado sem textos →
      Redator; briefing respondido → regras da marca e, se não houver, análise. Pausar o Diretor desliga as passagens.
+   - **Anexos (verificador 1.8.0, migração `20261222020000_v2_anexos_diretor.sql`):** a barra do Quartel-general aceita até 5 arquivos por pedido
+     (`src/lib/anexos.ts`; 50 MB cada, limite do plano grátis do Supabase). Ficam em `entrada.anexos` e `diretor_distribuir` copia para cada parte.
+     O Mac baixa imagens e PDFs para o especialista abrir; vídeo e áudio ele só conhece pelo nome. O Editor ainda **não edita**: prepara o pedido
+     e, ao aprovar, material e direção entram em Editor de vídeos (`pedidos_video`). Ligar a edição de verdade no Mac é o próximo passo.
    - Ordem para pôr no ar: migração → `instalar.sh` no Mac → site.
 5. Preparar migração para API.
 
@@ -156,7 +160,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    cada ocorrência dispara uma vez, só até 30 min depois). Todo passo vira demanda para o Mac (nunca API paga);
    o próximo passo nasce quando o anterior é entregue (gatilho em `demandas`), com `resultado_do_passo_anterior`.
    "Executar agora" = `automacao_executar`; CRM = `automacoes_evento`; ajuste no portal = gatilho em `post_conversa`.
-   Passos de agentes fora do Mac (SDR, Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
+   Passos de agentes fora do Mac (Atendimento) são pulados. Todas as automações seguem desligadas até o Pedro ligar.
 3. **Conexão com a Meta** (Instagram/Facebook) — **parte 1 (conectar) feita em 13/12/2026**, testada com a conta do Pedro
    (página Agência Spectra + @spectra_aceleradora conectadas). Modelo igual ao do PodePostar: cada cliente conecta
    a própria conta (nem todos estão no portfólio da Spectra).
@@ -200,9 +204,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    colados no painel. Passo a passo em `docs/email-proprio.md`. Testado em 13/12/2026: o "Esqueci minha senha" chegou com remetente, visual e link certos.
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
    visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.
-6. **Atendimento e comercial** — WhatsApp/DMs para os agentes de atendimento e SDR; captura de leads no CRM.
-7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac; 4 recompensas do jogo marcadas
-   `breve: true` em `src/lib/game.ts` ainda não contam sozinhas.
+6. **Atendimento e comercial** — WhatsApp/DMs para o agente de atendimento; captura de leads no CRM. O agente SDR foi retirado
+   (21/12/2026): o Pedro faz a venda pessoalmente. O CRM continua. Não propor automação de venda.
+7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac.
 8. ~~**Virada oficial**~~ — feita em 13/12/2026: domínio `aceleradoraspectra.com.br` no site, PR #1 na `main`,
    Cloudflare publicando da `main`, Netlify parado, worker antigo desligado. Sobra: avaliar o plano pago do Supabase
    (no gratuito o projeto **pausa após ~7 dias sem uso** e não tem backup automático) e então ligar a proteção contra

@@ -8,12 +8,11 @@ import { useAuth } from "@/lib/auth";
 import { useAgentes, useClientes } from "@/lib/hooks";
 import type { RespostaCliente } from "@/lib/cliente";
 import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
-import { giveXp, RECOMPENSAS } from "@/lib/game";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
 import LinkPortal from "./LinkPortal";
 import { CartoesEtapa, PilulaData, Previa } from "./PostVisual";
-import { Avatar, Field, Modal, Xp, errMsg, useToast } from "./ui";
+import { Avatar, Field, Modal, errMsg, useToast } from "./ui";
 
 export const CATS: Memoria["categoria"][] = ["regra", "tom", "recusa", "compliance", "publico", "oferta", "posicionamento", "aprendizado"];
 
@@ -50,7 +49,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const { rows: agentes } = useAgentes();
   const [etapa, setEtapa] = useState<EtapaKey>(() => (cartao ? etapasAbertas(cartao)[0] : "tema") ?? "tema");
   const [modo, setModo] = useState<null | "ajuste" | "recusar">(null);
-  const [fb, setFb] = useState(""); const [vira, setVira] = useState(true); const [erro, setErro] = useState(false);
+  const [fb, setFb] = useState(""); const [vira, setVira] = useState(true);
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
   const [ocupado, setBusy] = useState(false);
   const busy = ocupado || !recebido;
@@ -88,26 +87,16 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const ag = origem && agentes.find((x) => x.id === origem.agente_id);
   const novaVersao = !!origem && c.postId !== null;
   const recusavel = c.proposta !== undefined || novaVersao;
-  const rapido = !!origem && Date.now() - new Date(origem.criado_em).getTime() < 4 * 3600e3;
 
-  /** XP uma vez por entrega fechada (ou por post decidido, quando a etapa veio da equipe). */
-  const premiar = async (fechadas: number, sobraram: number, ensinou: boolean, pegouErro: boolean) => {
-    let pts = 0;
-    const dar = async (t: Parameters<typeof giveXp>[0]) => { await giveXp(t, origem?.id ?? c.chave, c.clienteId); pts += RECOMPENSAS[t].pts; };
-    if (fechadas || !sobraram) await dar(rapido ? "aprovar_rapido" : "aprovar");
-    if (ensinou) await dar("feedback_ensina");
-    if (pegouErro) await dar("erro_pego");
-    return pts || undefined;
-  };
   const depois = (r: Pick<Resultado, "postId" | "postAprovado"> | null, sobraram: number) => {
-    setModo(null); setFb(""); setErro(false);
+    setModo(null); setFb("");
     if (!sobraram) { if (r) setFesta({ aprovado: r.postAprovado, postId: r.postId, clienteId: c.clienteId, titulo: c.post.titulo || "Sem título" }); else if (total > 1) onIr(0); else onClose(); onDecidiu(); }
   };
   const aprovar = async (ks: EtapaKey[]) => {
     setBusy(true);
     try {
       const r = await aprovarEtapas(c, ks, me?.id), sobraram = abertas.length - ks.length;
-      toast(ks.length === 1 ? `${nomeEtapa(ks[0])}: aprovado.` : `${plural(ks.length, "etapa aprovada", "etapas aprovadas")}.`, await premiar(r.fechadas, sobraram, false, false));
+      toast(ks.length === 1 ? `${nomeEtapa(ks[0])}: aprovado.` : `${plural(ks.length, "etapa aprovada", "etapas aprovadas")}.`);
       depois(r, sobraram);
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
@@ -118,13 +107,13 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     try {
       const tudo = modo === "recusar" && c.proposta !== undefined;
       const sobraram = tudo ? 0 : abertas.length - 1;
-      let r: Resultado | null = null, fechadas: number, msg: string;
+      let r: Resultado | null = null, msg: string;
       if (modo === "ajuste") {
-        const x = await ajustarEtapa(c, etapa, texto, me?.id); r = x; fechadas = x.fechadas;
+        const x = await ajustarEtapa(c, etapa, texto, me?.id); r = x;
         msg = x.quem === "equipe" ? "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `O Diretor repassou o ajuste ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
-      } else { fechadas = await recusar(c, tudo ? null : etapa, texto, me?.id); msg = tudo ? "Post recusado. Ele não entra no calendário." : "Versão recusada. O post fica como estava."; }
+      } else { await recusar(c, tudo ? null : etapa, texto, me?.id); msg = tudo ? "Post recusado. Ele não entra no calendário." : "Versão recusada. O post fica como estava."; }
       if (vira) await sb.from("marca_memoria").insert({ cliente_id: c.clienteId, categoria: cat, texto, fonte: "feedback" });
-      toast(msg, await premiar(fechadas, sobraram, vira, erro));
+      toast(msg);
       depois(r, sobraram);
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
@@ -161,8 +150,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             <Field label={modo === "ajuste" ? `O que precisa mudar em ${nomeEtapa(etapa)}, e por quê?` : "Por que recusar?"} hint="Explicar o porquê ensina o agente para as próximas vezes.">
               <textarea className="ta" autoFocus value={fb} onChange={(e) => setFb(e.target.value)} placeholder="Ex.: não prometer resultado em números; o público é dono de empresa, não gerente." /></Field>
             <label className="row small"><input type="checkbox" checked={vira} onChange={(e) => setVira(e.target.checked)} />Transformar em regra do cérebro da marca
-              <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((x) => <option key={x}>{x}</option>)}</select><Xp>+10</Xp></label>
-            <label className="row small"><input type="checkbox" checked={erro} onChange={(e) => setErro(e.target.checked)} />Era um erro de fato ou de compliance que chegaria ao cliente <Xp>+15</Xp></label>
+              <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <div className="row"><button className="btn" onClick={() => setModo(null)}>Cancelar</button><button className="btn primary" disabled={busy} onClick={devolver}>{modo === "ajuste" ? "Enviar ajuste" : "Recusar"}</button></div>
           </div>}
           {!espera && <span className="small muted">{sit[etapa] === "Aprovado" ? "Esta etapa já está aprovada." : sit[etapa] === "Em produção" ? "O agente está trabalhando nesta etapa. Ela aparece aqui quando ficar pronta." : sit[etapa] === "Em ajuste" ? "Esta etapa está em ajuste e volta para cá quando ficar pronta." : "Esta etapa ainda não foi enviada para aprovação."}</span>}

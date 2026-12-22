@@ -4,10 +4,9 @@ import { ExternalLink, FolderPlus, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
-import { giveXp } from "@/lib/game";
 import { fmtDateTime, fmtSize } from "@/lib/format";
 import type { Arquivo, Doc, MidiaItem } from "@/lib/types";
-import { Avatar, Confirm, Empty, Field, Modal, Seg, Xp, errMsg, useToast } from "@/components/ui";
+import { Avatar, Confirm, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
 
 const PADRAO = ["A usar", "Novos arquivos", "Usados", "Marca", "Contratos", "Onboarding"];
 interface Captacao { clienteId: string; nome: string; brutos: MidiaItem[]; editados: MidiaItem[]; status?: "Organizando" | "Com o editor" | "Em revisão"; em: string }
@@ -93,13 +92,13 @@ export default function Files() {
   };
   const status = async (c: Doc<Captacao>, s: Captacao["status"]) => {
     await patchDoc<Captacao>("captacoes", c.id, { status: s });
-    if (s === "Com o editor" && c.brutos.length) { await giveXp("captacao_entregue", c.id, cid); toast("Captação entregue ao editor.", 15); }
+    if (s === "Com o editor" && c.brutos.length) toast("Captação entregue ao editor.");
   };
 
   return (
     <main className="main">
       <section className="page-head"><div className="grow"><p className="eb">CENTRAL DE ARQUIVOS</p><h1 className="h1">Arquivos.</h1><p className="muted" style={{ margin: 0 }}>Encontre e organize fotos, vídeos e documentos de cada cliente. Os agentes leem daqui.</p></div>
-        {cid && <div className="card row nowrap" style={{ padding: "12px 16px" }}><span className="small"><b>{arquivos.filter((a) => a.pasta === "Novos arquivos").length}</b> esperando pasta</span><Xp>Organizar vale para a energia</Xp></div>}</section>
+        {cid && <div className="card row nowrap" style={{ padding: "12px 16px" }}><span className="small"><b>{arquivos.filter((a) => a.pasta === "Novos arquivos").length}</b> esperando pasta</span></div>}</section>
 
       <section className="card" style={{ gap: 10 }}>
         <span className="eb">ESCOLHA O CLIENTE</span>
@@ -145,7 +144,7 @@ export default function Files() {
           </section>
         ) : (
           <section className="card">
-            <div className="row"><div className="grow"><p className="eb">CAPTAÇÕES DA MARCA</p><h2 className="h2">Pastas de captação</h2><span className="small muted">Organize o material bruto e envie os editados para revisão. Gravar é a parte humana: entregar ao editor vale XP.</span></div>
+            <div className="row"><div className="grow"><p className="eb">CAPTAÇÕES DA MARCA</p><h2 className="h2">Pastas de captação</h2><span className="small muted">Organize o material bruto e envie os editados para revisão.</span></div>
               <button className="btn primary" onClick={() => setNovaPasta("captacao")}><FolderPlus size={16} />Nova pasta</button></div>
             {caps.map((c) => (
               <div key={c.id} className="card soft" style={{ padding: 14 }}>

@@ -1,14 +1,14 @@
 import { useState } from "react";
+import Anexos from "@/components/Anexos";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
-import { useAgentes, useAprovacoes, useClientes, useFila, useXp } from "@/lib/hooks";
+import { useAgentes, useAprovacoes, useClientes, useFila } from "@/lib/hooks";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type RespostaCliente } from "@/lib/cliente";
 import { etapasAbertas, nomeAgente, type Cartao } from "@/lib/fila";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
-import { giveXp, RECOMPENSAS } from "@/lib/game";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
 import { addDays, fmtDateTime, fmtDay, plural, thisMonth, today, TZ } from "@/lib/format";
 import { ETAPAS_POST, type Aprovacao, type Doc, type Memoria, type Post } from "@/lib/types";
@@ -16,7 +16,7 @@ import LinkPortal from "@/components/LinkPortal";
 import AprovarPost, { CATS } from "@/components/AprovarPost";
 import { capaDoPost, PilulaData } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
-import { Avatar, Empty, Field, Seg, Xp, errMsg, useToast } from "@/components/ui";
+import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
 
 function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const { me } = useAuth();
@@ -28,12 +28,10 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const [fb, setFb] = useState("");
   const [vira, setVira] = useState(true);
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
-  const [erro, setErro] = useState(false);
   const [busy, setBusy] = useState(false);
   const ag = agentes.find((x) => x.id === a.agente_id);
   const cli = clientes.find((c) => c.id === a.cliente_id);
   const out = a.conteudo as AgentOutput;
-  const rapido = Date.now() - new Date(a.criado_em).getTime() < 4 * 3600e3;
   const pend = a.status === "pendente";
   const publica = a.tipo === "revisar_publicacao";
 
@@ -46,19 +44,15 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       const { error } = await sb.from("aprovacoes").update({ status, feedback: fb || null, decidido_por: me?.id, decidido_em: new Date().toISOString() }).eq("id", a.id);
       if (error) throw error;
       if (a.execucao_id) await sb.from("agente_execucoes").update({ status: status === "aprovado" ? "concluida" : "cancelada" }).eq("id", a.execucao_id);
-      await giveXp(rapido ? "aprovar_rapido" : "aprovar", a.id, a.cliente_id);
-      let pts = RECOMPENSAS[rapido ? "aprovar_rapido" : "aprovar"].pts;
       if (status !== "aprovado" && vira && a.cliente_id) {
         await sb.from("marca_memoria").insert({ cliente_id: a.cliente_id, categoria: cat, texto: fb.trim(), fonte: "feedback" });
-        await giveXp("feedback_ensina", a.id, a.cliente_id); pts += RECOMPENSAS.feedback_ensina.pts;
       }
-      if (status !== "aprovado" && erro) { await giveXp("erro_pego", a.id, a.cliente_id); pts += RECOMPENSAS.erro_pego.pts; }
       let doMac = false;
       if (status === "ajuste") {
         doMac = await ajusteParaEspecialista(a, fb);
         if (!doMac) runAgent(a.agente_id, a.tipo, a.cliente_id, { pedido_original: out, ajuste_pedido: fb }, "ajuste_na_fila").catch((e) => toast(errMsg(e)));
       }
-      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "O Diretor já repassou o ajuste." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.", pts);
+      toast(status === "aprovado" ? `Aprovado. ${feito}` : status === "ajuste" ? (doMac ? "O Diretor já repassou o ajuste." : "Ajuste enviado; o agente está refazendo.") : "Rejeitado e registrado.");
       onDone();
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
@@ -87,6 +81,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       {open && (
         <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
           {out.resultado && <div className="md">{out.resultado}</div>}
+          {out.anexos?.length ? <Anexos itens={out.anexos} /> : null}
           {out.artes?.length ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
             <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" style={{ display: "flex", flexDirection: "column", gap: 4, textDecoration: "none" }}>
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
@@ -125,10 +120,9 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
 
       {pend && !mode && (
         <div className="row">
-          <button className="btn ok" disabled={busy} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : "Aprovar"} <Xp>+{rapido ? 10 : 5}</Xp></button>
+          <button className="btn ok" disabled={busy} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : "Aprovar"}</button>
           {!publica && <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>}
           <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />{publica ? "Não publicar" : "Rejeitar"}</button>
-          {rapido && <span className="small muted">Decidir em até 4h vale bônus.</span>}
         </div>
       )}
       {pend && mode && (
@@ -137,8 +131,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
             <textarea className="ta" value={fb} onChange={(e) => setFb(e.target.value)} placeholder="Ex.: não prometer resultado em números; o público é dono de empresa, não gerente." />
           </Field>
           {a.cliente_id && <label className="row small"><input type="checkbox" checked={vira} onChange={(e) => setVira(e.target.checked)} />Transformar em regra do cérebro da marca
-            <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((c) => <option key={c}>{c}</option>)}</select><Xp>+10</Xp></label>}
-          <label className="row small"><input type="checkbox" checked={erro} onChange={(e) => setErro(e.target.checked)} />Era um erro de fato ou de compliance que chegaria ao cliente <Xp>+15</Xp></label>
+            <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>}
           <div className="row"><button className="btn" onClick={() => setMode(null)}>Cancelar</button><button className="btn primary" disabled={busy} onClick={() => decide(mode === "ajuste" ? "ajuste" : "rejeitado")}>{mode === "ajuste" ? "Enviar ajuste" : "Rejeitar"}</button></div>
         </div>
       )}
@@ -186,9 +179,7 @@ export default function Approvals() {
   const { rows: todas } = useAprovacoes();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const { rows: xp } = useXp();
   const { respostas } = useRespostas();
-  const { me } = useAuth();
   const toast = useToast();
   const [cliente, agente, de, ate, aberto] = ["cliente", "agente", "de", "ate", "post"].map((k) => sp.get(k) ?? "");
   const mudar = (v: Record<string, string>) => setSp((x) => { for (const [k, y] of Object.entries(v)) if (y) x.set(k, y); else x.delete(k); return x; }, { replace: true });
@@ -213,17 +204,13 @@ export default function Approvals() {
   const cartao = lista[pos] ?? cartoes.find((c) => c.chave === aberto) ?? null;
   const ir = (passo: number) => { const alvo = lista[passo ? (pos + passo + lista.length) % lista.length : lista.findIndex((c) => c.chave !== aberto)]; mudar({ post: alvo?.chave ?? "" }); };
 
-  const onDone = async () => {
-    const dia = new Date().toDateString();
-    const jaGanhou = xp.some((x) => x.user_id === me?.id && x.tipo === "caixa_zero" && new Date(x.criado_em).toDateString() === dia);
-    if (pend <= 1 && !jaGanhou) { await giveXp("caixa_zero"); toast("Fila zerada!", 10); }
-  };
+  const onDone = () => { if (pend <= 1) toast("Fila zerada!"); };
 
   return (
     <main className="main">
       <section className="page-head">
         <div className="grow"><p className="eb">O HUMANO NO CIRCUITO</p><h1 className="h1">Aprovações.</h1><p className="muted" style={{ margin: 0 }}>Cada etapa que um agente termina chega aqui. Aprove, peça ajuste e siga para a próxima.</p></div>
-        <div className="card" style={{ padding: "12px 16px", flexDirection: "row", alignItems: "center", gap: 14 }}><div><div className="eb">ESPERANDO VOCÊ</div><div style={{ fontSize: 26, fontWeight: 700 }}>{pend}</div></div><Xp>Fila zerada +10 XP</Xp></div>
+        <div className="card" style={{ padding: "12px 16px", flexDirection: "row", alignItems: "center", gap: 14 }}><div><div className="eb">ESPERANDO VOCÊ</div><div style={{ fontSize: 26, fontWeight: 700 }}>{pend}</div></div></div>
       </section>
       <section className="card" style={{ padding: 14 }}>
         <div className="row">

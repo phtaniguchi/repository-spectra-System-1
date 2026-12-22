@@ -116,7 +116,7 @@ export function useDocs<T>(table: DocTable, filters: Filter[] = [], enabled = tr
   return { items, loading, error };
 }
 
-/** Tabelas relacionais (base agente, XP). */
+/** Tabelas relacionais (base agente). */
 export function useRows<T>(table: string, build?: (q: ReturnType<typeof sb.from>) => unknown, deps: unknown[] = []) {
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);

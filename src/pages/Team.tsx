@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Copy, Plus } from "lucide-react";
 import { sb } from "@/lib/supabase";
 import { getDoc, saveDoc } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
-import { useClientes, useXp } from "@/lib/hooks";
-import { levelOf } from "@/lib/game";
+import { useClientes } from "@/lib/hooks";
 import type { Perfil } from "@/lib/types";
 import { Avatar, Confirm, Field, Modal, errMsg, useToast } from "@/components/ui";
 
@@ -22,7 +21,6 @@ const PERFIS: Record<string, Record<string, string>> = {
   "Gestão de clientes": { arquivos: "editar", tarefas: "editar", clientes: "editar", crm: "ver", agentes: "editar" },
 };
 type Perm = Record<string, string> & { completo?: string; clientes_arquivos?: string };
-interface Jogo { ranking: boolean; metaDecisoes: number; celebracoes: boolean; xp: boolean }
 
 function PermForm({ p, setP }: { p: Perm; setP: (x: Perm) => void }) {
   const { ativos: clientes } = useClientes();
@@ -44,14 +42,11 @@ function PermForm({ p, setP }: { p: Perm; setP: (x: Perm) => void }) {
 export default function Team() {
   const { me, team, isAdmin, refresh } = useAuth();
   const toast = useToast();
-  const { rows: xp } = useXp();
   const [edit, setEdit] = useState<Perfil | null>(null);
   const [perm, setPerm] = useState<Perm>({});
   const [conv, setConv] = useState(false);
   const [cv, setCv] = useState({ nome: "", email: "" });
   const [remover, setRemover] = useState<Perfil | null>(null);
-  const [jogo, setJogo] = useState<Jogo>({ ranking: true, metaDecisoes: 60, celebracoes: true, xp: true });
-  useEffect(() => { getDoc<Jogo>("config", "jogo").then((d) => d && setJogo((j) => ({ ...j, ...d }))); }, []);
   const pend = team.filter((p) => p.papel === "pendente");
   const membros = team.filter((p) => p.papel !== "pendente");
 
@@ -79,18 +74,16 @@ export default function Team() {
         {pend.map((p) => <div key={p.id} className="row nowrap"><Avatar name={p.nome || p.email} size={36} /><div className="grow"><b>{p.nome || p.email}</b><div className="small muted">{p.email}</div></div>
           {isAdmin && <><button className="btn ok" onClick={() => aprovar(p)}>Liberar acesso</button><button className="btn danger" onClick={() => setRemover(p)}>Recusar</button></>}</div>)}</section>}
 
-      <div className="grid g2" style={{ alignItems: "start" }}>
         <section className="card">
           <p className="eb">CONTAS DA SPECTRA</p><h2 className="h2">Membros e convites</h2>
           <span className="small muted">Somente administradores gerenciam acessos. Suspender mantém a pessoa na lista. Excluir exige um novo convite para voltar.</span>
           {membros.map((p) => {
-            const lv = levelOf(xp.filter((x) => x.user_id === p.id).reduce((s, x) => s + x.pontos, 0));
             const resumo = p.papel === "admin" ? "Administra o workspace" : (p.permissoes as Perm | null)?.completo === "sim" || !p.permissoes ? "Workspace completo, sem administrar equipe" : AREAS.filter((a) => (p.permissoes as Perm)[a.k] && (p.permissoes as Perm)[a.k] !== "nenhum").map((a) => a.n).join(", ");
             return (
               <div key={p.id} className="row" style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 14 }}>
                 <Avatar name={p.nome || p.email} size={44} />
                 <div className="grow" style={{ flex: "1 1 200px" }}><b>{p.nome || p.email}{p.id === me?.id ? " · Você" : ""}</b> <span className={`pill ${p.suspenso ? "bad" : "ok"}`}>{p.suspenso ? "Suspenso" : "Ativo"}</span>
-                  <div className="small muted">{p.email} · {resumo}</div><div className="small" style={{ color: "var(--amber-ink)" }}>Nível {lv.n} · {lv.nome}</div></div>
+                  <div className="small muted">{p.email} · {resumo}</div></div>
                 {isAdmin && p.id !== me?.id && <>
                   <select className="sel" style={{ width: 150, minHeight: 36 }} aria-label={`Papel de ${p.nome}`} value={p.papel} onChange={(e) => update(p.id, { papel: e.target.value as Perfil["papel"] })}><option value="equipe">Equipe</option><option value="admin">Administrador</option><option value="pendente">Pendente</option></select>
                   <button className="btn sm" onClick={() => { setEdit(p); setPerm((p.permissoes as Perm) ?? { completo: "sim" }); }}>Editar acesso</button>
@@ -100,15 +93,6 @@ export default function Team() {
           })}
           <span className="small muted">As permissões por área ficam registradas em cada conta; o bloqueio fino por área chega na próxima etapa. Hoje, quem é Equipe acessa o workspace inteiro.</span>
         </section>
-        <section className="card">
-          <p className="eb">REGRAS DO JOGO</p><h2 className="h2">Gamificação da equipe</h2>
-          <label className="row"><span className="grow"><b>XP e níveis</b><br /><span className="small muted">Barra de nível no menu e recompensas nas ações</span></span><input type="checkbox" checked={jogo.xp} disabled={!isAdmin} onChange={(e) => setJogo({ ...jogo, xp: e.target.checked })} /></label>
-          <label className="row"><span className="grow"><b>Ranking semanal (Liga Spectra)</b><br /><span className="small muted">Mostra a Liga no Quartel-general</span></span><input type="checkbox" checked={jogo.ranking} disabled={!isAdmin} onChange={(e) => setJogo({ ...jogo, ranking: e.target.checked })} /></label>
-          <Field label="Meta coletiva de decisões na fila por mês"><input className="in" type="number" min={1} style={{ width: 120 }} value={jogo.metaDecisoes} disabled={!isAdmin} onChange={(e) => setJogo({ ...jogo, metaDecisoes: Number(e.target.value) })} /></Field>
-          <label className="row"><span className="grow"><b>Celebrações</b><br /><span className="small muted">Avisos de XP e conquistas</span></span><input type="checkbox" checked={jogo.celebracoes} disabled={!isAdmin} onChange={(e) => setJogo({ ...jogo, celebracoes: e.target.checked })} /></label>
-          {isAdmin && <button className="btn dark" style={{ alignSelf: "flex-start" }} onClick={async () => { await saveDoc("config", jogo, "jogo"); toast("Regras do jogo salvas."); }}>Salvar regras</button>}
-        </section>
-      </div>
 
       {edit && <Modal eyebrow="EQUIPE SPECTRA" title="Editar permissões." sub={`${edit.nome} · ${edit.email}`} onClose={() => setEdit(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setEdit(null)}>Cancelar</button><button className="btn primary" onClick={async () => { await update(edit.id, { permissoes: perm }); setEdit(null); }}>Editar permissões</button></>}>
         <PermForm p={perm} setP={setPerm} /></Modal>}

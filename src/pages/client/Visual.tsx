@@ -8,7 +8,7 @@ import { fmtDateTime } from "@/lib/format";
 import { pedirKitVisual, useMacs } from "@/lib/especialistas";
 import type { AgentOutput } from "@/lib/agents";
 import type { Arquivo, KitVisual, MidiaItem } from "@/lib/types";
-import { Bar, Empty, Field, Xp, errMsg, useToast } from "@/components/ui";
+import { Bar, Empty, Field, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
 const USOS = ["Distorcer ou esticar o logo", "Aplicar o logo sobre fundo sem contraste", "Trocar as cores oficiais do logo", "Adicionar sombras, contornos ou efeitos",
@@ -115,7 +115,6 @@ export default function Visual() {
         <div className="card dark" style={{ flex: "1 1 240px" }}>
           <span className="eb">KIT DE MARCA</span><span style={{ font: "600 22px var(--f-display)" }}>{pronto} de 7 seções</span>
           <div className="row nowrap" style={{ gap: 4 }}>{secoes.map((ok, i) => <span key={i} style={{ flex: 1, height: 8, borderRadius: 4, background: ok ? "var(--amber)" : "var(--ink-line)" }} />)}</div>
-          <span className="small" style={{ color: "var(--on-dark-2)" }}>Kit completo destrava a conquista "Kit de marca".</span>
         </div>
       </div>
 
@@ -232,7 +231,7 @@ export default function Visual() {
           </div>); })}
         {!propostas.length && <Empty title="As propostas de sistema visual, logo e elementos aparecerão aqui." />}
       </div>}
-      {dirty && <div className="row" style={{ position: "sticky", bottom: 12, background: "var(--ink)", color: "#fff", borderRadius: 14, padding: "8px 8px 8px 16px" }}><span className="grow">Alterações no kit não salvas.</span><Xp>Kit completo destrava conquista</Xp><button className="btn amber" onClick={salvar}>Salvar kit</button></div>}
+      {dirty && <div className="row" style={{ position: "sticky", bottom: 12, background: "var(--ink)", color: "#fff", borderRadius: 14, padding: "8px 8px 8px 16px" }}><span className="grow">Alterações no kit não salvas.</span><button className="btn amber" onClick={salvar}>Salvar kit</button></div>}
     </section>
   );
 }

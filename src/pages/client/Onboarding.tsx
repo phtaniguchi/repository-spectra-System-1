@@ -4,11 +4,10 @@ import { Download, Eye, Send, Upload } from "lucide-react";
 import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
 import { onboardingSteps } from "@/lib/metrics";
-import { giveXp } from "@/lib/game";
 import { fmtDateTime } from "@/lib/format";
 import type { Analise, Briefing, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
-import { Empty, Field, Modal, Ring, Xp, errMsg, useToast } from "@/components/ui";
+import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
 interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[] }
@@ -64,8 +63,7 @@ export default function Onboarding() {
     try {
       for (const x of analises) if (x.aprovada && x.id !== a.id) await patchDoc("analises", x.id, { aprovada: false });
       await patchDoc("analises", a.id, { aprovada: true, desatualizada: false });
-      if (done === 3 && !steps[3].ok) await giveXp("onboarding_completo", c.id, c.id);
-      toast("Análise aprovada para os calendários.", done === 3 && !steps[3].ok ? 150 : undefined);
+      toast("Análise aprovada para os calendários.");
     } catch (e) { toast(errMsg(e)); }
   };
   const baixar = (a: Analise) => {
@@ -84,7 +82,7 @@ export default function Onboarding() {
     <>
       <section className="card">
         <div className="row"><div className="grow"><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding — {done} de 4 etapas concluídas</h2><p className="small muted" style={{ margin: 0 }}>O avanço acompanha o cadastro, as tarefas, o briefing e a análise gerada.</p></div>
-          <Ring pct={(done / 4) * 100} /><Xp>Onboarding completo: +150 XP</Xp></div>
+          <Ring pct={(done / 4) * 100} /></div>
         <ol className="grid g7" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
           {trail.map((s) => {
             const now = s.st === "Agora", lock = s.st === "Bloqueada" || s.st === "Em breve";
@@ -101,7 +99,7 @@ export default function Onboarding() {
       </section>
 
       <section className="card" id="analise">
-        <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Análise de público, mercado e tendências</h2><p className="small muted" style={{ margin: 0 }}>Reúna o cenário atual. O Estrategista transforma os materiais em um documento estratégico completo.</p></div><Xp>Aprovar: conta para o onboarding</Xp></div>
+        <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Análise de público, mercado e tendências</h2><p className="small muted" style={{ margin: 0 }}>Reúna o cenário atual. O Estrategista transforma os materiais em um documento estratégico completo.</p></div></div>
         <div className="row" style={{ background: "var(--soft)", borderRadius: 16, padding: 14 }}>
           <b className="small">Já vem do projeto</b>
           <span className="small"><span className="muted">Cliente</span> {c.nome}</span><span className="small"><span className="muted">Nicho</span> {c.segmento || "—"}</span>

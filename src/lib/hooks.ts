@@ -3,7 +3,7 @@ import { useDocs, useRows } from "./db";
 import { sb } from "./supabase";
 import { useDemandas } from "./especialistas";
 import { montarFila } from "./fila";
-import type { Agente, Aprovacao, Cliente, Execucao, Memoria, Oportunidade, Post, Tarefa, XpEvento } from "./types";
+import type { Agente, Aprovacao, Cliente, Execucao, Memoria, Oportunidade, Post, Tarefa } from "./types";
 
 export const useClientes = () => {
   const r = useDocs<Cliente>("clientes");
@@ -25,7 +25,6 @@ export function useFila(clienteId?: string) {
 export const useExecucoes = (limit = 300) => useRows<Execucao>("agente_execucoes", (q) => q.select("*").order("criado_em", { ascending: false }).limit(limit), [limit]);
 export const useMemoria = (clienteId: string) =>
   useRows<Memoria>("marca_memoria", (q) => q.select("*").eq("cliente_id", clienteId).order("criado_em", { ascending: false }), [clienteId]);
-export const useXp = () => useRows<XpEvento>("xp_eventos", (q) => q.select("*").order("criado_em", { ascending: false }).limit(5000));
 
 /** Recarrega quando o botão "Atualizar indicadores" é usado. */
 export function useRefreshTick() {

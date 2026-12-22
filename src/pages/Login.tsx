@@ -42,7 +42,7 @@ export default function Login() {
 
   return (
     <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
-      <Art title="Seu trabalho," accent="em movimento." foot={mode === "ativar" ? "Primeira conquista ao ativar: Faísca" : "Stay inspired, never stop creating."} />
+      <Art title="Seu trabalho," accent="em movimento." foot="Stay inspired, never stop creating." />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 32, background: "var(--paper)" }}>
         <form onSubmit={submit} className="col" style={{ width: "min(420px,100%)", gap: 14 }}>
           <p className="eb">SPECTRA WORKSPACE</p>

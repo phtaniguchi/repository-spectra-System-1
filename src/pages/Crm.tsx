@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Bot, Download, Filter, History, Plus, RefreshCw, Search, Trophy, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Download, Filter, History, Plus, RefreshCw, Search, Trophy, X } from "lucide-react";
 import { saveDoc, patchDoc, useDocs } from "@/lib/db";
 import { useOportunidades } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth";
-import { runAgent, runPlaybooks } from "@/lib/agents";
-import { giveXp } from "@/lib/game";
+import { runPlaybooks } from "@/lib/agents";
 import { fmtBRL, fmtDateTime, fmtDay, today } from "@/lib/format";
 import { ESTAGIOS, ORIGENS, SERVICOS, type Cliente, type Doc, type Oportunidade } from "@/lib/types";
 import OpportunityModal, { logAtividade } from "@/components/OpportunityModal";
-import { Drawer, Empty, Field, Modal, Seg, Xp, errMsg, useToast } from "@/components/ui";
+import { Drawer, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
 
 type Aba = "aberto" | "ganho" | "perdido" | "todas";
 
@@ -31,7 +30,6 @@ export default function Crm() {
   const [perder, setPerder] = useState<Doc<Oportunidade> | null>(null);
   const [motivo, setMotivo] = useState("");
   const [hist, setHist] = useState(false);
-  const [ajuda, setAjuda] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -78,8 +76,7 @@ export default function Crm() {
       const cid = await saveDoc<Cliente>("clientes", cliente);
       await patchDoc<Oportunidade>("oportunidades", o.id, { estagio: "ganho", atualizadoEm: new Date().toISOString() });
       await logAtividade(o.id, o.nome, "ganho", "marcou como ganha e criou o espaço do cliente", me?.id, cid);
-      if (o.contratos?.some((c) => c.status === "Ativo")) await giveXp("oportunidade_ganha", o.id, cid);
-      toast("Parceria conquistada! Espaço do cliente criado.", o.contratos?.some((c) => c.status === "Ativo") ? 200 : undefined);
+      toast("Parceria conquistada! Espaço do cliente criado.");
       setGanhar(null);
       runPlaybooks("oportunidade_ganha", cid, { motivo: "Cliente novo vindo do CRM", servicos: o.servicos, notas: o.notas, contratos: o.contratos })
         .then((r) => r.passos && toast(`Automação de onboarding: ${r.passos} pedido(s) enviados aos especialistas do Mac.`)).catch((e) => toast(errMsg(e)));
@@ -105,12 +102,6 @@ export default function Crm() {
     a.download = `crm-spectra-${today()}.csv`; a.click();
   };
 
-  const sdr = async (o: Doc<Oportunidade>, acao: "qualificar_lead" | "redigir_proposta") => {
-    toast(acao === "qualificar_lead" ? "SDR analisando o lead…" : "SDR redigindo a proposta…");
-    try { await runAgent("sdr", acao, null, { oportunidade: o }); toast(acao === "qualificar_lead" ? "SDR qualificou o lead. Veja na caixa." : "Proposta na fila de aprovação."); }
-    catch (e) { toast(errMsg(e)); }
-  };
-
   const Card = ({ o }: { o: Doc<Oportunidade> }) => (
     <div className="kcard" draggable onDragStart={() => setDrag(o.id)} onDragEnd={() => { setDrag(null); setOver(null); }}>
       <button onClick={() => setModal({ opp: o })} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}><b>{o.nome}</b><div className="small muted">{[o.handle, o.origem].filter(Boolean).join(" · ")}</div></button>
@@ -120,7 +111,6 @@ export default function Crm() {
         <select className="sel" style={{ minHeight: 32, fontSize: 12 }} aria-label={`Mover ${o.nome} para`} value="" onChange={(e) => mover(o, e.target.value as Oportunidade["estagio"])}>
           <option value="" disabled>Mover para…</option>{ESTAGIOS.filter((s) => s.k !== o.estagio).map((s) => <option key={s.k} value={s.k}>{s.n}</option>)}<option value="ganho">Ganha</option><option value="perdido">Perdida</option>
         </select>
-        <button className="btn sm icon" title="Pedir ao SDR" aria-label={`Pedir ao SDR para qualificar ${o.nome}`} onClick={() => sdr(o, o.estagio === "diagnostico" || o.estagio === "proposta" ? "redigir_proposta" : "qualificar_lead")}><Bot size={14} /></button>
       </div>
     </div>
   );
@@ -128,10 +118,9 @@ export default function Crm() {
   return (
     <main className="main">
       <section className="page-head">
-        <div className="grow"><p className="eb">CONEXÕES QUE MOVEM A SPECTRA</p><h1 className="h1">CRM & oportunidades.</h1><p className="muted" style={{ margin: 0 }}>Da primeira conversa à próxima grande parceria. O SDR qualifica; você decide.</p></div>
+        <div className="grow"><p className="eb">CONEXÕES QUE MOVEM A SPECTRA</p><h1 className="h1">CRM & oportunidades.</h1><p className="muted" style={{ margin: 0 }}>Da primeira conversa à próxima grande parceria.</p></div>
         <div className="row">
           <button className="btn" onClick={() => setHist(true)}><History size={16} />Histórico</button>
-          <button className="btn" onClick={() => setAjuda(true)}>Ajuda do módulo</button>
           <button className="btn primary" onClick={() => setModal({})}><Plus size={16} />Nova oportunidade</button>
         </div>
       </section>
@@ -139,17 +128,8 @@ export default function Crm() {
       <section className="grid g4" aria-label="Resumo do CRM">
         <div className="card" style={{ gap: 4 }}><span className="eb">Oportunidades abertas</span><span style={{ fontSize: 30, fontWeight: 700 }}>{abertas.length}</span><span className="small muted">em movimento ao longo do funil</span></div>
         <div className="card" style={{ gap: 4 }}><span className="eb">Potencial em negociação</span><span style={{ fontSize: 30, fontWeight: 700 }}>{fmtBRL(abertas.reduce((s, o) => s + (Number(o.valor) || 0), 0))}</span><span className="small muted">soma dos valores negociados em aberto</span></div>
-        <div className="card" style={{ gap: 4, background: "#fff8e8", borderColor: "#f3dda6" }}><span className="eb" style={{ color: "var(--amber-ink)" }}><Trophy size={12} /> Parcerias conquistadas</span><span style={{ fontSize: 30, fontWeight: 700 }}>{ganhas.length}</span><span className="small" style={{ color: "var(--amber-ink)" }}>cada ganha com contrato = +200 XP</span></div>
+        <div className="card" style={{ gap: 4, background: "#fff8e8", borderColor: "#f3dda6" }}><span className="eb" style={{ color: "var(--amber-ink)" }}><Trophy size={12} /> Parcerias conquistadas</span><span style={{ fontSize: 30, fontWeight: 700 }}>{ganhas.length}</span><span className="small" style={{ color: "var(--amber-ink)" }}>oportunidades que viraram clientes</span></div>
         <button className="card dark" style={{ gap: 4, textAlign: "left", cursor: "pointer" }} aria-pressed={hoje} onClick={() => { setHoje(!hoje); setView("lista"); }}><span className="eb">Próximos passos de hoje</span><span style={{ fontSize: 30, fontWeight: 700, color: "var(--amber-light)" }}>{passosHoje.length}</span><span className="small" style={{ color: "var(--on-dark-2)" }}>contatos de hoje e pendências · siga no seu ritmo</span></button>
-      </section>
-
-      <section className="card" style={{ gap: 10 }}>
-        <span className="eb">Trilha de XP do funil</span>
-        <div className="grid g7" style={{ gap: 6, textAlign: "center" }}>
-          {ESTAGIOS.map((s, i) => <div key={s.k} className="small" style={{ background: ["#f3eefd", "#eae2fb", "#ddd1f8", "#cdbdf4", "#bba6ef"][i], borderRadius: 10, padding: 8 }}><b>{s.n}</b><div>+{s.xp}</div></div>)}
-          <div className="small" style={{ background: "var(--amber)", borderRadius: 10, padding: 8 }}><b>Ganha</b><div>+200</div></div>
-          <div className="small" style={{ background: "#efebe4", borderRadius: 10, padding: 8 }}><b>Perdida</b><div>aprendizado</div></div>
-        </div>
       </section>
 
       <section className="card">
@@ -186,7 +166,7 @@ export default function Crm() {
                 <div key={s.k} className={`kcol ${over === s.k ? "drop" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(s.k); }} onDragLeave={() => setOver(null)}
                   onDrop={() => { const o = opps.find((x) => x.id === drag); if (o) mover(o, s.k); setOver(null); }}>
                   <div className="row nowrap"><b className="grow">{s.n}</b><span className="small muted">{col.length}</span><button className="btn sm icon" aria-label={`Nova oportunidade em ${s.n}`} onClick={() => setModal({ estagio: s.k })}><Plus size={14} /></button></div>
-                  <div className="row small muted" style={{ justifyContent: "space-between" }}><span>{fmtBRL(col.reduce((t, o) => t + (Number(o.valor) || 0), 0))}</span><Xp>+{s.xp} XP</Xp></div>
+                  <div className="small muted">{fmtBRL(col.reduce((t, o) => t + (Number(o.valor) || 0), 0))}</div>
                   {col.map((o) => <Card key={o.id} o={o} />)}
                   <button onClick={() => setModal({ estagio: s.k })} style={{ border: "1.5px dashed #cfc8dc", borderRadius: 14, background: "transparent", padding: 12, textAlign: "left", cursor: "pointer" }}>
                     <b className="small">Espaço para uma nova conexão</b><div className="small muted">{s.dica}</div><div className="small" style={{ color: "var(--violet-ink)", fontWeight: 600 }}>+ Adicionar oportunidade</div>
@@ -214,7 +194,7 @@ export default function Crm() {
           lista.filter((o) => o.proximoPasso).length ? (
             <div className="col">{lista.filter((o) => o.proximoPasso).sort((a, b) => a.proximoPasso!.localeCompare(b.proximoPasso!)).map((o) => (
               <button key={o.id} className="list-row" onClick={() => setModal({ opp: o })} style={{ border: 0, borderTop: "1px solid var(--line-2)", background: "none", textAlign: "left", cursor: "pointer" }}>
-                <span className={`pill ${o.proximoPasso! <= today() ? "bad" : ""}`}>{fmtDay(o.proximoPasso)}</span><div className="grow"><b>{o.nome}</b><div className="small muted">{o.proximoPassoTexto}</div></div><Xp>retorno no dia +5</Xp>
+                <span className={`pill ${o.proximoPasso! <= today() ? "bad" : ""}`}>{fmtDay(o.proximoPasso)}</span><div className="grow"><b>{o.nome}</b><div className="small muted">{o.proximoPassoTexto}</div></div>
               </button>))}</div>
           ) : <Empty title="Nenhum próximo passo agendado" action={<button className="btn" onClick={() => setView("kanban")}>Ver oportunidades</button>}>Defina uma ação e uma data no cadastro da oportunidade.</Empty>
         )}
@@ -225,12 +205,11 @@ export default function Crm() {
       {ganhar && (
         <Modal eyebrow="UMA CONQUISTA DE CADA VEZ" title={`Ganhar ${ganhar.nome}?`} onClose={() => setGanhar(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setGanhar(null)}>Cancelar</button><button className="btn amber" onClick={() => confirmarGanho(ganhar)}><Trophy size={16} />Marcar como ganha</button></>}>
           <p style={{ margin: 0 }}>O espaço do cliente é criado com serviços, contatos e contratos. O Estrategista já prepara as perguntas do briefing.</p>
-          {!ganhar.contratos?.some((c) => c.status === "Ativo") && <div className="small" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10 }}>Sem contrato ativo, a conquista é registrada mas não vale XP.</div>}
         </Modal>
       )}
       {perder && (
         <Modal title={`Marcar ${perder.nome} como perdida`} onClose={() => setPerder(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setPerder(null)}>Cancelar</button><button className="btn dark" onClick={confirmarPerda}>Registrar perda</button></>}>
-          <Field label="O que aprendemos?" hint="O motivo ajuda o SDR a qualificar melhor os próximos leads."><textarea className="ta" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
+          <Field label="O que aprendemos?" hint="O motivo ajuda a equipe a conduzir melhor as próximas conversas."><textarea className="ta" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
         </Modal>
       )}
       {hist && (
@@ -239,14 +218,6 @@ export default function Crm() {
           {[...atividades].sort((a, b) => b.em.localeCompare(a.em)).slice(0, 300).map((a) => <div key={a.id} className="list-row"><div className="grow"><b>{a.nome}</b> <span className="muted">{a.texto}</span><div className="small muted">{fmtDateTime(a.em)}</div></div></div>)}
           {!atividades.length && <Empty title="Uma história para começar">Criações, alterações e exclusões aparecerão aqui.</Empty>}
         </Drawer>
-      )}
-      {ajuda && (
-        <Modal eyebrow="AJUDA DO MÓDULO · MISSÃO DE INÍCIO" title="Uma conexão por vez." onClose={() => setAjuda(false)}>
-          {[["Cadastre a oportunidade.", "Contato, origem, valor e próximo passo na fase Básico."], ["Conecte a presença digital.", "Guarde os links das redes sociais da marca."], ["Registre o combinado.", "Contratos, escopos, serviços e condições de pagamento."], ["Movimente a conversa.", "Arraste os cards ou altere a etapa. Ganha cria o cliente e preserva os contratos."]].map(([t, d], i) => (
-            <div key={t} className="row nowrap"><span className="pill violet">{i + 1}</span><span><b>{t}</b> <span className="muted">{d}</span></span></div>
-          ))}
-          <p className="small muted" style={{ margin: 0 }}>Peça ao SDR (ícone de robô no card) para qualificar leads ou redigir propostas. <Link to="/agentes">Ver agentes</Link></p>
-        </Modal>
       )}
     </main>
   );

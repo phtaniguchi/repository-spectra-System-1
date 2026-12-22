@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bot } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { getDoc, useDocs, patchDoc } from "@/lib/db";
-import { useAgentes, useClientes, useExecucoes, useFila, useOportunidades, useTarefas, useXp } from "@/lib/hooks";
+import { useDocs, patchDoc } from "@/lib/db";
+import { useAgentes, useClientes, useExecucoes, useFila, useOportunidades, useTarefas } from "@/lib/hooks";
 import { fmtBRL, fmtDateTime, fmtDay, fmtLongToday, fmtUSD, thisMonth, today } from "@/lib/format";
-import { CONQUISTAS, energyColor, levelOf } from "@/lib/game";
-import { energyOf, isLate, isOpen, isToday } from "@/lib/metrics";
+import { energyColor, energyOf, isLate, isOpen, isToday } from "@/lib/metrics";
 import { ESTAGIOS, postStatus, type Analise, type Briefing } from "@/lib/types";
 import { ACOES } from "@/lib/agents";
-import { Avatar, Bar, Empty, Ring, Seg, Xp, useToast, errMsg } from "@/components/ui";
+import { pode } from "@/lib/acesso";
+import DirectorBar from "@/components/DirectorBar";
+import { Avatar, Bar, Empty, Ring, Seg, useToast, errMsg } from "@/components/ui";
 
 export default function Home() {
-  const { me, team } = useAuth();
+  const { me } = useAuth();
   const toast = useToast();
   const [escopo, setEscopo] = useState<"all" | "mine">("all");
   const [canal, setCanal] = useState<"Todos" | "Feed" | "Stories">("Todos");
-  const [jogo, setJogo] = useState({ ranking: true, metaDecisoes: 60 });
-  useEffect(() => { getDoc<{ ranking: boolean; metaDecisoes: number }>("config", "jogo").then((d) => d && setJogo((j) => ({ ...j, ...d }))); }, []);
   const { ativos: clientes } = useClientes();
   const { items: opps } = useOportunidades();
   const { items: tarefas } = useTarefas();
@@ -27,7 +26,6 @@ export default function Home() {
   const { items: analises } = useDocs<Analise>("analises");
   const { rows: execs } = useExecucoes(200);
   const { rows: agentes } = useAgentes();
-  const { rows: xp } = useXp();
 
   const minhas = tarefas.filter((t) => escopo === "all" || t.pessoas?.includes(me?.id ?? ""));
   const abertas = minhas.filter(isOpen);
@@ -41,26 +39,17 @@ export default function Home() {
   const publicados = mesCanal.filter((p) => p.publicacao === "Publicado").length;
   const custoMes = execs.filter((e) => e.criado_em.slice(0, 7) === thisMonth()).reduce((s, e) => s + Number(e.custo_usd), 0);
 
-  const myXp = xp.filter((x) => x.user_id === me?.id);
-  const total = myXp.reduce((s, x) => s + x.pontos, 0);
-  const lv = levelOf(total);
-  const semana = Date.now() - 7 * 864e5;
-  const liga = team.filter((p) => p.papel !== "pendente").map((p) => ({ p, pts: xp.filter((x) => x.user_id === p.id && new Date(x.criado_em).getTime() > semana).reduce((s, x) => s + x.pontos, 0) }))
-    .sort((a, b) => b.pts - a.pts);
-  const posicao = liga.findIndex((l) => l.p.id === me?.id) + 1;
-  const decisoesMes = xp.filter((x) => x.criado_em.slice(0, 7) === thisMonth() && ["aprovar", "aprovar_rapido"].includes(x.tipo)).length;
-
   const prios = [...abertas].sort((a, b) => (a.data ?? "9999").localeCompare(b.data ?? "9999")).slice(0, 6);
   const energia = useMemo(() => clientes.map((c) => ({
     c, ...energyOf(c, tarefas.filter((t) => t.clienteId === c.id), posts.filter((p) => p.clienteId === c.id), briefings.find((b) => b.clienteId === c.id), analises.filter((a) => a.clienteId === c.id)),
   })), [clientes, tarefas, posts, briefings, analises]);
 
-  const missoes = [
-    { t: naFila ? (naFila === 1 ? "Decidir o item da fila" : `Decidir os ${naFila} itens da fila`) : "Fila de aprovação zerada", xp: naFila ? `+${naFila * 5} XP` : "Feito", to: "/aprovacoes", pct: naFila ? 0 : 100, d: "Agentes esperando sua decisão" },
-    { t: "Ensinar um agente", xp: "+10 XP", to: "/aprovacoes", pct: 0, d: "Peça um ajuste explicando o porquê: vira regra no cérebro da marca" },
+  const focos = [
+    { t: naFila ? (naFila === 1 ? "Decidir o item da fila" : `Decidir os ${naFila} itens da fila`) : "Fila de aprovação zerada", feito: !naFila, to: "/aprovacoes", d: naFila ? "Agentes esperando sua decisão" : "Nada esperando você agora" },
+    { t: "Ensinar um agente", feito: false, to: "/aprovacoes", d: "Peça um ajuste explicando o porquê: vira regra no cérebro da marca" },
     atrasadas.length
-      ? { t: (atrasadas.length === 1 ? "Resgatar 1 tarefa atrasada" : `Resgatar ${atrasadas.length} tarefas atrasadas`), xp: "Energia +", to: "/tarefas", pct: 0, d: atrasadas.slice(0, 3).map((t) => t.titulo).join(", ") }
-      : { t: oppsAbertas.length ? "Avançar uma oportunidade" : "Abrir uma conexão no CRM", xp: "+15 a +50 XP", to: "/crm", pct: 0, d: `${oppsAbertas.length} oportunidade(s) em aberto` },
+      ? { t: (atrasadas.length === 1 ? "Resgatar 1 tarefa atrasada" : `Resgatar ${atrasadas.length} tarefas atrasadas`), feito: false, to: "/tarefas", d: atrasadas.slice(0, 3).map((t) => t.titulo).join(", ") }
+      : { t: oppsAbertas.length ? "Avançar uma oportunidade" : "Abrir uma conexão no CRM", feito: false, to: "/crm", d: `${oppsAbertas.length} oportunidade(s) em aberto` },
   ];
 
   const concluir = async (id: string) => {
@@ -75,30 +64,19 @@ export default function Home() {
           <p className="eb">SPECTRA / CENTRO DE COMANDO · {fmtLongToday().toUpperCase()} · BRASÍLIA</p>
           <h1 style={{ fontSize: 44, lineHeight: 1.05 }}>Grandes ideias.<br /><span style={{ color: "#c3aef7" }}>Próximos movimentos.</span></h1>
           <p style={{ margin: 0, color: "#d9d4e8" }}>Os agentes trabalham; você decide, ensina e mede o resultado.</p>
-          <div className="row"><Link className="btn amber" to="/aprovacoes">Vamos fazer acontecer</Link><Link className="btn ghost" style={{ color: "#fff", borderColor: "#4a4460" }} to="/jogo">Como ganho XP?</Link></div>
+          <div className="row"><Link className="btn amber" to="/aprovacoes">Vamos fazer acontecer</Link></div>
         </div>
-        <div className="col" style={{ flex: "1 1 300px", background: "var(--ink-2)", borderRadius: 18, padding: 18 }}>
-          <div className="row" style={{ justifyContent: "space-between" }}><b style={{ fontFamily: "var(--f-display)", fontSize: 20 }}>Nível {lv.n} · {lv.nome}</b><span className="small" style={{ color: "var(--on-dark-2)" }}>{total.toLocaleString("pt-BR")}{lv.next ? ` / ${lv.next.min.toLocaleString("pt-BR")}` : ""} XP</span></div>
-          <Bar pct={lv.pct} color="linear-gradient(90deg,#8e6bea,#f2b23a)" style={{ height: 12 }} />
-          <div className="grid g3" style={{ gap: 8 }}>
-            {[[String(new Set(myXp.map((x) => new Date(x.criado_em).toDateString())).size), "dias com XP"], [String(CONQUISTAS.length), "conquistas no jogo"], [posicao ? `${posicao}º` : "–", "na semana"]].map(([v, l]) => (
-              <div key={l} style={{ background: "var(--ink-3)", borderRadius: 12, padding: 10 }}><div style={{ fontSize: 22, fontWeight: 700 }}>{v}</div><div className="small" style={{ color: "var(--on-dark-2)" }}>{l}</div></div>
-            ))}
-          </div>
-          <span className="small" style={{ color: "var(--on-dark-2)" }}>Meta da equipe: {jogo.metaDecisoes} decisões no mês · <b style={{ color: "#fff" }}>{decisoesMes}/{jogo.metaDecisoes}</b></span>
-        </div>
+        {pode(me, "agentes", true) && <DirectorBar />}
       </section>
 
       <section className="card">
-        <div className="row"><div className="grow"><p className="eb">MISSÕES DE HOJE</p><h2 className="h2">Seu dia, com direção.</h2></div>
-          <Xp>Combo das 3: +50 XP</Xp>
+        <div className="row"><div className="grow"><p className="eb">PRIORIDADES DE HOJE</p><h2 className="h2">Seu dia, com direção.</h2></div>
           <label className="row small muted">Tarefas<select className="sel" style={{ width: 170 }} value={escopo} onChange={(e) => setEscopo(e.target.value as "all" | "mine")}><option value="all">Toda a equipe</option><option value="mine">Minhas tarefas</option></select></label>
         </div>
         <div className="grid g3">
-          {missoes.map((m) => (
-            <Link key={m.t} to={m.to} style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 10, textDecoration: "none", color: "var(--text)", background: m.pct === 100 ? "#f1f8f4" : "#fff" }}>
-              <div className="row nowrap" style={{ justifyContent: "space-between" }}><b>{m.t}</b><Xp>{m.xp}</Xp></div>
-              <Bar pct={m.pct} color={m.pct === 100 ? "var(--ok)" : undefined} />
+          {focos.map((m) => (
+            <Link key={m.t} to={m.to} style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 10, textDecoration: "none", color: "var(--text)", background: m.feito ? "#f1f8f4" : "#fff" }}>
+              <div className="row nowrap" style={{ justifyContent: "space-between" }}><b>{m.t}</b>{m.feito && <span className="pill ok">Feito</span>}</div>
               <span className="small muted">{m.d}</span>
             </Link>
           ))}
@@ -202,15 +180,6 @@ export default function Home() {
             {!energia.length && <Empty title="Nenhum cliente ainda." />}
             <p className="small muted" style={{ margin: 0 }}>Energia = 40% onboarding + 30% calendário aprovado + 30% entregas no prazo.</p>
           </section>
-          {jogo.ranking && <section className="card">
-            <p className="eb">RANKING DA SEMANA</p><h2 className="h2">Liga Spectra</h2>
-            {liga.slice(0, 5).map((l, i) => (
-              <div key={l.p.id} className="row nowrap" style={{ background: l.p.id === me?.id ? "var(--violet-soft)" : undefined, borderRadius: 12, padding: 6 }}>
-                <b style={{ width: 20 }}>{i + 1}</b><Avatar name={l.p.nome || l.p.email} size={30} /><span className="grow">{l.p.id === me?.id ? "Você" : l.p.nome || l.p.email}</span><Xp>{l.pts} XP</Xp>
-              </div>
-            ))}
-            <span className="small muted">XP por supervisão, ensino e resultado dos clientes.</span>
-          </section>}
         </aside>
       </div>
     </main>
