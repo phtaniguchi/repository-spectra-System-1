@@ -202,12 +202,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .diretor-conversa a, .diretor-conversa .link { color: #c3aef7; background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .diretor-campo { display: flex; align-items: flex-end; gap: 8px; background: #fff; color: var(--text); border-radius: 16px; padding: 8px; }
 .diretor-campo:focus-within { box-shadow: 0 0 0 3px var(--violet); }
-.diretor-campo .sel { width: 190px; flex: none; background: var(--soft); font-weight: 600; text-overflow: ellipsis; }
+/* Sem a aparência do navegador: no Safari ela ignora a altura e desalinha a barra. */
+.diretor-cliente { position: relative; width: 210px; height: 44px; flex: none; }
+.diretor-cliente select { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 10px; padding: 0 34px 0 44px; background: var(--line-2); color: var(--text); font-size: 14px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; transition: background .15s; }
+.diretor-cliente select:hover { background: var(--line); }
+.diretor-cliente.on select { background: var(--violet-soft); color: var(--violet-dark); }
+.diretor-cliente.on select:hover { background: #e8defb; }
+.diretor-cliente select:focus-visible { outline: 2px solid var(--violet); outline-offset: 0; }
+.diretor-cliente option { background: #fff; color: var(--text); }
+.diretor-cliente .ic { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+.diretor-cliente .seta { position: absolute; right: 12px; top: 14px; color: var(--muted); pointer-events: none; }
+.diretor-cliente.on .seta { color: var(--violet-dark); }
+.diretor-campo .btn { height: 44px; border-radius: 10px; }
+.diretor-campo .btn:not(:disabled):hover { background: var(--violet-ink); border-color: var(--violet-ink); }
+.diretor-campo .btn:disabled { opacity: 1; background: var(--line-2); border-color: var(--line-2); color: var(--muted); }
 .diretor-campo textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; resize: none; padding: 11px 10px; font-size: 16px; line-height: 22px; }
 .diretor-campo textarea::placeholder { color: var(--muted); }
 /* No celular o botão fica só com o ícone (o texto continua para leitores de tela). */
 @media (max-width: 700px) { .diretor-campo .btn { width: 44px; padding: 0; flex: none; } .diretor-campo .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 700px) { .diretor-campo { flex-wrap: wrap; } .diretor-campo .sel { width: 100%; } }
+@media (max-width: 700px) { .diretor-campo { flex-wrap: wrap; } .diretor-cliente { width: 100%; } }
 
 /* Cérebro da marca: cada categoria tem ícone e cor próprios (--c forte, --s suave) */
 [data-cat] { --c: #5b36be; --s: #f3eefd; }
