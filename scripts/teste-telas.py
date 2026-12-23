@@ -85,7 +85,7 @@ def handle(route):
             return route.fulfill(json=rows[0] if rows else None)
         return route.fulfill(json=rows, headers={"content-range":f"0-{len(rows)}/{len(rows)}"})
     return route.fulfill(status=404, body="")
-routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/mensagens","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/margem","/equipe"]
+routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/tarefas","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/margem","/equipe"]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900})
     ctx.route("**/*.supabase.co/**", handle)

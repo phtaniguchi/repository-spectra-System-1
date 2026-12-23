@@ -20,7 +20,7 @@ export default function Deliveries() {
           {t.entrega?.link && <a href={t.entrega.link} target="_blank" rel="noreferrer" className="small">{t.entrega.link}</a>}
           {t.entrega?.arquivos.map((a) => <a key={a.id} href={`${blobUrl(a.id)}?download=`} target="_blank" rel="noreferrer" className="row small" style={{ border: "1px solid var(--line-2)", borderRadius: 12, padding: "8px 10px", textDecoration: "none" }}><span className="pill violet">{(a.nome ?? "").split(".").pop()?.toUpperCase()}</span>{a.nome}<span className="grow" />Baixar</a>)}
         </div>))}
-      {!entregues.length && <Empty title="Nenhuma entrega na vitrine ainda." action={<Link className="btn" to={`/tarefas/${c.id}`}>Abrir tarefas</Link>}>Aparecem aqui as entregas marcadas "Mostrar na aba do cliente".</Empty>}
+      {!entregues.length && <Empty title="Nenhuma entrega na vitrine ainda." action={<Link className="btn" to={`/clientes/${c.id}/tarefas`}>Abrir tarefas</Link>}>Aparecem aqui as entregas marcadas "Mostrar na aba do cliente".</Empty>}
     </section>
   );
 }

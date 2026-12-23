@@ -4,7 +4,11 @@ import { ArrowLeft, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 import { sb } from "@/lib/supabase";
 import { patchDoc, useDocs } from "@/lib/db";
 import { useClientes, useMemoria, usePosts, useTarefas } from "@/lib/hooks";
+import { useAuth } from "@/lib/auth";
+import { pode } from "@/lib/acesso";
 import { energyOf } from "@/lib/metrics";
+import { thisMonth } from "@/lib/format";
+import { naCompetencia } from "@/lib/tasks";
 import type { Analise, Briefing, Cliente, Doc, ItemCriativo, Arquivo } from "@/lib/types";
 import ClientModal from "@/components/ClientModal";
 import { Avatar, Bar, Confirm, Modal, errMsg, useToast } from "@/components/ui";
@@ -28,7 +32,7 @@ function PortalModal({ c, onClose }: { c: Doc<Cliente>; onClose: () => void }) {
     <Modal eyebrow="SPECTRA" title="Portal do cliente." onClose={onClose}>
       <div className="row nowrap" style={{ alignItems: "flex-start" }}><ShieldCheck size={22} color="var(--violet)" /><div><b>Um link. Só o universo de {c.nome}.</b>
         <p className="muted" style={{ margin: "6px 0 0" }}>Quem tiver o link vê os posts prontos que a equipe mandou para aprovação, os já aprovados, e as ideias e arquivos que você liberar. Ele pode aprovar, pedir ajuste e comentar. Uma aprovação basta: a dele ou a de vocês.</p></div></div>
-      <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}><b>Informações internas ficam com a Spectra.</b> CRM, contratos, briefing, rascunhos, cérebro da marca e mensagens internas não aparecem no portal.</div>
+      <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}><b>Informações internas ficam com a Spectra.</b> CRM, contratos, briefing, rascunhos, cérebro da marca, tarefas e notas internas não aparecem no portal.</div>
       <div className="row"><span className="pill">{ideias.filter((i) => i.portal).length} ideias liberadas</span><span className="pill">{arqs.filter((a) => a.portal).length} arquivos liberados</span></div>
       {acc === undefined ? <div className="loading">Carregando…</div> : acc?.ativo ? (
         <>
@@ -61,7 +65,7 @@ export default function ClientLayout() {
   const { items: posts } = usePosts(id);
   const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", id]]);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", id]]);
-  const { items: msgs } = useDocs<{ em: string }>("mensagens", [["clienteId", id]]);
+  const { me } = useAuth();
   const { rows: mem } = useMemoria(id);
   const [edit, setEdit] = useState(false);
   const [portal, setPortal] = useState(false);
@@ -71,10 +75,11 @@ export default function ClientLayout() {
   if (!c) return <main className="main"><p>Cliente não encontrado. <Link to="/clientes">Voltar para clientes</Link></p></main>;
   const e = energyOf(c, tarefas, posts, briefings[0], analises);
   const obDone = [!!c.nome, tarefas.length > 0, !!briefings[0]?.respostas?.trim(), analises.some((a) => a.aprovada)].filter(Boolean).length;
+  const abertas = tarefas.map((t) => naCompetencia(t, thisMonth())).filter((t) => t && t.status !== "Concluída").length;
   const tabs: [string, string, string | number | null][] = [
     ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null], ["visual", "Visual", null],
-    ["datas", "Datas estratégicas", null], ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null], ["entregas", "Entregas", null],
-    ["redes", "Redes sociais", null], ["mensagens", "Mensagens internas", msgs.length || null],
+    ["datas", "Datas estratégicas", null], ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null],
+    ...(pode(me, "tarefas") ? [["tarefas", "Tarefas", abertas || null] as [string, string, number | null]] : []), ["entregas", "Entregas", null], ["redes", "Redes sociais", null],
   ];
 
   return (
@@ -89,7 +94,7 @@ export default function ClientLayout() {
           <div className="row nowrap small" style={{ marginTop: 6 }}><b>Energia {e.energia}</b><Bar pct={e.energia} color="var(--amber)" style={{ width: 180, background: "rgba(255,255,255,.2)" }} /><span style={{ color: "#d9d4e8" }}>{mem.filter((m) => m.ativo).length} regras no cérebro</span></div>
         </div>
         <div className="row">
-          {[["Tarefas", () => nav(`/tarefas/${c.id}`)], ["Portal do cliente", () => setPortal(true)], ["Editar cliente", () => setEdit(true)]].map(([n, f]) => (
+          {[["Portal do cliente", () => setPortal(true)], ["Editar cliente", () => setEdit(true)]].map(([n, f]) => (
             <button key={n as string} className="btn" style={{ background: "transparent", color: "#fff", borderColor: "#4a4460" }} onClick={f as () => void}>{n as string}</button>))}
           <button className="btn" style={{ background: "transparent", color: "#ffc9c3", borderColor: "#4a4460" }} onClick={() => setDel(true)}>Excluir cliente</button>
         </div>

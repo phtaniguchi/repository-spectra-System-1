@@ -80,7 +80,7 @@ export default function Onboarding() {
     el.download = `${c.nome} - Análise estratégica v${a.versao ?? 1}.md`; el.click();
   };
   const trail = [
-    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/tarefas/${c.id}`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
+    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/clientes/${c.id}/tarefas`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
     { k: "05", n: "Identidade e padrão visual", d: "Já pode ser construída na aba Visual.", ok: false, st: "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}/visual` },
     { k: "06", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
     { k: "07", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },

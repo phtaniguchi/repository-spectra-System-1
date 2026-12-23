@@ -13,8 +13,11 @@ import { Avatar, Bar, Confirm, Empty, Seg, errMsg, useToast } from "@/components
 
 interface Notif { tipo: string; texto: string; em: string; agente?: string; clienteId?: string; lidaPor?: string[] }
 
-export default function Tasks() {
-  const { clientId } = useParams();
+/** Página "Tarefas & rotina". Com `clienteId`, vira o conteúdo da aba Tarefas dentro do cliente. */
+export default function Tasks({ clienteId }: { clienteId?: string }) {
+  const params = useParams();
+  const clientId = clienteId ?? params.clientId;
+  const naAba = !!clienteId;
   const { me } = useAuth();
   const toast = useToast();
   const { ativos: clientes } = useClientes();
@@ -62,9 +65,9 @@ export default function Tasks() {
   };
   const inline = async (t: Doc<TarefaMensal>, patch: Partial<TarefaMensal>) => { try { await patchDoc<TarefaMensal>("tarefas", t.id, patch); } catch (e) { toast(errMsg(e)); } };
 
-  return (
-    <main className="main">
-      {cliente ? (
+  const corpo = (
+    <>
+      {naAba ? null : cliente ? (
         <>
           <Link to="/tarefas" className="row small" style={{ fontWeight: 600, textDecoration: "none" }}><ArrowLeft size={14} />Todas as áreas de trabalho</Link>
           <section className="card row" style={{ flexDirection: "row" }}>
@@ -144,7 +147,7 @@ export default function Tasks() {
               </div>
               {!fechado && (doGrupo.length ? (
                 <div style={{ overflowX: "auto" }}><table className="tbl" style={{ minWidth: 880 }}>
-                  <thead><tr><th scope="col" style={{ width: "4%" }}><br /></th><th scope="col" style={{ width: "30%" }}>Título</th><th scope="col" style={{ width: "15%" }}>Status</th><th scope="col" style={{ width: "15%" }}>Pessoas</th><th scope="col" style={{ width: "13%" }}>Data</th><th scope="col" style={{ width: "14%" }}>Cliente</th><th scope="col" style={{ width: "9%" }}>Entrega</th></tr></thead>
+                  <thead><tr><th scope="col" style={{ width: "4%" }}><br /></th><th scope="col" style={{ width: "30%" }}>Título</th><th scope="col" style={{ width: "15%" }}>Status</th><th scope="col" style={{ width: "15%" }}>Pessoas</th><th scope="col" style={{ width: "13%" }}>Data</th>{!naAba && <th scope="col" style={{ width: "14%" }}>Cliente</th>}<th scope="col" style={{ width: "9%" }}>Entrega</th></tr></thead>
                   <tbody>{doGrupo.map((t) => {
                     const late = t.status !== "Concluída" && t.data && t.data < hoje;
                     return (
@@ -155,7 +158,7 @@ export default function Tasks() {
                         <td><select className="sel" style={{ minHeight: 34, background: t.status === "Concluída" ? "var(--ok-soft)" : undefined }} aria-label={`Status de ${t.titulo}`} value={t.status} onChange={(e) => setStatus(t, e.target.value as TarefaMensal["status"], mes)}>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select></td>
                         <td><div className="row nowrap" style={{ gap: 0 }}>{t.pessoas.map((p) => <span key={p} title={pessoas.find((x) => x.id === p)?.nome} style={{ marginLeft: -6, border: "2px solid #fff", borderRadius: "50%", display: "inline-flex" }}><Avatar name={pessoas.find((x) => x.id === p)?.nome} size={26} /></span>)}</div></td>
                         <td>{t.recorrencia ? <span className="small">{fmtDay(t.data)}</span> : <input className="in" type="date" aria-label={`Data de ${t.titulo}`} style={{ minHeight: 34, color: late ? "var(--danger)" : undefined }} value={t.data ?? ""} onChange={(e) => inline(t, { data: e.target.value })} />}</td>
-                        <td><select className="sel" style={{ minHeight: 34 }} aria-label={`Cliente de ${t.titulo}`} value={t.clienteId} onChange={(e) => inline(t, { clienteId: e.target.value })}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></td>
+                        {!naAba && <td><select className="sel" style={{ minHeight: 34 }} aria-label={`Cliente de ${t.titulo}`} value={t.clienteId} onChange={(e) => inline(t, { clienteId: e.target.value })}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></td>}
                         <td><button className="btn sm" onClick={() => setModal({ t })}>{t.entrega?.arquivos.length ? `${t.entrega.arquivos.length} arquivo(s)` : "Anexar"}</button></td>
                       </tr>);
                   })}</tbody></table></div>
@@ -189,6 +192,7 @@ export default function Tasks() {
       {mGrupo && <GroupModal clienteFixo={clientId} onClose={() => setMGrupo(false)} />}
       {arqArea && <Confirm text={`Arquivar a área de trabalho de ${arqArea.nome}?`} yes="Arquivar área" onNo={() => setArqArea(null)}
         onYes={async () => { await patchDoc<Cliente>("clientes", arqArea.id, { areaArquivada: true }); setArqArea(null); toast("Área arquivada."); }} />}
-    </main>
+    </>
   );
+  return naAba ? corpo : <main className="main">{corpo}</main>;
 }
