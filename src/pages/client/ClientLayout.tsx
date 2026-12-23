@@ -72,7 +72,7 @@ export default function ClientLayout() {
   const e = energyOf(c, tarefas, posts, briefings[0], analises);
   const obDone = [!!c.nome, tarefas.length > 0, !!briefings[0]?.respostas?.trim(), analises.some((a) => a.aprovada)].filter(Boolean).length;
   const tabs: [string, string, string | number | null][] = [
-    ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null], ["briefing", "Briefing", null], ["visual", "Visual", null],
+    ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null], ["visual", "Visual", null],
     ["datas", "Datas estratégicas", null], ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null], ["entregas", "Entregas", null],
     ["redes", "Redes sociais", null], ["mensagens", "Mensagens internas", msgs.length || null],
   ];

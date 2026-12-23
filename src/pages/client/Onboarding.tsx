@@ -10,6 +10,7 @@ import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
 import Concorrentes from "@/components/Concorrentes";
 import { guardarEstrategia } from "@/lib/agents";
+import BriefingEtapa from "./Briefing";
 import { useCliente } from "./ClientLayout";
 
 interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
@@ -28,7 +29,6 @@ export default function Onboarding() {
   const [ver, setVer] = useState<string>("");
   const [alt, setAlt] = useState("");
   const [aberta, setAberta] = useState<Analise | null>(null);
-  const [brief, setBrief] = useState(false);
   const [pedindo, setPedindo] = useState(false);
   const { online } = useMacs();
   /** Salva os materiais e pede a análise ao Estrategista do Mac (assinatura, sem crédito pago). */
@@ -80,7 +80,7 @@ export default function Onboarding() {
     el.download = `${c.nome} - Análise estratégica v${a.versao ?? 1}.md`; el.click();
   };
   const trail = [
-    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/tarefas/${c.id}`, `/clientes/${c.id}/briefing`, "#analise"][i] })),
+    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/tarefas/${c.id}`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
     { k: "05", n: "Identidade e padrão visual", d: "Já pode ser construída na aba Visual.", ok: false, st: "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}/visual` },
     { k: "06", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
     { k: "07", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },
@@ -106,6 +106,8 @@ export default function Onboarding() {
         </ol>
       </section>
 
+      <BriefingEtapa key={c.id} />
+
       <Concorrentes clienteId={c.id} />
 
       <section className="card" id="analise">
@@ -114,7 +116,7 @@ export default function Onboarding() {
           <b className="small">Já vem do projeto</b>
           <span className="small"><span className="muted">Cliente</span> {c.nome}</span><span className="small"><span className="muted">Nicho</span> {c.segmento || "—"}</span>
           <span className="small"><span className="muted">Serviços</span> {c.servicos?.join(", ") || "—"}</span><span className="small"><span className="muted">Escopo</span> {tarefas.length} tarefa(s) vinculada(s)</span>
-          <span className="grow" /><Link className="btn sm" to={`/clientes/${c.id}/briefing`}>Editar no briefing</Link><button className="btn sm" onClick={() => setBrief(true)}>Consultar briefing e contexto</button>
+          <span className="grow" /><Link className="btn sm" to={`/clientes/${c.id}#briefing`}>Ver briefing e contexto</Link>
         </div>
         <div className="grid g2">
           <div className="card soft" style={{ padding: 14 }}><b>Perfil atual</b>
@@ -168,7 +170,6 @@ export default function Onboarding() {
       </div>
 
       {aberta && <Modal size="mid" title={`Análise estratégica v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="md">{aberta.documento}</div></Modal>}
-      {brief && <Modal size="mid" title="Briefing e contexto do projeto" onClose={() => setBrief(false)}><div className="md">{briefings[0]?.contexto}{"\n\n"}{briefings[0]?.respostas || "Ainda sem respostas no briefing."}</div></Modal>}
     </>
   );
 }

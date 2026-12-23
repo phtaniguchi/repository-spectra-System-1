@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ToastProvider } from "@/components/ui";
 import { Shell } from "@/components/Shell";
@@ -11,7 +11,6 @@ const Crm = lazy(() => import("@/pages/Crm"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const ClientLayout = lazy(() => import("@/pages/client/ClientLayout"));
 const Onboarding = lazy(() => import("@/pages/client/Onboarding"));
-const BriefingTab = lazy(() => import("@/pages/client/Briefing"));
 const Visual = lazy(() => import("@/pages/client/Visual"));
 const Dates = lazy(() => import("@/pages/client/Dates"));
 const Creative = lazy(() => import("@/pages/client/Creative"));
@@ -34,6 +33,12 @@ const Team = lazy(() => import("@/pages/Team"));
 const Portal = lazy(() => import("@/pages/Portal"));
 const Conectar = lazy(() => import("@/pages/Conectar"));
 
+/** O briefing virou etapa do Onboarding; links antigos continuam funcionando. */
+function BriefingNoOnboarding() {
+  const { id } = useParams();
+  return <Navigate to={`/clientes/${id}#briefing`} replace />;
+}
+
 function Gate() {
   const { session, me, loading, recovery } = useAuth();
   if (loading) return <div className="loading">Abrindo seu universo…</div>;
@@ -51,7 +56,7 @@ function Gate() {
           <Route path="clientes/:id" element={<ClientLayout />}>
             <Route index element={<Onboarding />} />
             <Route path="cerebro" element={<Brain />} />
-            <Route path="briefing" element={<BriefingTab />} />
+            <Route path="briefing" element={<BriefingNoOnboarding />} />
             <Route path="visual" element={<Visual />} />
             <Route path="datas" element={<Dates />} />
             <Route path="central" element={<Creative />} />
