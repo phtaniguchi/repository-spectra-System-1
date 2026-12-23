@@ -250,6 +250,8 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Briefing dentro do Onboarding** (23/12/2026): deixou de ser aba e virou a seção da etapa 03 (`#briefing`), recolhida quando já há respostas. O endereço antigo `/briefing` leva até ela. Teste: `scripts/teste-briefing.py`.
   - **Tarefas dentro do cliente** (23/12/2026): aba `/clientes/:id/tarefas` (`ClientTasks.tsx`, reaproveita `Tasks.tsx`), no lugar do botão do topo. Segue a permissão da área Tarefas.
     A aba Mensagens internas saiu; as mensagens antigas continuam na tabela `mensagens`, que ainda guarda as notas internas dos posts. Teste: `scripts/teste-tarefas-cliente.py`.
+  - **Ganhas e perdidas no CRM** (23/12/2026): no Kanban, abaixo das etapas, duas áreas separadas por uma linha "Fora do funil" (seis mais recentes de cada; o resto em Lista).
+    Perdida pode ser reaberta; ganha não volta às etapas pelo quadro, porque ganhar de novo criaria outro cliente. Teste: `scripts/teste-crm-encerradas.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

@@ -14,7 +14,7 @@ export async function logAtividade(oppId: string | null, nome: string, tipo: str
   await saveDoc("atividades", { oppId, nome, tipo, texto, por: por ?? null, clienteId, em: new Date().toISOString() }, uid());
 }
 
-export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }: { opp?: Doc<Oportunidade>; estagioInicial?: Oportunidade["estagio"]; onClose: () => void; onWin: (o: Doc<Oportunidade>) => void }) {
+export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, onLose }: { opp?: Doc<Oportunidade>; estagioInicial?: Oportunidade["estagio"]; onClose: () => void; onWin: (o: Doc<Oportunidade>) => void; onLose: (o: Doc<Oportunidade>) => void }) {
   const { me } = useAuth();
   const toast = useToast();
   const [d, setD] = useState<Oportunidade>(() => opp ? { ...vazio(), ...opp } : { ...vazio(), estagio: estagioInicial ?? "lead" });
@@ -30,7 +30,8 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }
     const now = new Date().toISOString();
     try {
       const vaiGanhar = d.estagio === "ganho" && opp?.estagio !== "ganho";
-      const body: Oportunidade = { ...d, nome: d.nome.trim(), estagio: vaiGanhar ? (opp?.estagio ?? "negociacao") : d.estagio, atualizadoEm: now };
+      const vaiPerder = d.estagio === "perdido" && opp?.estagio !== "perdido";
+      const body: Oportunidade = { ...d, nome: d.nome.trim(), estagio: vaiGanhar || vaiPerder ? (opp?.estagio ?? "negociacao") : d.estagio, atualizadoEm: now };
       let id = opp?.id;
       if (id) {
         await patchDoc<Oportunidade>("oportunidades", id, body);
@@ -42,7 +43,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin }
         runPlaybooks("oportunidade_criada", null, { oportunidade: { ...body, id } }).catch(() => undefined);
       }
       toast(opp ? "Alterações salvas." : "Oportunidade criada.");
-      if (vaiGanhar) onWin({ ...body, id: id! }); else onClose();
+      if (vaiGanhar) onWin({ ...body, id: id! }); else if (vaiPerder) onLose({ ...body, id: id! }); else onClose();
     } catch (e) { toast(errMsg(e)); }
   };
 

@@ -5,7 +5,7 @@ import { saveDoc, patchDoc, useDocs } from "@/lib/db";
 import { useOportunidades } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth";
 import { runPlaybooks } from "@/lib/agents";
-import { fmtBRL, fmtDateTime, fmtDay, today } from "@/lib/format";
+import { fmtBRL, fmtDateTime, fmtDay, isoDay, today } from "@/lib/format";
 import { ESTAGIOS, ORIGENS, SERVICOS, type Cliente, type Doc, type Oportunidade } from "@/lib/types";
 import OpportunityModal, { logAtividade } from "@/components/OpportunityModal";
 import { Drawer, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
@@ -17,7 +17,7 @@ export default function Crm() {
   const toast = useToast();
   const nav = useNavigate();
   const { items: opps } = useOportunidades();
-  const { items: atividades } = useDocs<{ oppId: string | null; nome: string; texto: string; em: string; por?: string }>("atividades");
+  const { items: atividades } = useDocs<{ oppId: string | null; tipo?: string; nome: string; texto: string; em: string; por?: string }>("atividades");
   const [view, setView] = useState<"kanban" | "lista" | "passos">("kanban");
   const [aba, setAba] = useState<Aba>("aberto");
   const [q, setQ] = useState("");
@@ -35,8 +35,8 @@ export default function Crm() {
 
   const nFiltros = Object.values(f).filter(Boolean).length + (hoje ? 1 : 0);
   const responsaveis = [...new Set(opps.map((o) => o.responsavel).filter(Boolean))] as string[];
-  const lista = useMemo(() => {
-    let l = opps.filter((o) => aba === "todas" ? true : aba === "aberto" ? !["ganho", "perdido"].includes(o.estagio) : o.estagio === aba);
+  const filtradas = useMemo(() => {
+    let l = opps;
     if (q) l = l.filter((o) => `${o.nome} ${o.handle} ${o.segmento} ${o.notas}`.toLowerCase().includes(q.toLowerCase()));
     if (f.servico) l = l.filter((o) => o.servicos?.includes(f.servico));
     if (f.tipo) l = l.filter((o) => o.contratos?.some((c) => c.tipo === f.tipo));
@@ -50,10 +50,19 @@ export default function Crm() {
     else if (ordem === "name") s.sort((a, b) => a.nome.localeCompare(b.nome));
     else s.sort((a, b) => (b.criadoEm ?? "").localeCompare(a.criadoEm ?? ""));
     return s;
-  }, [opps, aba, q, f, hoje, ordem]);
+  }, [opps, q, f, hoje, ordem]);
+  // No Kanban tudo aparece junto: as etapas em cima, ganhas e perdidas embaixo. As abas valem para Lista e Próximos passos.
+  const emAberto = (o: Oportunidade) => !["ganho", "perdido"].includes(o.estagio);
+  const lista = view === "kanban" || aba === "todas" ? filtradas : filtradas.filter((o) => aba === "aberto" ? emAberto(o) : o.estagio === aba);
 
-  const abertas = opps.filter((o) => !["ganho", "perdido"].includes(o.estagio));
+  const abertas = opps.filter(emAberto);
   const ganhas = opps.filter((o) => o.estagio === "ganho");
+  const perdidas = opps.filter((o) => o.estagio === "perdido");
+  const encerradaEm = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of atividades) if (a.oppId && (a.tipo === "ganho" || a.tipo === "perdido") && a.em > (m.get(`${a.oppId}:${a.tipo}`) ?? "")) m.set(`${a.oppId}:${a.tipo}`, a.em);
+    return (o: Doc<Oportunidade>) => m.get(`${o.id}:${o.estagio}`) ?? "";
+  }, [atividades]);
   const passosHoje = abertas.filter((o) => o.proximoPasso && o.proximoPasso <= today());
 
   const mover = async (o: Doc<Oportunidade>, estagio: Oportunidade["estagio"]) => {
@@ -102,8 +111,9 @@ export default function Crm() {
     a.download = `crm-spectra-${today()}.csv`; a.click();
   };
 
-  const Card = ({ o }: { o: Doc<Oportunidade> }) => (
-    <div className="kcard" draggable onDragStart={() => setDrag(o.id)} onDragEnd={() => { setDrag(null); setOver(null); }}>
+  // Funções, não componentes: assim o card arrastado não é recriado no meio do arraste.
+  const card = (o: Doc<Oportunidade>) => (
+    <div key={o.id} className="kcard" draggable onDragStart={() => setDrag(o.id)} onDragEnd={() => { setDrag(null); setOver(null); }}>
       <button onClick={() => setModal({ opp: o })} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}><b>{o.nome}</b><div className="small muted">{[o.handle, o.origem].filter(Boolean).join(" · ")}</div></button>
       {!!o.servicos?.length && <div className="row" style={{ gap: 4 }}>{o.servicos.slice(0, 2).map((s) => <span key={s} className="pill violet">{s}</span>)}</div>}
       <div className="row small" style={{ justifyContent: "space-between" }}><b>{fmtBRL(o.valor)}</b>{o.proximoPasso && <span style={{ color: o.proximoPasso <= today() ? "var(--danger)" : "var(--muted)" }}>{o.proximoPasso <= today() ? "Retorno " : ""}{fmtDay(o.proximoPasso)}</span>}</div>
@@ -114,6 +124,20 @@ export default function Crm() {
       </div>
     </div>
   );
+
+  // Ganha não é arrastada nem volta às etapas por aqui: ganhar de novo criaria outro espaço de cliente. Perdida pode ser reaberta.
+  const encerrada = (o: Doc<Oportunidade>) => {
+    const perdida = o.estagio === "perdido", em = encerradaEm(o);
+    return (
+      <div key={o.id} className="kcard fim" draggable={perdida} onDragStart={() => setDrag(o.id)} onDragEnd={() => { setDrag(null); setOver(null); }}>
+        <button onClick={() => setModal({ opp: o })} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }}><b>{o.nome}</b>
+          <div className="small muted">{[fmtBRL(o.valor), em && `${perdida ? "perdida" : "ganha"} em ${fmtDay(isoDay(new Date(em)))}`].filter(Boolean).join(" · ")}</div></button>
+        {perdida && o.motivoPerda && <div className="small muted">Motivo: {o.motivoPerda}</div>}
+        {perdida && <select className="sel" style={{ minHeight: 32, fontSize: 12 }} aria-label={`Reabrir ${o.nome} em`} value="" onChange={(e) => mover(o, e.target.value as Oportunidade["estagio"])}>
+          <option value="" disabled>Reabrir em…</option>{ESTAGIOS.map((s) => <option key={s.k} value={s.k}>{s.n}</option>)}</select>}
+      </div>
+    );
+  };
 
   return (
     <main className="main">
@@ -133,7 +157,7 @@ export default function Crm() {
       </section>
 
       <section className="card">
-        <div className="row"><h2 className="h2 grow">Seu funil, em movimento <span className="muted">{lista.length}</span></h2>
+        <div className="row"><h2 className="h2 grow">Seu funil, em movimento <span className="muted">{view === "kanban" ? lista.filter(emAberto).length : lista.length}</span></h2>
           <button className="btn" onClick={() => window.dispatchEvent(new Event("atualizar"))}><RefreshCw size={16} />Atualizar CRM</button>
           <button className="btn" onClick={exportar}><Download size={16} />Exportar</button>
           <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "kanban", n: "Kanban" }, { k: "lista", n: "Lista" }, { k: "passos", n: "Próximos passos" }]} />
@@ -141,10 +165,10 @@ export default function Crm() {
         <div className="row">
           <label className="row nowrap" style={{ flex: "1 1 220px", border: "1px solid var(--line)", borderRadius: 12, padding: "0 12px", height: 44 }}><Search size={16} color="var(--muted)" /><input aria-label="Buscar oportunidades" placeholder="Buscar oportunidade…" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: 0, flex: 1 }} /></label>
           <button className="btn" aria-expanded={filtros} onClick={() => setFiltros(!filtros)}><Filter size={16} />Filtros{nFiltros ? <span className="pill violet">{nFiltros}</span> : null}</button>
-          <div className="row" role="tablist" style={{ gap: 4 }}>
-            {([["aberto", "Em aberto", abertas.length], ["ganho", "Ganhas", ganhas.length], ["perdido", "Perdidas", opps.filter((o) => o.estagio === "perdido").length], ["todas", "Todas", opps.length]] as const).map(([k, n, c]) => (
+          {view !== "kanban" && <div className="row" role="tablist" style={{ gap: 4 }}>
+            {([["aberto", "Em aberto", abertas.length], ["ganho", "Ganhas", ganhas.length], ["perdido", "Perdidas", perdidas.length], ["todas", "Todas", opps.length]] as const).map(([k, n, c]) => (
               <button key={k} role="tab" aria-selected={aba === k} className={`btn ${aba === k ? "dark" : ""}`} onClick={() => setAba(k)}>{n} {c}</button>))}
-          </div>
+          </div>}
           <label className="row small muted">Ordenar por<select className="sel" style={{ width: 170 }} value={ordem} onChange={(e) => setOrdem(e.target.value)}><option value="recent">Mais recentes</option><option value="value">Maior valor</option><option value="next">Próximo contato</option><option value="name">Nome (A–Z)</option></select></label>
         </div>
         {filtros && (
@@ -158,7 +182,7 @@ export default function Crm() {
           </div>
         )}
 
-        {view === "kanban" && (
+        {view === "kanban" && (<>
           <div className="kanban">
             {ESTAGIOS.map((s) => {
               const col = lista.filter((o) => o.estagio === s.k);
@@ -167,7 +191,7 @@ export default function Crm() {
                   onDrop={() => { const o = opps.find((x) => x.id === drag); if (o) mover(o, s.k); setOver(null); }}>
                   <div className="row nowrap"><b className="grow">{s.n}</b><span className="small muted">{col.length}</span><button className="btn sm icon" aria-label={`Nova oportunidade em ${s.n}`} onClick={() => setModal({ estagio: s.k })}><Plus size={14} /></button></div>
                   <div className="small muted">{fmtBRL(col.reduce((t, o) => t + (Number(o.valor) || 0), 0))}</div>
-                  {col.map((o) => <Card key={o.id} o={o} />)}
+                  {col.map(card)}
                   <button onClick={() => setModal({ estagio: s.k })} style={{ border: "1.5px dashed #cfc8dc", borderRadius: 14, background: "transparent", padding: 12, textAlign: "left", cursor: "pointer" }}>
                     <b className="small">Espaço para uma nova conexão</b><div className="small muted">{s.dica}</div><div className="small" style={{ color: "var(--violet-ink)", fontWeight: 600 }}>+ Adicionar oportunidade</div>
                   </button>
@@ -175,7 +199,22 @@ export default function Crm() {
               );
             })}
           </div>
-        )}
+          <div className="fim-sep"><span>Fora do funil</span></div>
+          <div className="fim-grid">
+            {([["ganho", "Ganhas", "Nenhuma empresa ganha por aqui ainda."], ["perdido", "Perdidas", "Nenhuma empresa perdida por aqui."]] as const).map(([k, n, vazio]) => {
+              const col = lista.filter((o) => o.estagio === k);
+              if (ordem === "recent") col.sort((a, b) => encerradaEm(b).localeCompare(encerradaEm(a)));
+              return (
+                <section key={k} aria-label={n} className={`kfim ${k} ${over === k ? "drop" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(k); }} onDragLeave={() => setOver(null)}
+                  onDrop={() => { const o = opps.find((x) => x.id === drag); if (o) mover(o, k); setOver(null); }}>
+                  <div className="row nowrap"><span className="dot" /><b className="grow">{n} <span className="small muted" style={{ fontWeight: 400 }}>{col.length}</span></b><span className="small muted">{fmtBRL(col.reduce((t, o) => t + (Number(o.valor) || 0), 0))}</span></div>
+                  {col.length ? <div className="fim-cards">{col.slice(0, 6).map(encerrada)}</div> : <span className="small muted">{vazio}</span>}
+                  {col.length > 6 && <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => { setAba(k); setView("lista"); }}>Ver todas as {col.length}</button>}
+                </section>
+              );
+            })}
+          </div>
+        </>)}
 
         {view === "lista" && (
           <>
@@ -198,17 +237,17 @@ export default function Crm() {
               </button>))}</div>
           ) : <Empty title="Nenhum próximo passo agendado" action={<button className="btn" onClick={() => setView("kanban")}>Ver oportunidades</button>}>Defina uma ação e uma data no cadastro da oportunidade.</Empty>
         )}
-        <div className="row small muted" style={{ justifyContent: "space-between" }}><span>Arraste os cards entre as etapas ou use "Mover para".</span><span>{lista.length} de {opps.length} oportunidades</span></div>
+        <div className="row small muted" style={{ justifyContent: "space-between" }}><span>Arraste os cards entre as etapas, ou até Ganhas e Perdidas, ou use "Mover para".</span><span>{lista.length} de {opps.length} oportunidades</span></div>
       </section>
 
-      {modal && <OpportunityModal opp={modal.opp} estagioInicial={modal.estagio} onClose={() => setModal(null)} onWin={(o) => { setModal(null); setGanhar(o); }} />}
+      {modal && <OpportunityModal opp={modal.opp} estagioInicial={modal.estagio} onClose={() => setModal(null)} onWin={(o) => { setModal(null); setGanhar(o); }} onLose={(o) => { setModal(null); setPerder(o); }} />}
       {ganhar && (
         <Modal eyebrow="UMA CONQUISTA DE CADA VEZ" title={`Ganhar ${ganhar.nome}?`} onClose={() => setGanhar(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setGanhar(null)}>Cancelar</button><button className="btn amber" onClick={() => confirmarGanho(ganhar)}><Trophy size={16} />Marcar como ganha</button></>}>
           <p style={{ margin: 0 }}>O espaço do cliente é criado com serviços, contatos e contratos. O Estrategista já prepara as perguntas do briefing.</p>
         </Modal>
       )}
       {perder && (
-        <Modal title={`Marcar ${perder.nome} como perdida`} onClose={() => setPerder(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setPerder(null)}>Cancelar</button><button className="btn dark" onClick={confirmarPerda}>Registrar perda</button></>}>
+        <Modal title={`Marcar ${perder.nome} como perdida`} onClose={() => { setPerder(null); setMotivo(""); }} footer={<><span className="grow" /><button className="btn" onClick={() => { setPerder(null); setMotivo(""); }}>Cancelar</button><button className="btn dark" onClick={confirmarPerda}>Registrar perda</button></>}>
           <Field label="O que aprendemos?" hint="O motivo ajuda a equipe a conduzir melhor as próximas conversas."><textarea className="ta" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field>
         </Modal>
       )}
