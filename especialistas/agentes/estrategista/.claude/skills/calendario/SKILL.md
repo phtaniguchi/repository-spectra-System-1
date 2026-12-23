@@ -11,6 +11,8 @@ description: Como montar o calendário de conteúdo de um cliente da Spectra (po
 3. **Promessa e espaço livre:** a promessa escolhida está no cérebro da marca e guia o mês. Se houver
    `cliente.concorrencia.estudo`, pelo menos 1 em cada 3 posts explora algo de `espaco_livre`, e o que apareceu em `mudou` pesa na
    escolha dos temas. Não copie post de concorrente nem cite o nome dele.
+   Em `estudo.conteudos` estão os posts que mais se destacaram no nicho: use assunto, formato e gancho de 2 a 4 deles como ponto de partida,
+   adaptados ao cliente e à promessa. No `tema`, escreva a ideia já adaptada, sem citar o perfil de origem.
 4. **Equilíbrio de objetivos** (por semana): educar (dúvida comum do público, explicar o serviço), conectar
    (bastidores, equipe, história, prova social real) e vender (oferta, convite, chamada para contato).
    Venda direta em no máximo 1 de cada 3 posts.

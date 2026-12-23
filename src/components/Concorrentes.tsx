@@ -87,6 +87,8 @@ export function EscolherPromessa({ id, lista, valor, onChange, pendente }: { id:
 }
 
 const CAMPOS = [["promete", "O que promete"], ["publica", "O que publica"], ["funciona", "O que funciona melhor"], ["anuncios", "Anúncios ativos"]] as const;
+const TIPOS: Record<string, string> = { REELS: "Reels", VIDEO: "Vídeo", IMAGE: "Estático", CAROUSEL_ALBUM: "Carrossel" };
+const n = (v: number) => v.toLocaleString("pt-BR");
 const ABERTAS = ["na_fila", "em_producao", "aguardando_cota"];
 
 /** No Onboarding: em que pé está a pesquisa e o estudo pronto, com a fonte de cada conclusão. */
@@ -140,6 +142,19 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
         {!!e.espaco_livre.length && <div className="col" style={{ background: "#eef7f2", borderRadius: 16, padding: 14, gap: 10 }}><b>O que nenhum deles está fazendo</b>
           {e.espaco_livre.map((x) => <div key={x.texto}><b className="small">{x.texto}</b>{x.base && <div className="small muted">{x.base}</div>}<div className="row" style={{ gap: 10 }}>{x.fontes.map((f) => <Fonte key={f} url={f} />)}</div></div>)}</div>}
         {!!e.mudou.length && <div className="col" style={{ gap: 4 }}><b>O que mudou desde o estudo anterior</b>{e.mudou.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>}
+        {!!e.conteudos?.length && <div className="col" style={{ gap: 10 }} id="conteudos-nicho">
+          <div><b>Melhores conteúdos do nicho</b><div className="small muted">Posts que foram bem acima do normal do próprio perfil. Servem de ponto de partida para o calendário, não para copiar.</div></div>
+          <div className="grid g3" style={{ alignItems: "start" }}>{e.conteudos.map((x) => (
+            <div key={x.link} className="card soft col" style={{ padding: 14, gap: 6 }}>
+              <div className="row small muted" style={{ gap: 6 }}>{[x.perfil, x.tipo && (TIPOS[x.tipo] ?? x.tipo), x.data?.split("-").reverse().join("/")].filter(Boolean).join(" · ")}{x.vezes && <span className="pill ok">{n(x.vezes)}x o normal do perfil</span>}</div>
+              <b>{x.tema}</b>
+              {x.gancho && <span className="small"><b>Gancho:</b> {x.gancho}</span>}
+              {x.por_que && <span className="small"><b>Por que deve ter funcionado:</b> {x.por_que}</span>}
+              {x.ideia && <span className="small"><b>Ideia para o cliente:</b> {x.ideia}</span>}
+              <div className="row small muted" style={{ gap: 8 }}>{x.curtidas != null ? <span>{[`${n(x.curtidas)} curtidas`, x.comentarios != null && `${n(x.comentarios)} comentários`, x.visualizacoes != null && `${n(x.visualizacoes)} visualizações`].filter(Boolean).join(" · ")}</span> : <span>Achado na busca, sem números</span>}<Fonte url={x.link}>Abrir</Fonte></div>
+            </div>))}</div>
+          {!!e.referencias?.length && <span className="small muted">Perfis de referência lidos: {e.referencias.join(", ")}.</span>}
+        </div>}
         <div className="grid g3" style={{ alignItems: "start" }}>{e.concorrentes.map((c) => (
           <details key={c.nome} className="card soft" style={{ padding: 14 }}><summary style={{ cursor: "pointer" }}><b>{c.nome}</b></summary>
             <div className="col" style={{ gap: 10, marginTop: 10 }}>

@@ -36,8 +36,9 @@ with sync_playwright() as p:
     # estudo pronto no onboarding
     F=lambda t:{"texto":t,"fonte":"https://exemplo.com/a"}
     d.update(estudoEm=agora,alerta=False,estudo={"resumo":"Os três falam de preço.","mudou":[F("Conc A lançou curso")],"espaco_livre":[{"texto":"Ninguém mostra bastidores","base":"Vi os três","fontes":["https://exemplo.com/a"]}],
+        "referencias":["@ref"],"conteudos":[{"link":"https://www.instagram.com/p/a/","tema":"Erros comuns no agendamento","perfil":"@ref","data":"2026-11-10","tipo":"REELS","curtidas":4200,"comentarios":80,"visualizacoes":90500,"vezes":4.2,"gancho":"Começa por um erro que todo mundo comete","por_que":"Dúvida comum","ideia":"Mostrar o erro no balcão"},{"link":"https://exemplo.com/b","tema":"Guia do setor"}],
         "concorrentes":[{"nome":n,"promete":[F("Entrega rápida")],"publica":[F("Reels")],"funciona":[],"anuncios":[],"nao_encontrado":["anúncios ativos"]} for n in ("Conc A","Conc B","Conc E")]})
-    ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
+    ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); assert sec.get_by_text("4,2x o normal do perfil").is_visible() and sec.get_by_text("4.200 curtidas · 80 comentários · 90.500 visualizações").is_visible() and sec.get_by_text("Achado na busca, sem números").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
     assert pg.get_by_text("Promessa escolhida:").is_visible(); sec.screenshot(path="/tmp/shots/espiao-estudo.png")
     pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
     assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo na aba Visual").is_visible()
