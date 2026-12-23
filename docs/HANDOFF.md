@@ -248,6 +248,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     - A automação "Calendário do mês seguinte" ganhou a revisão dos concorrentes antes do calendário (continua desligada).
     - Testes: `scripts/teste-espiao.mjs` (regras) e `scripts/teste-espiao.py` (telas).
   - **Briefing dentro do Onboarding** (23/12/2026): deixou de ser aba e virou a seção da etapa 03 (`#briefing`), recolhida quando já há respostas. O endereço antigo `/briefing` leva até ela. Teste: `scripts/teste-briefing.py`.
+  - **Visual e Datas dentro do Onboarding** (23/12/2026): etapas 05 (`#visual`) e 06 (`#datas`), recolhidas ao abrir; o calendário passou a ser a etapa 07. Endereços antigos levam até elas. O abrir, recolher e rolar é comum às três (`src/lib/etapa.ts`). Teste: `scripts/teste-etapas.py`.
   - **Tarefas dentro do cliente** (23/12/2026): aba `/clientes/:id/tarefas` (`ClientTasks.tsx`, reaproveita `Tasks.tsx`), no lugar do botão do topo. Segue a permissão da área Tarefas.
     A aba Mensagens internas saiu; as mensagens antigas continuam na tabela `mensagens`, que ainda guarda as notas internas dos posts. Teste: `scripts/teste-tarefas-cliente.py`.
   - **Ganhas e perdidas no CRM** (23/12/2026): no Kanban, abaixo das etapas, duas áreas separadas por uma linha "Fora do funil" (seis mais recentes de cada; o resto em Lista).

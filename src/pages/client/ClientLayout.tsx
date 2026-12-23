@@ -77,8 +77,8 @@ export default function ClientLayout() {
   const obDone = [!!c.nome, tarefas.length > 0, !!briefings[0]?.respostas?.trim(), analises.some((a) => a.aprovada)].filter(Boolean).length;
   const abertas = tarefas.map((t) => naCompetencia(t, thisMonth())).filter((t) => t && t.status !== "Concluída").length;
   const tabs: [string, string, string | number | null][] = [
-    ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null], ["visual", "Visual", null],
-    ["datas", "Datas estratégicas", null], ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null],
+    ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null],
+    ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null],
     ...(pode(me, "tarefas") ? [["tarefas", "Tarefas", abertas || null] as [string, string, number | null]] : []), ["entregas", "Entregas", null], ["redes", "Redes sociais", null],
   ];
 

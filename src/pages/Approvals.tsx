@@ -111,7 +111,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
             {out.kit.usosIncorretos?.length ? <div className="small"><b>Usos incorretos:</b> {out.kit.usosIncorretos.join("; ")}</div> : null}
             {out.logo_id && <div className="small row"><b>Logo identificado:</b><img src={blobUrl(out.logo_id)} alt="Logo identificado" style={{ height: 36, background: "#fff" }} /></div>}
             {out.uso_das_referencias?.length ? <div className="small"><b>Como usou as referências (só direção):</b><ul style={{ margin: "4px 0 0" }}>{out.uso_das_referencias.map((r, i) => <li key={i}>{r.referencia}: {r.o_que_aproveitei} → {r.como_ficou_proprio}</li>)}</ul></div> : null}
-            <span className="small muted">Ao aprovar, estes campos entram no kit do cliente (aba Visual); o resto do kit fica como está.</span>
+            <span className="small muted">Ao aprovar, estes campos entram no kit do cliente (Visual, no Onboarding); o resto do kit fica como está.</span>
           </div> : null}
           {out.publicacao && <PreviaPublicacao p={out.publicacao} pendente={pend} />}
           {out.posts?.length ? <div className="col">{out.posts.map((p, i) => (

@@ -14,7 +14,7 @@ export default function Designer() {
           <h2 className="h2">Como pedir uma arte</h2>
           <p className="small" style={{ color: "var(--on-dark-2)", margin: 0 }}>Abra um post no calendário do cliente e clique em <b>Pedir arte ao Designer</b>: ele lê o roteiro e a direção de arte.
             Também dá para pedir uma peça avulsa em Especialistas. A arte passa pelo Revisor e pela fila de aprovação; ao aprovar, vai para a etapa Mídia do post e para Arquivos.
-            Sem kit visual o resultado é simples: preencha a aba Visual do cliente para artes com a cara da marca.</p>
+            Sem kit visual o resultado é simples: preencha a etapa Visual no Onboarding do cliente para artes com a cara da marca.</p>
         </div>
         <Link className="btn" to="/agentes/especialistas">Ver os pedidos</Link>
       </section>

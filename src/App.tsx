@@ -11,8 +11,6 @@ const Crm = lazy(() => import("@/pages/Crm"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const ClientLayout = lazy(() => import("@/pages/client/ClientLayout"));
 const Onboarding = lazy(() => import("@/pages/client/Onboarding"));
-const Visual = lazy(() => import("@/pages/client/Visual"));
-const Dates = lazy(() => import("@/pages/client/Dates"));
 const Creative = lazy(() => import("@/pages/client/Creative"));
 const Content = lazy(() => import("@/pages/client/Content"));
 const Deliveries = lazy(() => import("@/pages/client/Deliveries"));
@@ -33,10 +31,10 @@ const Team = lazy(() => import("@/pages/Team"));
 const Portal = lazy(() => import("@/pages/Portal"));
 const Conectar = lazy(() => import("@/pages/Conectar"));
 
-/** O briefing virou etapa do Onboarding; links antigos continuam funcionando. */
-function BriefingNoOnboarding() {
+/** Briefing, Visual e Datas viraram etapas do Onboarding; links antigos continuam funcionando. */
+function EtapaDoOnboarding({ etapa }: { etapa: string }) {
   const { id } = useParams();
-  return <Navigate to={`/clientes/${id}#briefing`} replace />;
+  return <Navigate to={`/clientes/${id}#${etapa}`} replace />;
 }
 
 function Gate() {
@@ -56,9 +54,9 @@ function Gate() {
           <Route path="clientes/:id" element={<ClientLayout />}>
             <Route index element={<Onboarding />} />
             <Route path="cerebro" element={<Brain />} />
-            <Route path="briefing" element={<BriefingNoOnboarding />} />
-            <Route path="visual" element={<Visual />} />
-            <Route path="datas" element={<Dates />} />
+            <Route path="briefing" element={<EtapaDoOnboarding etapa="briefing" />} />
+            <Route path="visual" element={<EtapaDoOnboarding etapa="visual" />} />
+            <Route path="datas" element={<EtapaDoOnboarding etapa="datas" />} />
             <Route path="central" element={<Creative />} />
             <Route path="conteudo" element={<Content />} />
             <Route path="entregas" element={<Deliveries />} />

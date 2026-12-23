@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { saveDoc, useDocs } from "@/lib/db";
+import { useEtapa } from "@/lib/etapa";
 import type { Briefing as B } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
 import { Field, errMsg, useToast } from "@/components/ui";
@@ -17,23 +17,7 @@ export default function Briefing() {
   const [dirty, setDirty] = useState(false);
   useEffect(() => { if (doc && !dirty) setD({ ...doc }); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const respondido = !!doc?.respostas?.trim();
-  const [aberto, setAberto] = useState<boolean | null>(null);
-  const ref = useRef<HTMLElement>(null);
-  const { hash, key } = useLocation();
-  useEffect(() => { if (!loading) setAberto((x) => x ?? !respondido); }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (hash !== "#briefing" || loading) return;
-    setAberto(true);
-    // Espera a página montar as seções de cima antes de rolar.
-    const t = setTimeout(() => {
-      const el = ref.current;
-      if (!el) return;
-      // A barra do topo é fixa e muda de altura no celular: desconta para não cobrir o título.
-      el.style.scrollMarginTop = `${(document.querySelector("header")?.getBoundingClientRect().height ?? 0) + 14}px`;
-      el.scrollIntoView({ block: "start" });
-    }, 80);
-    return () => clearTimeout(t);
-  }, [hash, key, loading]);
+  const { ref, aberto, setAberto } = useEtapa("briefing", loading, !respondido);
   const set = <K extends keyof B>(k: K, v: B[K]) => { setD((x) => ({ ...x, [k]: v })); setDirty(true); };
   const salvar = async () => {
     try { await saveDoc<B>("briefings", { ...d, clienteId: c.id }, doc?.id ?? `${c.id}-briefing`); setDirty(false); toast("Briefing salvo."); } catch (e) { toast(errMsg(e)); }
