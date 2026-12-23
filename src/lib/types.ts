@@ -258,6 +258,9 @@ export interface EstudoConcorrentes {
   concorrentes: { nome: string; instagram?: string; site?: string; promete: ComFonte[]; publica: ComFonte[]; funciona: ComFonte[]; anuncios: ComFonte[]; nao_encontrado: string[] }[];
   espaco_livre: { texto: string; base?: string; fontes: string[] }[];
   mudou: ComFonte[];
+  /** Posts que mais passaram do normal do próprio perfil. Sem números = achado só na busca. */
+  conteudos?: { link: string; tema: string; perfil?: string; data?: string; tipo?: string; curtidas?: number; comentarios?: number | null; visualizacoes?: number | null; vezes?: number; gancho?: string; por_que?: string; ideia?: string }[];
+  referencias?: string[];
   avisos?: string[];
 }
 /** Um por cliente, na tabela de análises, com id "<cliente>-concorrentes". */

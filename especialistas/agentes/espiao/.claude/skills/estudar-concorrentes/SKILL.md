@@ -14,7 +14,7 @@ posts, com curtidas e comentários), em `anuncios` os anúncios ativos encontrad
 3. Para **cada** concorrente:
    - `promete`: a promessa principal e as provas que mostra.
    - `publica`: temas, formatos e frequência (conte pelas datas dos posts).
-   - `funciona`: os posts com mais curtidas e comentários **em relação à média dele**, e o que têm em comum. Cite os números que
+   - `funciona`: os posts com mais curtidas e comentários **em relação ao normal dele (a mediana, a mesma conta de `vezes`)**, e o que têm em comum. Cite os números que
      vieram em `instagram`, com o link do post.
    - `anuncios`: o que anuncia e desde quando. Anúncio há mais tempo no ar costuma ser o que dá resultado; escreva como hipótese.
    - `nao_encontrado`: o que faltou, em frases curtas. A busca de anúncios já foi feita antes de você: `anuncios.lista` vazia quer dizer que ela
@@ -23,6 +23,14 @@ posts, com curtidas e comentários), em `anuncios` os anúncios ativos encontrad
    (promessa, assunto, formato, prova, público esquecido). Em `base`, diga o que você viu nos três que sustenta isso; em `fontes`,
    os links. Se só viu dois, diga isso na `base`.
 5. **`mudou`**: só quando houver `estudo_anterior`. O que é novo desde então: promessa, oferta, assunto, anúncio. Nada mudou? Lista vazia.
+6. **`conteudos`**: os melhores conteúdos do nicho. `melhores_posts_do_nicho` já vem escolhido: são posts que passaram do normal do próprio
+   perfil (`vezes` = quantas vezes), de referências do ramo e dos concorrentes. Escolha de 6 a 10 que sirvam ao público do cliente e deixe
+   fora sorteio, notícia do dia e o que só funciona por causa da pessoa famosa. Para cada um:
+   - `link`: igual ao que veio. Não repita os números; o sistema coloca.
+   - `tema`: o assunto, com as suas palavras. `gancho`: como o post prende a atenção, **sem copiar a frase**.
+   - `por_que`: a hipótese de por que foi bem. Você só leu a legenda, não viu o vídeo nem a imagem: não descreva cenas.
+   - `ideia`: como o cliente faria algo dele a partir disso.
+   Lista vazia? Traga até 5 conteúdos do ramo achados na busca (YouTube, blog, matéria sobre posts de sucesso), com o link e o motivo.
 
 Use em `nome` exatamente o nome que veio em `concorrentes`. Até 6 itens por campo, uma ideia por item.
 
@@ -33,6 +41,7 @@ Use em `nome` exatamente o nome que veio em `concorrentes`. Até 6 itens por cam
     { "nome": "Nome", "promete": [{ "texto": "…", "fonte": "https://…" }], "publica": [], "funciona": [], "anuncios": [], "nao_encontrado": ["…"] }
   ],
   "espaco_livre": [{ "texto": "…", "base": "…", "fontes": ["https://…"] }],
-  "mudou": [{ "texto": "…", "fonte": "https://…" }]
+  "mudou": [{ "texto": "…", "fonte": "https://…" }],
+  "conteudos": [{ "link": "https://…", "tema": "…", "gancho": "…", "por_que": "…", "ideia": "…" }]
 }
 ```
