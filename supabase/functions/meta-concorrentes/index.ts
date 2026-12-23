@@ -2,7 +2,8 @@
 // Só leitura e só contas profissionais: perfil pessoal ou privado volta como "não encontrado".
 //
 // Quem chama: o verificador do Mac, com a chave dele e o pedido do Espião que está em produção.
-// Corpo: { "chave": "...", "demanda": "uuid" }. Os perfis vêm do banco (confirmados pela equipe), nunca de quem chama.
+// Corpo: { "chave": "...", "demanda": "uuid", "achados"?: [{ "nome", "instagram" }] }. As empresas vêm do banco (confirmadas pela equipe).
+// "achados" só completa ou corrige o @ de uma empresa confirmada, quando o Espião encontrou o perfil na pesquisa.
 // A consulta sai pela conta do próprio cliente; sem ela, pela conta da Spectra.
 // Publicar com --no-verify-jwt: o Mac não tem sessão; a função confere a chave.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -32,7 +33,7 @@ async function conta(clienteId: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erro: "use POST" }, 405);
-  const { chave, demanda } = await req.json().catch(() => ({}));
+  const { chave, demanda, achados } = await req.json().catch(() => ({}));
   if (typeof chave !== "string" || typeof demanda !== "string") return json({ erro: "sem_permissao" }, 401);
   const { error: recusada } = await db.rpc("_especialista_chave", { p_chave: chave });
   if (recusada) return json({ erro: "sem_permissao" }, 401);
@@ -40,7 +41,8 @@ Deno.serve(async (req) => {
   if (!d?.cliente_id || d.agente_id !== "espiao" || d.status !== "em_producao") return json({ erro: "pedido nao esta com o Espiao" }, 403);
 
   const { data: doc } = await db.from("analises").select("data").eq("id", `${d.cliente_id}-concorrentes`).maybeSingle();
-  const usuarios = [...new Set(((doc?.data?.confirmados ?? []) as { instagram?: string }[]).map((x) => usuarioDe(x.instagram)).filter((x): x is string => !!x))].slice(0, 3);
+  const novos = (Array.isArray(achados) ? achados.slice(0, 3) : []) as { nome?: string; instagram?: string }[];
+  const usuarios = [...new Set(((doc?.data?.confirmados ?? []) as { nome?: string; instagram?: string }[]).map((x) => usuarioDe(novos.find((a) => a?.nome === x.nome)?.instagram) ?? usuarioDe(x.instagram)).filter((x): x is string => !!x))].slice(0, 3);
   if (!usuarios.length) return json({ perfis: [] });
   const c = await conta(d.cliente_id);
   if (!c) return json({ perfis: [], aviso: "Nenhum Instagram conectado pelo Facebook para fazer a consulta." });

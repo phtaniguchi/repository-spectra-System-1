@@ -237,8 +237,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     em Aprovações → `espiao/estudar_concorrentes` → `estrategista/gerar_analise`, com oferta e três promessas. A equipe escolhe uma promessa ao aprovar; ela e a
     oferta entram no cérebro da marca (a versão nova pausa a anterior). O estudo é interno, sem aprovação própria: passa pelo Revisor e, com alerta, a análise não começa sozinha.
     - Dados: um documento por cliente em `analises`, id `<cliente>-concorrentes`. Passagens no gatilho `diretor_passa_concorrentes`. Espião pausado = caminho antigo.
-    - Só o Espião usa a internet (verificador 1.10.0). A busca de concorrentes lê o briefing mas não abre páginas; o estudo abre páginas mas não recebe o briefing;
+    - Só o Espião usa a internet (verificador 1.10.1). A busca de concorrentes lê o briefing mas não abre páginas; o estudo abre páginas mas não recebe o briefing;
       os anúncios rodam à parte, só com o conector da Meta. Todo link é conferido com o que apareceu na pesquisa; sem fonte, vira "não encontrado".
+    - Sem o @, ou com um @ que a Meta não encontra, o Espião procura o perfil na pesquisa antes de estudar e avisa a equipe. O @ se corrige em Aprovações e no Onboarding ("Corrigir Instagram"), que refaz o estudo.
     - Instagram: função `meta-concorrentes` (Business Discovery, só contas profissionais; confere a chave do Mac). Anúncios: `ads_library_search` do conector
       da Meta na conta do Claude do Pedro; se o conector sair, o estudo segue com aviso.
     - A automação "Calendário do mês seguinte" ganhou a revisão dos concorrentes antes do calendário (continua desligada).

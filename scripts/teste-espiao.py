@@ -25,8 +25,9 @@ with sync_playwright() as p:
     for n in ("Conc A","Conc B"): s.get_by_label("Confirmar "+n).check()
     s.get_by_label("Nome do concorrente").fill("Conc E"); s.get_by_label("Instagram ou site do concorrente").fill("@conce"); s.get_by_role("button",name="Incluir").click()
     assert s.get_by_label("Confirmar Conc E").is_checked(); s.get_by_label("Confirmar Conc C").click(); assert not s.get_by_label("Confirmar Conc C").is_checked()
+    s.get_by_label("Instagram de Conc B",exact=True).fill("https://www.instagram.com/ConcB/?hl=pt"); s.get_by_label("Instagram de Conc A",exact=True).fill("conca.certo")
     s.screenshot(path="/tmp/shots/espiao-confirmar.png"); ok.click(); pg.wait_for_timeout(700)
-    d=linha("analises","c1-concorrentes")["data"]; assert [x["nome"] for x in d["confirmados"]]==["Conc A","Conc B","Conc E"] and d["confirmadosEm"] and linha("aprovacoes","s1")["status"]=="aprovado",d
+    d=linha("analises","c1-concorrentes")["data"]; assert [x["nome"] for x in d["confirmados"]]==["Conc A","Conc B","Conc E"] and [x.get("instagram") for x in d["confirmados"]]==["@conca.certo","@concb","@conce"] and d["confirmadosEm"] and linha("aprovacoes","s1")["status"]=="aprovado",d
     # análise: só aprova com uma promessa escolhida; ela vai para o cérebro e a antiga é pausada
     ir("/aprovacoes"); a=card("a1"); ap=a.get_by_role("button",name="Aprovar",exact=True); assert ap.is_disabled(); a.get_by_label("Promessa 2").check(); a.screenshot(path="/tmp/shots/espiao-promessa.png")
     ap.click(); pg.wait_for_timeout(800)
@@ -41,5 +42,8 @@ with sync_playwright() as p:
     pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
     assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo na aba Visual").is_visible()
     sec.get_by_role("button",name="Atualizar estudo").click(); pg.wait_for_timeout(500); u=TAB["demandas"][-1]; assert u["agente_id"]=="espiao" and u["tipo"]=="estudar_concorrentes",u
+    TAB["demandas"].clear(); antes=d["confirmadosEm"]; ir("/clientes/c1"); sec.get_by_role("button",name="Corrigir Instagram").click(); c=sec.get_by_label("Instagram de Conc A",exact=True); salvar=sec.get_by_role("button",name="Salvar e estudar de novo")
+    c.fill("não sei qual é"); assert salvar.is_disabled(); c.fill("@novo.a"); sec.screenshot(path="/tmp/shots/espiao-corrigir.png"); salvar.click(); pg.wait_for_timeout(700)
+    d2=linha("analises","c1-concorrentes")["data"]; assert d2["confirmados"][0]["instagram"]=="@novo.a" and d2["confirmadosEm"]!=antes and d2["estudo"],d2["confirmados"]
     pg.set_viewport_size({"width":390,"height":844}); ir("/clientes/c1"); assert pg.evaluate("document.documentElement.scrollWidth")<=391,pg.evaluate("document.documentElement.scrollWidth"); sec.screenshot(path="/tmp/shots/espiao-cel.png")
     print("ERRS",errs); assert not errs; b.close()
