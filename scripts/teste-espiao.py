@@ -41,7 +41,7 @@ with sync_playwright() as p:
     ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); assert sec.get_by_text("4,2x o normal do perfil").is_visible() and sec.get_by_text("4.200 curtidas · 80 comentários · 90.500 visualizações").is_visible() and sec.get_by_text("Achado na busca, sem números").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
     assert pg.get_by_text("Promessa escolhida:").is_visible(); sec.screenshot(path="/tmp/shots/espiao-estudo.png")
     pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
-    assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo na aba Visual").is_visible()
+    assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo no Visual").is_visible()
     sec.get_by_role("button",name="Atualizar estudo").click(); pg.wait_for_timeout(500); u=TAB["demandas"][-1]; assert u["agente_id"]=="espiao" and u["tipo"]=="estudar_concorrentes",u
     TAB["demandas"].clear(); antes=d["confirmadosEm"]; ir("/clientes/c1"); sec.get_by_role("button",name="Corrigir Instagram").click(); c=sec.get_by_label("Instagram de Conc A",exact=True); salvar=sec.get_by_role("button",name="Salvar e estudar de novo")
     c.fill("não sei qual é"); assert salvar.is_disabled(); c.fill("@novo.a"); sec.screenshot(path="/tmp/shots/espiao-corrigir.png"); salvar.click(); pg.wait_for_timeout(700)

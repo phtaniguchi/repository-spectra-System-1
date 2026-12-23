@@ -5,13 +5,18 @@ import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
 import { onboardingSteps } from "@/lib/metrics";
 import { fmtDateTime } from "@/lib/format";
-import type { Analise, Briefing, KitVisual, MidiaItem } from "@/lib/types";
+import type { Analise, Briefing, DataEstrategica, KitVisual, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
 import Concorrentes from "@/components/Concorrentes";
 import { guardarEstrategia } from "@/lib/agents";
 import BriefingEtapa from "./Briefing";
+import Dates from "./Dates";
+import Visual from "./Visual";
 import { useCliente } from "./ClientLayout";
+
+/** Conta como preenchido o kit que já tem cores, fontes e logo. */
+const kitPreenchido = (k?: KitVisual) => !!(k?.cores?.length && k.fontes?.length && (k.logoId || k.conceitoLogo));
 
 interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
 
@@ -21,6 +26,7 @@ export default function Onboarding() {
   const { items: tarefas } = useTarefas(c.id);
   const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", c.id]]);
   const { items: kits } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
+  const { items: datas } = useDocs<DataEstrategica>("datas_estrategicas", [["clienteId", c.id]]);
   const { items: docs } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
   const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
   const analises = docs.filter((d) => !d.materiais && !(d as { concorrencia?: boolean }).concorrencia && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
@@ -79,11 +85,14 @@ export default function Onboarding() {
     el.href = URL.createObjectURL(new Blob([a.documento ?? ""], { type: "text/markdown" }));
     el.download = `${c.nome} - Análise estratégica v${a.versao ?? 1}.md`; el.click();
   };
+  const kitOk = kitPreenchido(kits[0]);
+  const datasAno = datas.filter((d) => d.ano === new Date().getFullYear()).length;
   const trail = [
     ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/clientes/${c.id}/tarefas`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
-    { k: "05", n: "Identidade e padrão visual", d: "Já pode ser construída na aba Visual.", ok: false, st: "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}/visual` },
-    { k: "06", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
-    { k: "07", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },
+    { k: "05", n: "Identidade e padrão visual", d: kitOk ? "Cores, fontes e logo no kit de marca." : "O kit de marca que orienta as artes.", ok: kitOk, st: kitOk ? "Preenchida" : "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}#visual` },
+    { k: "06", n: "Datas estratégicas", d: datasAno ? `${datasAno} data(s) salva(s) para este ano.` : "Feriados e datas do nicho para o calendário.", ok: datasAno > 0, st: datasAno ? "Preenchida" : "Liberada", a: "Abrir datas", to: `/clientes/${c.id}#datas` },
+    { k: "07", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
+    { k: "08", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },
   ];
 
   return (
@@ -91,11 +100,11 @@ export default function Onboarding() {
       <section className="card">
         <div className="row"><div className="grow"><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding — {done} de 4 etapas concluídas</h2><p className="small muted" style={{ margin: 0 }}>O avanço acompanha o cadastro, as tarefas, o briefing e a análise gerada.</p></div>
           <Ring pct={(done / 4) * 100} /></div>
-        <ol className="grid g7" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
+        <ol className="grid g4" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
           {trail.map((s) => {
             const now = s.st === "Agora", lock = s.st === "Bloqueada" || s.st === "Em breve";
             return (
-              <li key={s.k} className="col" style={{ borderRadius: 16, padding: 12, minHeight: 180, gap: 6, background: s.ok ? "#eef7f2" : now ? "var(--ink)" : lock ? "#f2f0ec" : "var(--violet-soft)", color: s.ok ? "var(--ok-ink)" : now ? "#fff" : lock ? "#6e6a7a" : "var(--violet-dark)" }}>
+              <li key={s.k} className="col" style={{ borderRadius: 16, padding: 12, minHeight: 150, gap: 6, background: s.ok ? "#eef7f2" : now ? "var(--ink)" : lock ? "#f2f0ec" : "var(--violet-soft)", color: s.ok ? "var(--ok-ink)" : now ? "#fff" : lock ? "#6e6a7a" : "var(--violet-dark)" }}>
                 <div className="row nowrap" style={{ justifyContent: "space-between" }}><span className="pill" style={{ background: s.ok ? "var(--ok)" : now ? "var(--amber)" : "#fff", color: s.ok ? "#fff" : undefined }}>{s.k}</span><span className="small" style={{ fontWeight: 700 }}>{s.st}</span></div>
                 <b className="small" style={{ fontSize: 13 }}>{s.n}</b><span className="small" style={{ opacity: .85 }}>{s.d}</span>
                 {s.to && !lock ? (s.to === "#analise" ? <a href="#analise" className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</a>
@@ -125,7 +134,7 @@ export default function Onboarding() {
             <div className="row" role="group" aria-label="O cliente tem logo?"><b className="small">O cliente tem logo?</b>
               {kits[0]?.logoId ? <span className="pill ok">Logo já enviado</span> : <>
                 {(["sim", "nao"] as const).map((k) => <button key={k} className={`chip ${m.temLogo === k ? "on" : ""}`} aria-pressed={m.temLogo === k} onClick={() => responderLogo(k)}>{k === "sim" ? "Sim" : "Não"}</button>)}
-                {m.temLogo === "sim" && <Link className="small" to={`/clientes/${c.id}/visual`}>Enviar o logo na aba Visual</Link>}</>}</div></div>
+                {m.temLogo === "sim" && <Link className="small" to={`/clientes/${c.id}#visual`}>Enviar o logo no Visual</Link>}</>}</div></div>
           <div className="card soft" style={{ padding: 14 }}><b>Campanhas de tráfego</b>
             <Field label="Situação atual das campanhas"><textarea className="ta" style={{ minHeight: 130 }} value={m.campanhas ?? ""} onChange={(e) => set("campanhas", e.target.value)} placeholder="Objetivos, canais, ofertas, orçamento, destino e dificuldades. Sem campanhas? Informe aqui." /></Field></div>
           <div className="card soft" style={{ padding: 14 }}><b>Resultados atuais <span className="muted small">· opcional</span></b>
@@ -165,9 +174,13 @@ export default function Onboarding() {
             </div>
           ))}
           {!analises.length && <Empty title="Nenhuma análise ainda.">Gere a análise; depois de aprovada na fila, ela aparece aqui.</Empty>}
-          <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}>Aprovar a análise libera o calendário com IA e a etapa 06.</div>
+          <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}>Aprovar a análise libera o calendário com IA e a etapa 07.</div>
         </section>
       </div>
+
+      <Visual key={`v-${c.id}`} />
+
+      <Dates key={`d-${c.id}`} />
 
       {aberta && <Modal size="mid" title={`Análise estratégica v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="md">{aberta.documento}</div></Modal>}
     </>

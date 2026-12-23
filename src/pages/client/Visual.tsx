@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, FileText, Link2, Plus, Send, Star, Trash2, Upload, X } from "lucide-react";
 import { saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { useEtapa } from "@/lib/etapa";
 import { blobUrl } from "@/lib/supabase";
 import { useAprovacoes } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
@@ -29,13 +30,15 @@ function Miniatura({ m, children }: { m: MidiaItem; children?: React.ReactNode }
   );
 }
 
+/** Etapa 05 do Onboarding: o kit visual da marca (#visual). */
 export default function Visual() {
   const { cliente: c } = useCliente();
   const toast = useToast();
-  const { items } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
+  const { items, loading } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
   const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
   const { rows: aprov } = useAprovacoes();
   const doc = items[0];
+  const { ref, aberto, setAberto } = useEtapa("visual", loading);
   const [k, setK] = useState<KitVisual>({ clienteId: c.id, usosIncorretos: USOS, cores: [], fontes: [] });
   const [sub, setSub] = useState<(typeof SUBS)[number]>("Direção");
   const [dirty, setDirty] = useState(false);
@@ -96,12 +99,14 @@ export default function Visual() {
   const upload = async (f: File | undefined, onUp: (id: string) => void) => { if (!f) return; try { const u = await uploadFile(f); onUp(u.id); toast("Arquivo enviado."); } catch (e) { toast(errMsg(e)); } };
 
   return (
-    <section className="card">
-      <div className="row"><div className="grow"><p className="eb">DA ESTRATÉGIA À EXPRESSÃO</p><h2 className="h2">Visual — o sistema de marca de {c.nome}.</h2><p className="small muted" style={{ margin: 0 }}>Cada decisão, pronta para orientar a criação.</p></div>
-        <button className="btn" onClick={guia}><Download size={16} />Baixar guia</button>
+    <section className="card" id="visual" ref={ref}>
+      <div className="row"><div className="grow" style={{ flex: "1 1 240px" }}><p className="eb">ETAPA 05 · IDENTIDADE</p><h2 className="h2">Identidade e padrão visual</h2><p className="small muted" style={{ margin: 0 }}>{loading ? "Carregando…" : doc ? `Kit de marca com ${pronto} de 7 seções preenchidas.` : "O kit de marca ainda não foi criado."}</p></div>
+        {aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="visual-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}
+        {aberto && <><button className="btn" onClick={guia}><Download size={16} />Baixar guia</button>
         <button className="btn" onClick={() => baixar(`${c.nome} - kit.json`, JSON.stringify(k, null, 2), "application/json")}>Dados do kit (JSON)</button>
-        <button className="btn dark" onClick={salvar}>Salvar kit</button></div>
+        <button className="btn dark" onClick={salvar}>Salvar kit</button></>}</div>
 
+      {aberto && <div id="visual-campos" className="col" style={{ gap: 14 }}>
       <div className="row" style={{ alignItems: "stretch" }}>
         <div className="col" style={{ flex: "2 1 420px", background: "var(--soft)", borderRadius: 16, padding: 14 }}>
           <b>Criar e refinar — uma identidade com a história do cliente</b>
@@ -230,6 +235,7 @@ export default function Visual() {
             {p.status === "pendente" && <Link className="small" to="/aprovacoes">Decidir na fila de aprovação</Link>}
           </div>); })}
         {!propostas.length && <Empty title="As propostas de sistema visual, logo e elementos aparecerão aqui." />}
+      </div>}
       </div>}
       {dirty && <div className="row" style={{ position: "sticky", bottom: 12, background: "var(--ink)", color: "#fff", borderRadius: 14, padding: "8px 8px 8px 16px" }}><span className="grow">Alterações no kit não salvas.</span><button className="btn amber" onClick={salvar}>Salvar kit</button></div>}
     </section>
