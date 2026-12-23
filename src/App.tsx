@@ -17,7 +17,7 @@ const Creative = lazy(() => import("@/pages/client/Creative"));
 const Content = lazy(() => import("@/pages/client/Content"));
 const Deliveries = lazy(() => import("@/pages/client/Deliveries"));
 const Social = lazy(() => import("@/pages/client/Social"));
-const Messages = lazy(() => import("@/pages/client/Messages"));
+const ClientTasks = lazy(() => import("@/pages/client/ClientTasks"));
 const Brain = lazy(() => import("@/pages/client/Brain"));
 const Daily = lazy(() => import("@/pages/Daily"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
@@ -63,7 +63,8 @@ function Gate() {
             <Route path="conteudo" element={<Content />} />
             <Route path="entregas" element={<Deliveries />} />
             <Route path="redes" element={<Social />} />
-            <Route path="mensagens" element={<Messages />} />
+            <Route path="tarefas" element={<ClientTasks />} />
+            <Route path="mensagens" element={<Navigate to=".." relative="path" replace />} />
           </Route>
           <Route path="conteudo" element={<Daily />} />
           <Route path="tarefas" element={<Tasks />} />

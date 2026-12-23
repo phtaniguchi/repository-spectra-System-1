@@ -213,11 +213,6 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
     done.push("pedido e arquivos em Editor de vídeos");
   }
 
-  if (cid && ["responder_cliente", "relatorio_semanal"].includes(a.tipo)) {
-    await saveDoc("mensagens", { clienteId: cid, texto: `[${a.titulo}] ${out.resultado ?? ""}`, por: "agente:" + a.agente_id, porNome: a.agente_id, em: new Date().toISOString() });
-    done.push("registro em Mensagens internas");
-  }
-
   if (!done.length && !auto) {
     await saveDoc("notificacoes", { tipo: "agente", texto: `Aprovado: ${a.titulo}`, em: new Date().toISOString(), lida: false, clienteId: cid ?? undefined, ref: uid() });
     done.push("registro na caixa de entrada");
