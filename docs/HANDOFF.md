@@ -247,6 +247,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
       Onboarding e o Estrategista usa no calendário. Busca por hashtag exigiria a análise do aplicativo pela Meta (Instagram Public Content Access).
     - A automação "Calendário do mês seguinte" ganhou a revisão dos concorrentes antes do calendário (continua desligada).
     - Testes: `scripts/teste-espiao.mjs` (regras) e `scripts/teste-espiao.py` (telas).
+  - **Briefing dentro do Onboarding** (23/12/2026): deixou de ser aba e virou a seção da etapa 03 (`#briefing`), recolhida quando já há respostas. O endereço antigo `/briefing` leva até ela. Teste: `scripts/teste-briefing.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

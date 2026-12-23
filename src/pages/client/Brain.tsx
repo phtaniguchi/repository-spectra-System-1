@@ -57,7 +57,7 @@ export default function Brain() {
           <p style={{ color: "var(--on-dark-2)", margin: 0, lineHeight: 1.5, maxWidth: 620 }}>Tudo o que os agentes leem antes de trabalhar para este cliente. Cada ajuste explicado na fila vira uma linha aqui; quanto mais completo, menos retrabalho.</p></div>
         <div className="cerebro-total"><b>{ativas}</b><span>{ativas === 1 ? "regra ativa" : "regras ativas"}</span></div>
         <AgentButton className="btn amber" agente="estrategista" acao="extrair_memoria" clienteId={c.id} disabled={!briefings[0]?.respostas}
-          title={briefings[0]?.respostas ? undefined : "Preencha as respostas do briefing primeiro"}
+          title={briefings[0]?.respostas ? undefined : "Preencha as respostas do briefing no Onboarding primeiro"}
           entrada={() => ({ tarefa: "Leia o briefing e devolva em 'memorias' as regras essenciais da marca, uma por linha, sem repetir o que já está no cérebro.", respostas: briefings[0]?.respostas })}>Extrair do briefing</AgentButton>
       </section>
 

@@ -157,7 +157,7 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
     const perguntas = out.resultado ?? "";
     if (b) await patchDoc<Briefing>("briefings", b.id, { perguntas });
     else await saveDoc<Briefing>("briefings", { clienteId: cid, perguntas });
-    done.push("perguntas no Briefing");
+    done.push("perguntas no briefing do Onboarding");
   }
 
   // Concorrentes confirmados: o banco pede o estudo sozinho quando este documento é gravado.
