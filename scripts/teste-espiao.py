@@ -1,6 +1,6 @@
 """Espião no onboarding: confirmar concorrentes, ver o estudo com fontes, escolher a promessa e responder sobre o logo.
 Dados simulados (nada toca a produção). Rode depois de iniciar o vite preview na porta 4173."""
-import os
+import os,re
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"teste-aprovacoes.py")).read().split("st=lambda i:")[0])
 agentes.append({**agentes[0],"id":"espiao","nome":"Espião","funcao":"Concorrentes e mercado","cor":"#2F6F6A"})
 C=lambda n,**k:{"nome":n,"por_que":"Mesmo público na cidade","fonte":"https://exemplo.com/"+n[-1],**k}
@@ -45,12 +45,12 @@ with sync_playwright() as p:
     es=d["estudo"]; es["mercado"]=[F("Procura cresce no verão")]; es["tendencias"]=[F("Vídeo curto com gente real <script>alert(1)</script>")]
     es["concorrentes"][0].update(instagram="@conca",posts_lidos=50,posts_normal=20,posts=[PO(1,vezes=4.6,gancho="Piada interna",por_que="Rosto da equipe"),PO(2)]); es["concorrentes"][1].update(posts_lidos=25,posts_normal=3,posts=[PO(3)])
     TAB["analises"].append({"id":"v2","data":{"clienteId":"c1","versao":2,"aprovada":False,"em":"2027-12-30T12:00:00Z","escritaEm":"2026-01-01T00:00:00Z","documento":"## Resumo\nTexto **forte**\n\n- um\n- dois","pesquisa":es,"pesquisaEm":agora}})
-    ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); assert sec.get_by_text("4,2x o normal do perfil").is_visible() and sec.get_by_text("4.200 curtidas · 80 comentários · 90.500 visualizações").is_visible() and sec.get_by_text("Achado na busca, sem números").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
+    ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); aba=lambda n: sec.get_by_role("tab",name=n).click(); aba("Conteúdos do nicho"); assert sec.get_by_text("4,2x o normal do perfil").is_visible() and sec.get_by_text("4.200 curtidas · 80 comentários · 90.500 visualizações").is_visible() and sec.get_by_text("Achado na busca, sem números").is_visible(); aba(re.compile("^Concorrentes")); assert sec.get_by_text("Não encontrado:").first.is_visible()
     assert pg.get_by_text("Promessa escolhida:").is_visible(); sec.screenshot(path="/tmp/shots/espiao-estudo.png")
     # pesquisa e análise são partes da mesma etapa, com os posts dos concorrentes, o mercado e as tendências
     et=pg.locator("#analise"); assert et.locator(".parte").count()==3 and et.locator("#concorrentes").count()==1 and "Público, mercado e tendências".lower() in et.inner_text().lower()
-    po=sec.locator("#posts-concorrentes"); t=po.inner_text(); assert "Bastidor da equipe 1" in t and "4,6x o normal" in t and "entre os 50 posts lidos" in t and "Não consegui ler os posts" in t,t
-    assert sec.get_by_text("Procura cresce no verão").is_visible() and sec.get_by_text("Vídeo curto com gente real").is_visible(); et.screenshot(path="/tmp/shots/estrategia-etapa.png")
+    aba("Posts dos concorrentes"); po=sec.locator("#posts-concorrentes"); t=po.inner_text(); assert "Bastidor da equipe 1" in t and "4,6x o normal" in t and "entre os 50 posts lidos" in t and "Não consegui ler os posts" in t,t
+    aba("Visão geral"); assert sec.get_by_text("Procura cresce no verão").is_visible() and sec.get_by_text("Vídeo curto com gente real").is_visible(); et.screenshot(path="/tmp/shots/estrategia-etapa.png")
     # arquivo único: a pesquisa completa e a análise, na tela e no download
     assert et.get_by_text("A pesquisa foi atualizada depois").count()>=1
     et.get_by_role("button",name="Abrir",exact=True).first.click(); dl=pg.get_by_role("dialog"); t=dl.inner_text()

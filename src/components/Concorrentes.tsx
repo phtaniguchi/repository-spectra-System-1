@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ExternalLink, Plus, Search } from "lucide-react";
+import { Check, ExternalLink, Lightbulb, Plus, RefreshCw, Search, Store, TrendingUp } from "lucide-react";
 import { patchDoc, recarregar, useDocs } from "@/lib/db";
 import { useAprovacoes } from "@/lib/hooks";
 import { MAX_CONCORRENTES } from "@/lib/agents";
 import { pedirAoEspecialista, STATUS_DEMANDA, useDemandas, useMacs } from "@/lib/especialistas";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDateTime, initials } from "@/lib/format";
 import { baseDosPosts, CAMPOS_CONCORRENTE as CAMPOS, dadosDoPost, linkSeguro, nomeDoLink, numerosDoPost, vezesDoPost } from "@/lib/estrategia";
 import type { Concorrencia, Concorrente, PostDestaque, Promessa } from "@/lib/types";
+import { QuadroTitulo } from "./Etapa";
 import { Empty, errMsg, useToast } from "./ui";
 
 function Fonte({ url, children }: { url?: string; children?: string }) {
@@ -86,15 +87,19 @@ export function EscolherPromessa({ id, lista, valor, onChange, pendente }: { id:
 
 function CartaoPost({ x }: { x: PostDestaque }) {
   return (
-    <div className="card soft col" style={{ padding: 14, gap: 6 }}>
-      <div className="row small muted" style={{ gap: 6 }}>{dadosDoPost(x)}{x.vezes && <span className="pill ok">{vezesDoPost(x)}</span>}</div>
-      <b>{x.tema}</b>
-      {x.gancho && <span className="small"><b>Gancho:</b> {x.gancho}</span>}
-      {x.por_que && <span className="small"><b>Por que deve ter funcionado:</b> {x.por_que}</span>}
-      {x.ideia && <span className="small"><b>Ideia para o cliente:</b> {x.ideia}</span>}
-      <div className="row small muted" style={{ gap: 8 }}><span>{numerosDoPost(x)}</span><Fonte url={x.link}>Abrir</Fonte></div>
-    </div>);
+    <article className="post-ref">
+      <div className="row small muted" style={{ gap: 6 }}>{x.vezes && <span className="pill ok">{vezesDoPost(x)}</span>}{dadosDoPost(x)}</div>
+      <h4>{x.tema}</h4>
+      {x.gancho && <p><b>Gancho</b>{x.gancho}</p>}
+      {x.por_que && <p><b>Por que deve ter funcionado</b>{x.por_que}</p>}
+      {x.ideia && <p className="ideia"><b>Ideia para o cliente</b>{x.ideia}</p>}
+      <footer><span>{numerosDoPost(x)}</span><Fonte url={x.link}>Abrir</Fonte></footer>
+    </article>);
 }
+function NomeConcorrente({ nome, children }: { nome: string; children?: React.ReactNode }) {
+  return <div className="conc"><span aria-hidden="true">{initials(nome)}</span><div style={{ minWidth: 0 }}><b>{nome}</b><small>{children}</small></div></div>;
+}
+type Aba = "geral" | "posts" | "nicho" | "um";
 const ABERTAS = ["na_fila", "em_producao", "aguardando_cota"];
 
 /** No Onboarding, parte 1 da etapa 04: em que pé está a pesquisa e o estudo pronto, com a fonte de cada conclusão. */
@@ -105,6 +110,7 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
   const { online } = useMacs();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [aba, setAba] = useState<Aba>("geral");
   const d = docs.find((x) => x.concorrencia), e = d?.estudo;
   const pesquisas = demandas.filter((x) => x.agente_id === "espiao" && x.status !== "cancelada");
   const ultima = pesquisas[0], andando = pesquisas.find((x) => ABERTAS.includes(x.status));
@@ -127,12 +133,17 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
       toast(online.length ? "Pesquisa pedida. Começa em alguns minutos." : "Pesquisa na fila. Começa quando o Mac do Pedro ligar.");
     } catch (x) { toast(errMsg(x)); } finally { setBusy(false); }
   };
+  const temPosts = !!e?.concorrentes.some((c) => c.posts_lidos != null);
+  const abas = ([["geral", "Visão geral", 0], ["posts", "Posts dos concorrentes", temPosts ? e!.concorrentes.reduce((s, c) => s + (c.posts?.length ?? 0), 0) : -1],
+    ["nicho", "Conteúdos do nicho", e?.conteudos?.length || -1], ["um", "Concorrentes", e?.concorrentes.length || -1]] as [Aba, string, number][]).filter(([, , n]) => n >= 0);
+  const vendo = abas.some(([k]) => k === aba) ? aba : "geral";
+  const leituras = ([["Mercado e público", Store, e?.mercado], ["Tendências", TrendingUp, e?.tendencias], ["O que mudou desde o estudo anterior", RefreshCw, e?.mudou]] as const).filter(([, , v]) => v?.length);
   return (
-    <div className="col" style={{ gap: 14 }} id="concorrentes">
-      <div className="row"><div className="grow" style={{ flex: "1 1 260px" }}><h3 className="h2">Pesquisa: concorrentes, mercado e nicho</h3>
-        <p className="small muted" style={{ margin: 0 }}>O que os concorrentes fazem, o que deu certo para eles, o que ninguém faz e para onde o mercado vai. É interno: o cliente não vê.</p></div>
+    <div className="parte-corpo" id="concorrentes">
+      <div className="row" style={{ alignItems: "flex-start" }}><div className="parte-tit grow" style={{ flex: "1 1 260px" }}><h3>Pesquisa: concorrentes, mercado e nicho</h3>
+        <p>O que os concorrentes fazem, o que deu certo para eles, o que ninguém faz e para onde o mercado vai. É interno: o cliente não vê.</p></div>
         {!andando && !confirmar && <button className="btn" disabled={busy} onClick={() => pedir("sugerir_concorrentes")}><Search size={16} />{d?.confirmados?.length ? "Trocar concorrentes" : "Procurar concorrentes"}</button>}
-        {!andando && !!d?.confirmados?.length && <button className="btn" disabled={busy} onClick={() => pedir("estudar_concorrentes")}>{e ? "Atualizar estudo" : "Estudar agora"}</button>}
+        {!andando && !!d?.confirmados?.length && <button className="btn" disabled={busy} onClick={() => pedir("estudar_concorrentes")}><RefreshCw size={16} />{e ? "Atualizar estudo" : "Estudar agora"}</button>}
       </div>
       {confirmar && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 12 }}><span className="grow small"><b>Falta confirmar os concorrentes.</b> O estudo começa depois disso.</span><Link className="btn sm primary" to={`/aprovacoes?cliente=${clienteId}`}>Confirmar em Aprovações</Link></div>}
       {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}><b>{andando.tipo === "sugerir_concorrentes" ? "Procurando concorrentes" : "Estudando os concorrentes"}</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
@@ -140,35 +151,40 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
       {!!d?.confirmados?.length && (igs ? <div className="col" style={{ background: "var(--soft)", borderRadius: 12, padding: 12, gap: 10 }}>
         {d.confirmados.map((c, i) => <div key={c.nome} className="col" style={{ gap: 4 }}><b className="small">{c.nome}</b><CampoInstagram nome={c.nome} valor={igs[i]} onChange={(v) => setIgs(igs.map((x, n) => (n === i ? v : x)))} /></div>)}
         <div className="row"><button className="btn sm primary" disabled={busy || igs.some((v) => v.trim() && !lerInstagram(v))} onClick={salvarIgs}>Salvar e estudar de novo</button><button className="btn sm" onClick={() => setIgs(null)}>Cancelar</button></div>
-      </div> : <div className="row small"><b>Confirmados</b>{d.confirmados.map((c) => <span key={c.nome} className="pill"><Check size={11} />{c.nome} · {c.instagram ?? "sem Instagram"}</span>)}
+      </div> : <div className="row small" style={{ gap: 8 }}><span className="muted">Confirmados</span>{d.confirmados.map((c) => <span key={c.nome} className="et-etiqueta"><Check size={13} aria-hidden="true" /><span><b>{c.nome}</b> · {c.instagram ?? "sem Instagram"}</span></span>)}
         {!andando && <button className="btn sm ghost" onClick={() => setIgs(d.confirmados!.map((c) => c.instagram ?? e?.concorrentes.find((x) => x.nome === c.nome)?.instagram ?? ""))}>Corrigir Instagram</button>}</div>)}
       {e ? <>
         {d.alerta && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>O Revisor pediu atenção neste estudo.</b> {d.checagens?.filter((x) => !x.ok).map((x) => x.nota ?? x.regra).join(" ")} A análise não começou sozinha: confira e gere abaixo se estiver tudo certo.</div>}
-        {e.resumo && <p style={{ margin: 0 }}>{e.resumo}</p>}
-        {!!e.espaco_livre.length && <div className="col" style={{ background: "#eef7f2", borderRadius: 16, padding: 14, gap: 10 }}><b>O que nenhum deles está fazendo</b>
-          {e.espaco_livre.map((x) => <div key={x.texto}><b className="small">{x.texto}</b>{x.base && <div className="small muted">{x.base}</div>}<div className="row" style={{ gap: 10 }}>{x.fontes.map((f) => <Fonte key={f} url={f} />)}</div></div>)}</div>}
-        {!!e.mudou.length && <div className="col" style={{ gap: 4 }}><b>O que mudou desde o estudo anterior</b>{e.mudou.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>}
-        {([["Mercado e público", e.mercado], ["Tendências", e.tendencias]] as const).some(([, v]) => v?.length) && <div className="grid g2" style={{ alignItems: "start" }}>
-          {([["Mercado e público", e.mercado], ["Tendências", e.tendencias]] as const).map(([t, v]) => !!v?.length && <div key={t} className="card soft col" style={{ padding: 14, gap: 8 }}><b>{t}</b>{v.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>)}</div>}
-        <div className="col" style={{ gap: 12 }} id="posts-concorrentes">
-          <div><b>Posts dos concorrentes que mais deram certo</b><div className="small muted">Pelos números públicos do Instagram. Mostram o que o público da região já responde, não o que copiar.</div></div>
-          {e.concorrentes.some((c) => c.posts_lidos != null) ? e.concorrentes.map((c) => <div key={c.nome} className="col" style={{ gap: 8 }}>
-            <div className="small"><b>{c.nome}</b> <span className="muted">{c.posts?.length ? baseDosPosts(c) : "Não consegui ler os posts deste Instagram."}</span></div>
-            {!!c.posts?.length && <div className="grid g3" style={{ alignItems: "start" }}>{c.posts.map((x) => <CartaoPost key={x.link} x={x} />)}</div>}</div>)
-            : <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 12 }}>Este estudo ainda não traz os posts dos concorrentes. Clique em <b>Atualizar estudo</b> para trazer.</div>}
-        </div>
-        {!!e.conteudos?.length && <div className="col" style={{ gap: 10 }} id="conteudos-nicho">
-          <div><b>Melhores conteúdos do nicho</b><div className="small muted">Posts que foram bem acima do normal do próprio perfil. Servem de ponto de partida para o calendário, não para copiar.</div></div>
-          <div className="grid g3" style={{ alignItems: "start" }}>{e.conteudos.map((x) => <CartaoPost key={x.link} x={x} />)}</div>
+        {!temPosts && <div className="quadro claro small" style={{ display: "block" }}>Este estudo ainda não traz os posts dos concorrentes. Clique em <b>Atualizar estudo</b> para trazer.</div>}
+        <div className="abas" role="tablist" aria-label="Partes da pesquisa">{abas.map(([k, t, n]) => <button key={k} type="button" role="tab" aria-selected={vendo === k} onClick={() => setAba(k)}>{t}{!!n && <i>{n}</i>}</button>)}</div>
+
+        {vendo === "geral" && <>
+          {e.resumo && <p className="destaque">{e.resumo}</p>}
+          {!!e.espaco_livre.length && <div className="quadro cor"><QuadroTitulo icone={Lightbulb} titulo="O que nenhum deles está fazendo">É aqui que o cliente pode se destacar</QuadroTitulo>
+            <ul className="lacunas">{e.espaco_livre.map((x) => <li key={x.texto}><b>{x.texto}</b>{x.base && <span className="small muted">{x.base}</span>}<div className="row" style={{ gap: 10 }}>{x.fontes.map((f) => <Fonte key={f} url={f} />)}</div></li>)}</ul></div>}
+          {leituras.length > 0 && <div className="posts">
+            {leituras.map(([t, icone, v]) => <div key={t} className="quadro"><QuadroTitulo icone={icone} titulo={t} /><ul className="achados">{v!.map((x) => <li key={x.texto}>{x.texto} <Fonte url={x.fonte} /></li>)}</ul></div>)}</div>}
+        </>}
+
+        {vendo === "posts" && <div className="parte-corpo" id="posts-concorrentes">
+          <span className="small muted">Pelos números públicos do Instagram. Mostram o que o público da região já responde, não o que copiar.</span>
+          {e.concorrentes.map((c) => <div key={c.nome} className="col" style={{ gap: 12 }}>
+            <NomeConcorrente nome={c.nome}>{c.posts?.length ? baseDosPosts(c) : "Não consegui ler os posts deste Instagram."}</NomeConcorrente>
+            {!!c.posts?.length && <div className="posts">{c.posts.map((x) => <CartaoPost key={x.link} x={x} />)}</div>}</div>)}
+        </div>}
+
+        {vendo === "nicho" && <div className="parte-corpo" id="conteudos-nicho">
+          <span className="small muted">Posts que foram bem acima do normal do próprio perfil. Servem de ponto de partida para o calendário, não para copiar.</span>
+          <div className="posts">{e.conteudos!.map((x) => <CartaoPost key={x.link} x={x} />)}</div>
           {!!e.referencias?.length && <span className="small muted">Perfis de referência lidos: {e.referencias.join(", ")}.</span>}
         </div>}
-        <div className="grid g3" style={{ alignItems: "start" }}>{e.concorrentes.map((c) => (
-          <details key={c.nome} className="card soft" style={{ padding: 14 }}><summary style={{ cursor: "pointer" }}><b>{c.nome}</b></summary>
-            <div className="col" style={{ gap: 10, marginTop: 10 }}>
-              <div className="row" style={{ gap: 10 }}><Fonte url={perfil(c.instagram)}>{c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte></div>
-              {CAMPOS.filter(([k]) => c[k].length).map(([k, n]) => <div key={k}><b className="small">{n}</b>{c[k].map((x) => <div key={x.texto} className="small" style={{ marginTop: 4 }}>{x.texto} <Fonte url={x.fonte} /></div>)}</div>)}
-              {!!c.nao_encontrado.length && <div className="small muted"><b>Não encontrado:</b> {c.nao_encontrado.join("; ")}</div>}
-            </div></details>))}</div>
+
+        {vendo === "um" && <div className="posts">{e.concorrentes.map((c) => (
+          <article key={c.nome} className="post-ref">
+            <NomeConcorrente nome={c.nome}><span className="row" style={{ gap: 10 }}><Fonte url={perfil(c.instagram)}>{c.instagram}</Fonte><Fonte url={c.site}>Site</Fonte></span></NomeConcorrente>
+            {CAMPOS.filter(([k]) => c[k].length).map(([k, n]) => <div key={k}><b>{n}</b><ul className="achados" style={{ marginTop: 6 }}>{c[k].map((x) => <li key={x.texto}>{x.texto} <Fonte url={x.fonte} /></li>)}</ul></div>)}
+            {!!c.nao_encontrado.length && <footer style={{ display: "block" }}><b>Não encontrado:</b> {c.nao_encontrado.join("; ")}</footer>}
+          </article>))}</div>}
         <span className="small muted">Pesquisado em {fmtDateTime(d.estudoEm)}.{e.avisos?.length ? ` ${e.avisos.join(" ")}` : ""}</span>
       </> : !d?.confirmados?.length && !andando && !confirmar && <Empty title="Nenhum concorrente pesquisado ainda.">Quando o briefing é respondido, a pesquisa começa sozinha. Você também pode pedir agora.</Empty>}
     </div>
