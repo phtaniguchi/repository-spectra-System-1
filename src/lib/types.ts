@@ -246,6 +246,10 @@ export interface Analise {
   promessas?: Promessa[];
   /** A promessa que a equipe escolheu ao aprovar. */
   promessa?: string;
+  /** A pesquisa usada nesta versão, para o arquivo ficar completo mesmo depois de um estudo novo. */
+  pesquisa?: EstudoConcorrentes; pesquisaEm?: string;
+  /** Quando o texto foi escrito (a aprovação pode vir depois). */
+  escritaEm?: string;
 }
 export interface Oferta { descricao: string; trava?: string }
 export interface Promessa { texto: string; por_que?: string }
@@ -253,13 +257,17 @@ export interface Promessa { texto: string; por_que?: string }
 /** Concorrente sugerido pelo Espião ou escrito pela equipe. */
 export interface Concorrente { nome: string; instagram?: string; site?: string; cidade?: string; por_que?: string; citado?: boolean; fonte?: string }
 interface ComFonte { texto: string; fonte: string }
+export interface PostDestaque { link: string; tema: string; perfil?: string; data?: string; tipo?: string; curtidas?: number; comentarios?: number | null; visualizacoes?: number | null; vezes?: number; gancho?: string; por_que?: string; ideia?: string }
 export interface EstudoConcorrentes {
   resumo?: string;
-  concorrentes: { nome: string; instagram?: string; site?: string; promete: ComFonte[]; publica: ComFonte[]; funciona: ComFonte[]; anuncios: ComFonte[]; nao_encontrado: string[] }[];
+  concorrentes: { nome: string; instagram?: string; site?: string; promete: ComFonte[]; publica: ComFonte[]; funciona: ComFonte[]; anuncios: ComFonte[]; nao_encontrado: string[];
+    /** Os que mais tiveram curtidas e comentários, entre os `posts_lidos`. `posts_normal` é a mediana do perfil. */
+    posts?: PostDestaque[]; posts_lidos?: number; posts_normal?: number }[];
+  mercado?: ComFonte[]; tendencias?: ComFonte[];
   espaco_livre: { texto: string; base?: string; fontes: string[] }[];
   mudou: ComFonte[];
   /** Posts que mais passaram do normal do próprio perfil. Sem números = achado só na busca. */
-  conteudos?: { link: string; tema: string; perfil?: string; data?: string; tipo?: string; curtidas?: number; comentarios?: number | null; visualizacoes?: number | null; vezes?: number; gancho?: string; por_que?: string; ideia?: string }[];
+  conteudos?: PostDestaque[];
   referencias?: string[];
   avisos?: string[];
 }

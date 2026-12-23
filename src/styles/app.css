@@ -154,6 +154,17 @@ button.nav-item { width: 100%; border: 0; background: transparent; text-align: l
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .loading { padding: 40px; text-align: center; color: var(--muted); }
 .md { white-space: pre-wrap; line-height: 1.55; }
+.doc { line-height: 1.6; overflow-wrap: anywhere; }
+.doc h1 { font-size: 26px; } .doc h2 { font-size: 21px; margin-top: 32px; } .doc h3 { font-size: 17px; margin-top: 24px; } .doc h4 { font-size: 15px; }
+.doc > :first-child { margin-top: 0; } .doc li { margin: 4px 0; } .doc table { width: 100%; border-collapse: collapse; } .doc td, .doc th { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+
+/* Partes de uma mesma etapa, ligadas por uma linha */
+.parte { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; padding-bottom: 20px; }
+.parte:not(:last-child)::before { content: ""; position: absolute; left: 15px; top: 32px; bottom: -14px; width: 2px; background: var(--line); }
+.parte[data-st="ok"]:not(:last-child)::before { background: var(--ok); }
+.parte-n { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--soft-2); color: var(--muted); }
+.parte[data-st="ok"] > .parte-n { background: var(--ok); color: #fff; } .parte[data-st="agora"] > .parte-n { background: var(--amber); color: var(--ink); }
+@media (max-width: 700px) { .parte { grid-template-columns: minmax(0, 1fr); } .parte::before { display: none; } }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

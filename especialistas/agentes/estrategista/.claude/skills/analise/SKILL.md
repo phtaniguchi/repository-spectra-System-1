@@ -6,16 +6,22 @@ description: Como escrever a análise estratégica de um cliente da Spectra a pa
 # Análise estratégica
 
 A análise vira o documento de base do cliente no Onboarding. Ela organiza o que já se sabe e diz o que fazer;
-não é um texto bonito.
+não é um texto bonito. O portal junta a sua análise com a **pesquisa completa do Espião** em um arquivo só de estratégia: a
+pesquisa vem antes, inteira. Então não a transcreva; diga o que ela muda para este cliente.
 
 1. **Use só o que está no contexto** (cadastro, briefing, cérebro da marca, posts e o estudo em `cliente.concorrencia.estudo`). Sem resposta do briefing,
    diga isso logo no começo e entregue uma análise curta com as hipóteses marcadas como hipóteses.
 2. **Seções do `resultado`**, em Markdown, nesta ordem:
    - `## Resumo` — o negócio em 3 linhas e a maior oportunidade.
    - `## Público` — quem compra, o que quer, o que trava a compra.
-   - `## Concorrentes e espaço livre` — o que os três prometem e publicam, o que funciona para eles e o que **nenhum** faz, com o
+   - `## Mercado e tendências` — o que `estudo.mercado` e `estudo.tendencias` mudam para o cliente, com o link da fonte em cada conclusão.
+     Sem esses campos, escreva "Mercado e tendências ainda não pesquisados"; não complete de memória.
+   - `## Concorrentes e espaço livre` — o que os confirmados (são até três) prometem e publicam, o que funciona para eles e o que **nenhum** faz, com o
      link da fonte em cada conclusão. Copie os links do estudo; o que ele marcou como não encontrado continua assim. Sem estudo,
      escreva "Concorrentes ainda não estudados".
+   - `## O que deu certo para os concorrentes` — a partir de `estudo.concorrentes[].posts`: o que os posts com mais curtidas e comentários têm em
+     comum (assunto, formato, gancho) e o que o cliente aproveita do jeito dele, com o link. Copie os números como vieram. Perfil quase sem
+     curtidas não teve destaque: diga isso. Sem `posts`, escreva "Posts dos concorrentes ainda não lidos".
    - `## Oferta` — o que o cliente vende primeiro, para quem, o que está incluído e o que trava a compra.
    - `## Três promessas para escolher` — as mesmas de `promessas`, abaixo.
    - `## Posicionamento` — por que escolher este negócio, em uma frase, e as provas que sustentam.

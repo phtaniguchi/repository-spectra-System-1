@@ -253,6 +253,11 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     A aba Mensagens internas saiu; as mensagens antigas continuam na tabela `mensagens`, que ainda guarda as notas internas dos posts. Teste: `scripts/teste-tarefas-cliente.py`.
   - **Ganhas e perdidas no CRM** (23/12/2026): no Kanban, abaixo das etapas, duas áreas separadas por uma linha "Fora do funil" (seis mais recentes de cada; o resto em Lista).
     Perdida pode ser reaberta; ganha não volta às etapas pelo quadro, porque ganhar de novo criaria outro cliente. Teste: `scripts/teste-crm-encerradas.py`.
+  - **Pesquisa e estratégia numa etapa só** (23/12/2026, verificador 1.12.0). A etapa 04 tem três partes ligadas: pesquisa (`Concorrentes.tsx`), análise e arquivo único.
+    - O arquivo é montado pelo app em `src/lib/estrategia.ts` (pesquisa inteira + análise), sem passar pela IA de novo. Ao aprovar, a pesquisa é guardada na versão (`pesquisa`, `pesquisaEm`); versão antiga usa a pesquisa atual. Baixa em HTML, que abre no navegador e imprime em PDF.
+    - Posts dos concorrentes que mais deram certo: `postsDosConcorrentes` escolhe os 5 com mais curtidas e comentários entre os até 50 lidos de cada um; ficam em `estudo.concorrentes[].posts`. A IA só explica. "Vezes o normal" só aparece com 6+ posts e mediana de 5+.
+    - O Espião também traz `estudo.mercado` e `estudo.tendencias`, sempre com fonte. `estudo.conteudos` ficou só com as referências do nicho.
+    - `extrairJson` lê do primeiro { ao último }: um bloco de código dentro de um texto da resposta derrubava a análise ("resposta fora do formato").
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

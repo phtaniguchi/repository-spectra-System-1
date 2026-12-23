@@ -6,14 +6,12 @@ import { useAprovacoes } from "@/lib/hooks";
 import { MAX_CONCORRENTES } from "@/lib/agents";
 import { pedirAoEspecialista, STATUS_DEMANDA, useDemandas, useMacs } from "@/lib/especialistas";
 import { fmtDateTime } from "@/lib/format";
-import type { Concorrencia, Concorrente, Promessa } from "@/lib/types";
+import { baseDosPosts, CAMPOS_CONCORRENTE as CAMPOS, dadosDoPost, linkSeguro, nomeDoLink, numerosDoPost, vezesDoPost } from "@/lib/estrategia";
+import type { Concorrencia, Concorrente, PostDestaque, Promessa } from "@/lib/types";
 import { Empty, errMsg, useToast } from "./ui";
 
-/** Só endereço da internet vira link: o texto veio de uma pesquisa. */
-const seguro = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
-const nomeDoLink = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "fonte"; } };
 function Fonte({ url, children }: { url?: string; children?: string }) {
-  const u = seguro(url);
+  const u = linkSeguro(url);
   return u ? <a className="small" href={u} target="_blank" rel="noreferrer noopener" style={{ whiteSpace: "nowrap" }}>{children ?? nomeDoLink(u)} <ExternalLink size={11} aria-hidden="true" /></a> : null;
 }
 /** "@nome", "nome" ou o link do perfil viram "@nome". Outra coisa não é um perfil. */
@@ -86,12 +84,20 @@ export function EscolherPromessa({ id, lista, valor, onChange, pendente }: { id:
   );
 }
 
-const CAMPOS = [["promete", "O que promete"], ["publica", "O que publica"], ["funciona", "O que funciona melhor"], ["anuncios", "Anúncios ativos"]] as const;
-const TIPOS: Record<string, string> = { REELS: "Reels", VIDEO: "Vídeo", IMAGE: "Estático", CAROUSEL_ALBUM: "Carrossel" };
-const n = (v: number) => v.toLocaleString("pt-BR");
+function CartaoPost({ x }: { x: PostDestaque }) {
+  return (
+    <div className="card soft col" style={{ padding: 14, gap: 6 }}>
+      <div className="row small muted" style={{ gap: 6 }}>{dadosDoPost(x)}{x.vezes && <span className="pill ok">{vezesDoPost(x)}</span>}</div>
+      <b>{x.tema}</b>
+      {x.gancho && <span className="small"><b>Gancho:</b> {x.gancho}</span>}
+      {x.por_que && <span className="small"><b>Por que deve ter funcionado:</b> {x.por_que}</span>}
+      {x.ideia && <span className="small"><b>Ideia para o cliente:</b> {x.ideia}</span>}
+      <div className="row small muted" style={{ gap: 8 }}><span>{numerosDoPost(x)}</span><Fonte url={x.link}>Abrir</Fonte></div>
+    </div>);
+}
 const ABERTAS = ["na_fila", "em_producao", "aguardando_cota"];
 
-/** No Onboarding: em que pé está a pesquisa e o estudo pronto, com a fonte de cada conclusão. */
+/** No Onboarding, parte 1 da etapa 04: em que pé está a pesquisa e o estudo pronto, com a fonte de cada conclusão. */
 export default function Concorrentes({ clienteId }: { clienteId: string }) {
   const { items: docs } = useDocs<Concorrencia>("analises", [["clienteId", clienteId]]);
   const { rows: demandas } = useDemandas(clienteId);
@@ -122,9 +128,9 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
     } catch (x) { toast(errMsg(x)); } finally { setBusy(false); }
   };
   return (
-    <section className="card" id="concorrentes">
-      <div className="row"><div className="grow"><p className="eb">PESQUISA ANTES DA ESTRATÉGIA</p><h2 className="h2">Concorrentes e espaço livre</h2>
-        <p className="small muted" style={{ margin: 0 }}>O que os concorrentes prometem, publicam e anunciam, e o que nenhum deles está fazendo. É interno: o cliente não vê.</p></div>
+    <div className="col" style={{ gap: 14 }} id="concorrentes">
+      <div className="row"><div className="grow" style={{ flex: "1 1 260px" }}><h3 className="h2">Pesquisa: concorrentes, mercado e nicho</h3>
+        <p className="small muted" style={{ margin: 0 }}>O que os concorrentes fazem, o que deu certo para eles, o que ninguém faz e para onde o mercado vai. É interno: o cliente não vê.</p></div>
         {!andando && !confirmar && <button className="btn" disabled={busy} onClick={() => pedir("sugerir_concorrentes")}><Search size={16} />{d?.confirmados?.length ? "Trocar concorrentes" : "Procurar concorrentes"}</button>}
         {!andando && !!d?.confirmados?.length && <button className="btn" disabled={busy} onClick={() => pedir("estudar_concorrentes")}>{e ? "Atualizar estudo" : "Estudar agora"}</button>}
       </div>
@@ -142,17 +148,18 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
         {!!e.espaco_livre.length && <div className="col" style={{ background: "#eef7f2", borderRadius: 16, padding: 14, gap: 10 }}><b>O que nenhum deles está fazendo</b>
           {e.espaco_livre.map((x) => <div key={x.texto}><b className="small">{x.texto}</b>{x.base && <div className="small muted">{x.base}</div>}<div className="row" style={{ gap: 10 }}>{x.fontes.map((f) => <Fonte key={f} url={f} />)}</div></div>)}</div>}
         {!!e.mudou.length && <div className="col" style={{ gap: 4 }}><b>O que mudou desde o estudo anterior</b>{e.mudou.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>}
+        {([["Mercado e público", e.mercado], ["Tendências", e.tendencias]] as const).some(([, v]) => v?.length) && <div className="grid g2" style={{ alignItems: "start" }}>
+          {([["Mercado e público", e.mercado], ["Tendências", e.tendencias]] as const).map(([t, v]) => !!v?.length && <div key={t} className="card soft col" style={{ padding: 14, gap: 8 }}><b>{t}</b>{v.map((x) => <span key={x.texto} className="small">{x.texto} <Fonte url={x.fonte} /></span>)}</div>)}</div>}
+        <div className="col" style={{ gap: 12 }} id="posts-concorrentes">
+          <div><b>Posts dos concorrentes que mais deram certo</b><div className="small muted">Pelos números públicos do Instagram. Mostram o que o público da região já responde, não o que copiar.</div></div>
+          {e.concorrentes.some((c) => c.posts_lidos != null) ? e.concorrentes.map((c) => <div key={c.nome} className="col" style={{ gap: 8 }}>
+            <div className="small"><b>{c.nome}</b> <span className="muted">{c.posts?.length ? baseDosPosts(c) : "Não consegui ler os posts deste Instagram."}</span></div>
+            {!!c.posts?.length && <div className="grid g3" style={{ alignItems: "start" }}>{c.posts.map((x) => <CartaoPost key={x.link} x={x} />)}</div>}</div>)
+            : <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 12 }}>Este estudo ainda não traz os posts dos concorrentes. Clique em <b>Atualizar estudo</b> para trazer.</div>}
+        </div>
         {!!e.conteudos?.length && <div className="col" style={{ gap: 10 }} id="conteudos-nicho">
           <div><b>Melhores conteúdos do nicho</b><div className="small muted">Posts que foram bem acima do normal do próprio perfil. Servem de ponto de partida para o calendário, não para copiar.</div></div>
-          <div className="grid g3" style={{ alignItems: "start" }}>{e.conteudos.map((x) => (
-            <div key={x.link} className="card soft col" style={{ padding: 14, gap: 6 }}>
-              <div className="row small muted" style={{ gap: 6 }}>{[x.perfil, x.tipo && (TIPOS[x.tipo] ?? x.tipo), x.data?.split("-").reverse().join("/")].filter(Boolean).join(" · ")}{x.vezes && <span className="pill ok">{n(x.vezes)}x o normal do perfil</span>}</div>
-              <b>{x.tema}</b>
-              {x.gancho && <span className="small"><b>Gancho:</b> {x.gancho}</span>}
-              {x.por_que && <span className="small"><b>Por que deve ter funcionado:</b> {x.por_que}</span>}
-              {x.ideia && <span className="small"><b>Ideia para o cliente:</b> {x.ideia}</span>}
-              <div className="row small muted" style={{ gap: 8 }}>{x.curtidas != null ? <span>{[`${n(x.curtidas)} curtidas`, x.comentarios != null && `${n(x.comentarios)} comentários`, x.visualizacoes != null && `${n(x.visualizacoes)} visualizações`].filter(Boolean).join(" · ")}</span> : <span>Achado na busca, sem números</span>}<Fonte url={x.link}>Abrir</Fonte></div>
-            </div>))}</div>
+          <div className="grid g3" style={{ alignItems: "start" }}>{e.conteudos.map((x) => <CartaoPost key={x.link} x={x} />)}</div>
           {!!e.referencias?.length && <span className="small muted">Perfis de referência lidos: {e.referencias.join(", ")}.</span>}
         </div>}
         <div className="grid g3" style={{ alignItems: "start" }}>{e.concorrentes.map((c) => (
@@ -164,6 +171,6 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
             </div></details>))}</div>
         <span className="small muted">Pesquisado em {fmtDateTime(d.estudoEm)}.{e.avisos?.length ? ` ${e.avisos.join(" ")}` : ""}</span>
       </> : !d?.confirmados?.length && !andando && !confirmar && <Empty title="Nenhum concorrente pesquisado ainda.">Quando o briefing é respondido, a pesquisa começa sozinha. Você também pode pedir agora.</Empty>}
-    </section>
+    </div>
   );
 }

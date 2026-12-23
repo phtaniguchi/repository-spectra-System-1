@@ -61,6 +61,6 @@ Deno.serve(async (req) => {
       posts: (b.media?.data ?? []).map((p: Record<string, unknown>) => ({ data: String(p.timestamp ?? "").slice(0, 10), tipo: p.media_product_type === "REELS" ? "REELS" : p.media_type,
         legenda: String(p.caption ?? "").slice(0, 400), curtidas: p.like_count ?? null, comentarios: p.comments_count ?? null, visualizacoes: p.view_count ?? null, link: p.permalink })) };
   };
-  const [perfis, referencias] = await Promise.all([Promise.all(usuarios.map((u) => ler(u, 25))), Promise.all(refs.map((u) => ler(u, 50)))]);
+  const [perfis, referencias] = await Promise.all([Promise.all(usuarios.map((u) => ler(u, 50))), Promise.all(refs.map((u) => ler(u, 50)))]);
   return json({ perfis, referencias });
 });

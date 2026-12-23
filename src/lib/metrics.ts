@@ -11,7 +11,7 @@ export function onboardingSteps(c: Cliente, tarefas: Tarefa[], briefing?: Briefi
     { k: "01", n: "Espaço do cliente", d: "Cadastro criado e vinculado ao projeto.", ok: !!c.nome },
     { k: "02", n: "Escopo nas tarefas", d: `${tarefas.length} tarefa(s) cadastrada(s) para este cliente.`, ok: tarefas.length > 0 },
     { k: "03", n: "Briefing e contexto", d: "Respostas, nicho e contexto do projeto salvos.", ok: !!briefing?.respostas?.trim() },
-    { k: "04", n: "Público, mercado e posicionamento", d: aprovada ? "Análise aprovada para os calendários." : "Materiais preparados. Gere a análise para concluir.", ok: aprovada },
+    { k: "04", n: "Pesquisa e estratégia", d: aprovada ? "Arquivo de estratégia aprovado para os calendários." : "Concorrentes, público, mercado e tendências em um arquivo só.", ok: aprovada },
   ];
 }
 
