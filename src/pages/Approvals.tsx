@@ -1,3 +1,4 @@
+import { mdHtml } from "@/lib/estrategia";
 import { useState } from "react";
 import Anexos from "@/components/Anexos";
 import { Link, useSearchParams } from "react-router-dom";
@@ -84,7 +85,8 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}{open ? "Recolher" : "Ver o que o agente fez"}</button>
       {open && (
         <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
-          {out.resultado && <div className="md">{out.resultado}</div>}
+          {out.resultado && (a.tipo === "gerar_analise" ? <><div className="doc" dangerouslySetInnerHTML={{ __html: mdHtml(out.resultado) }} />
+            <span className="small muted">Ao aprovar, a pesquisa completa de concorrentes, mercado e nicho entra no mesmo arquivo, no Onboarding.</span></> : <div className="md">{out.resultado}</div>)}
           {out.oferta && <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 6 }}><b>Oferta</b><span className="small">{out.oferta.descricao}</span>{out.oferta.trava && <span className="small"><b>O que trava a compra:</b> {out.oferta.trava}</span>}</div>}
           {out.promessas?.length ? <EscolherPromessa id={a.id} lista={out.promessas} valor={promessa} onChange={setPromessa} pendente={pend} /> : null}
           {out.concorrentes?.length ? <EscolherConcorrentes lista={out.concorrentes} valor={concorrentes} onChange={setConcorrentes} pendente={pend} /> : null}

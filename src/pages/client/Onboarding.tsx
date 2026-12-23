@@ -5,10 +5,11 @@ import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
 import { onboardingSteps } from "@/lib/metrics";
 import { fmtDateTime } from "@/lib/format";
-import type { Analise, Briefing, DataEstrategica, KitVisual, MidiaItem } from "@/lib/types";
+import type { Analise, Briefing, Concorrencia, DataEstrategica, KitVisual, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
 import Concorrentes from "@/components/Concorrentes";
+import { arquivoHtml, estrategiaMd, mdHtml } from "@/lib/estrategia";
 import { guardarEstrategia } from "@/lib/agents";
 import BriefingEtapa from "./Briefing";
 import Dates from "./Dates";
@@ -20,6 +21,11 @@ const kitPreenchido = (k?: KitVisual) => !!(k?.cores?.length && k.fontes?.length
 
 interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
 
+/** Parte de uma etapa: número e linha que ligam uma parte à outra. */
+function Parte({ n, st, children }: { n: number; st: "ok" | "agora" | ""; children: React.ReactNode }) {
+  return <div className="parte" data-st={st}><span className="parte-n" aria-hidden="true">{st === "ok" ? "✓" : n}</span><div className="col" style={{ gap: 14, minWidth: 0 }}>{children}</div></div>;
+}
+
 export default function Onboarding() {
   const { cliente: c } = useCliente();
   const toast = useToast();
@@ -30,6 +36,9 @@ export default function Onboarding() {
   const { items: docs } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
   const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
   const analises = docs.filter((d) => !d.materiais && !(d as { concorrencia?: boolean }).concorrencia && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
+  const pesquisa = docs.find((d) => (d as { concorrencia?: boolean }).concorrencia) as unknown as Concorrencia | undefined;
+  /** O estudo foi refeito depois que esta versão foi escrita. */
+  const estudoNovo = (a: Analise) => !!pesquisa?.estudoEm && pesquisa.estudoEm > (a.escritaEm ?? a.em ?? "");
   const [m, setM] = useState<Materiais>({ clienteId: c.id, materiais: true, prints: [] });
   const [salvo, setSalvo] = useState(true);
   const [ver, setVer] = useState<string>("");
@@ -82,13 +91,13 @@ export default function Onboarding() {
   };
   const baixar = (a: Analise) => {
     const el = document.createElement("a");
-    el.href = URL.createObjectURL(new Blob([a.documento ?? ""], { type: "text/markdown" }));
-    el.download = `${c.nome} - Análise estratégica v${a.versao ?? 1}.md`; el.click();
+    el.href = URL.createObjectURL(new Blob([arquivoHtml(`Estratégia de ${c.nome}`, estrategiaMd(c.nome, a, pesquisa))], { type: "text/html" }));
+    el.download = `${c.nome} - Estratégia v${a.versao ?? 1}.html`; el.click();
   };
   const kitOk = kitPreenchido(kits[0]);
   const datasAno = datas.filter((d) => d.ano === new Date().getFullYear()).length;
   const trail = [
-    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Preparar análise"][i], to: [`/clientes/${c.id}`, `/clientes/${c.id}/tarefas`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
+    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Abrir pesquisa e análise"][i], to: [`/clientes/${c.id}`, `/clientes/${c.id}/tarefas`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
     { k: "05", n: "Identidade e padrão visual", d: kitOk ? "Cores, fontes e logo no kit de marca." : "O kit de marca que orienta as artes.", ok: kitOk, st: kitOk ? "Preenchida" : "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}#visual` },
     { k: "06", n: "Datas estratégicas", d: datasAno ? `${datasAno} data(s) salva(s) para este ano.` : "Feriados e datas do nicho para o calendário.", ok: datasAno > 0, st: datasAno ? "Preenchida" : "Liberada", a: "Abrir datas", to: `/clientes/${c.id}#datas` },
     { k: "07", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
@@ -117,10 +126,11 @@ export default function Onboarding() {
 
       <BriefingEtapa key={c.id} />
 
-      <Concorrentes clienteId={c.id} />
-
       <section className="card" id="analise">
-        <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Análise de público, mercado e tendências</h2><p className="small muted" style={{ margin: 0 }}>Reúna o cenário atual. O Estrategista transforma os materiais em um documento estratégico completo.</p></div></div>
+        <div className="row"><div className="grow"><p className="eb">ETAPA 04 · {steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Pesquisa e estratégia</h2><p className="small muted" style={{ margin: 0 }}>Uma etapa em três partes: a pesquisa alimenta a análise, e as duas saem juntas em um arquivo só.</p></div></div>
+        <Parte n={1} st={pesquisa?.estudo ? "ok" : "agora"}><Concorrentes clienteId={c.id} /></Parte>
+        <Parte n={2} st={analises.length ? "ok" : pesquisa?.estudo ? "agora" : ""}>
+        <div><h3 className="h2">Análise de público, mercado e tendências</h3><p className="small muted" style={{ margin: 0 }}>Complete o cenário atual do cliente. O Estrategista junta isto com a pesquisa acima.</p></div>
         <div className="row" style={{ background: "var(--soft)", borderRadius: 16, padding: 14 }}>
           <b className="small">Já vem do projeto</b>
           <span className="small"><span className="muted">Cliente</span> {c.nome}</span><span className="small"><span className="muted">Nicho</span> {c.segmento || "—"}</span>
@@ -148,41 +158,45 @@ export default function Onboarding() {
           <span className="small muted">Até 8 prints, 5 MB cada.</span>
         </div>
         <div className="row" style={{ background: "var(--violet-soft)", borderRadius: 14, padding: 12 }}>
-          <span className="small grow" style={{ color: "var(--violet-dark)" }}>Público, concorrentes, oferta, três promessas para escolher, posicionamento e plano de ação. Roda no Mac do Pedro (assinatura); passa pelo Revisor, entra na fila e, ao aprovar, preenche os campos vazios acima.</span>
+          <span className="small grow" style={{ color: "var(--violet-dark)" }}>{pesquisa?.estudo ? "O arquivo sai com a pesquisa completa e a análise: público, mercado, concorrentes, oferta, três promessas, posicionamento e plano de ação." : "A pesquisa da parte 1 ainda não foi feita: sem ela, o arquivo sai só com a análise."} Roda no Mac do Pedro (assinatura), passa pelo Revisor e entra na fila. Ao aprovar, preenche os campos vazios acima.</span>
           <span className="small" style={{ fontWeight: 600, color: salvo ? "var(--ok-ink)" : "var(--amber-ink)" }}>{salvo ? "✓ Materiais salvos" : "Alterações não salvas"}</span>
           <button className="btn" onClick={salvar}>Salvar materiais</button>
-          <button className="btn primary" disabled={pedindo} onClick={() => pedirAnalise("Análise estratégica", "Escrever a análise de público, mercado e tendências e preencher os campos da análise.", {})}><Send size={16} />Gerar arquivo da análise</button>
+          <button className="btn primary" disabled={pedindo} onClick={() => pedirAnalise("Análise estratégica", "Escrever a análise de público, mercado e tendências a partir da pesquisa e dos materiais, e preencher os campos da análise.", {})}><Send size={16} />Gerar arquivo de estratégia</button>
         </div>
-      </section>
-
-      <div className="grid g2" style={{ alignItems: "start" }}>
-        <section className="card">
-          <p className="eb">REFINAR A ESTRATÉGIA</p><h2 className="h2">Solicitar alterações na análise</h2>
+        </Parte>
+        <Parte n={3} st={steps[3].ok ? "ok" : analises.length ? "agora" : ""}>
+        <div><h3 className="h2">Arquivo único de estratégia</h3><p className="small muted" style={{ margin: 0 }}>A pesquisa completa e a análise no mesmo documento. É interno: o cliente não vê.</p></div>
+        <div className="grid g2" style={{ alignItems: "start" }}>
+        <section className="card soft">
+          <b>Pedir alterações</b>
           <p className="small muted" style={{ margin: 0 }}>O agente recebe a versão escolhida, os materiais e os dados atuais e gera outra versão. A aprovada só muda quando você aprovar a nova.</p>
           <Field label="Versão a revisar"><select className="sel" value={ver} onChange={(e) => setVer(e.target.value)}><option value="">Selecione uma análise concluída</option>{analises.map((a) => <option key={a.id} value={a.id}>v{a.versao ?? 1} · {fmtDateTime(a.em)}</option>)}</select></Field>
           <Field label="Alterações desejadas"><textarea className="ta" value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="Ex.: priorize o público local, ajuste o tom de voz e aprofunde as oportunidades…" /></Field>
           <button className="btn" disabled={pedindo || !ver || !alt.trim()} onClick={() => pedirAnalise("Nova versão da análise", alt, { versao_anterior: analises.find((a) => a.id === ver)?.documento, alteracoes: alt })}><Send size={16} />Gerar nova versão com alterações</button>
         </section>
-        <section className="card">
-          <p className="eb">DOCUMENTOS DO PROJETO</p><h2 className="h2">Análises geradas</h2>
+        <section className="card soft">
+          <b>Versões</b>
           {analises.map((a) => (
             <div key={a.id} className="col" style={{ border: `1px solid ${a.aprovada ? "#cfe6da" : "var(--line)"}`, background: a.aprovada ? "#f1f8f4" : "#fff", borderRadius: 16, padding: 14 }}>
-              <div className="row nowrap"><span className="pill bad">DOC</span><b className="grow">Análise estratégica v{a.versao ?? 1} · {fmtDateTime(a.em)}</b>{a.aprovada && <span className="pill ok">Aprovada</span>}</div>
+              <div className="row nowrap"><span className="pill bad">DOC</span><b className="grow">Estratégia v{a.versao ?? 1} · {fmtDateTime(a.em)}</b>{a.aprovada && <span className="pill ok">Aprovada</span>}</div>
               {a.desatualizada && <span className="small" style={{ color: "var(--amber-ink)" }}>Versão anterior: os materiais ou o briefing foram alterados.</span>}
+              {(a.aprovada || a === analises[0]) && estudoNovo(a) && <span className="small" style={{ color: "var(--amber-ink)" }}>A pesquisa foi atualizada depois que esta análise foi escrita. Gere uma nova versão para ela usar os dados novos.</span>}
               {a.promessa && <span className="small"><b>Promessa escolhida:</b> {a.promessa}</span>}
               <div className="row">{!a.aprovada && <button className="btn ok" onClick={() => aprovar(a)}>Aprovar para os calendários</button>}<button className="btn" onClick={() => setAberta(a)}><Eye size={16} />Abrir</button><button className="btn" onClick={() => baixar(a)}><Download size={16} />Baixar</button></div>
             </div>
           ))}
-          {!analises.length && <Empty title="Nenhuma análise ainda.">Gere a análise; depois de aprovada na fila, ela aparece aqui.</Empty>}
+          {!analises.length && <Empty title="Nenhum arquivo ainda.">Gere o arquivo de estratégia; depois de aprovada na fila, ela aparece aqui.</Empty>}
           <div className="small" style={{ background: "var(--soft)", borderRadius: 12, padding: 10 }}>Aprovar a análise libera o calendário com IA e a etapa 07.</div>
         </section>
-      </div>
+        </div>
+        </Parte>
+      </section>
 
       <Visual key={`v-${c.id}`} />
 
       <Dates key={`d-${c.id}`} />
 
-      {aberta && <Modal size="mid" title={`Análise estratégica v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="md">{aberta.documento}</div></Modal>}
+      {aberta && <Modal size="mid" title={`Estratégia v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="doc" dangerouslySetInnerHTML={{ __html: mdHtml(estrategiaMd(c.nome, aberta, pesquisa).replace(/^# .*\n+/, "")) }} /></Modal>}
     </>
   );
 }

@@ -3,7 +3,7 @@ import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
 import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
-import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrente, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrencia, type Concorrente, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -172,11 +172,14 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
 
   if (cid && a.tipo === "gerar_analise") {
     const list = await listDocs<{ versao?: number; materiais?: boolean; concorrencia?: boolean; aprovada?: boolean } & Record<string, unknown>>("analises", [["clienteId", cid]]);
+    // O arquivo é um só: a pesquisa entra junto, como estava nesta aprovação.
+    const est = list.find((x) => x.concorrencia) as unknown as Concorrencia | undefined;
     const versoes = list.filter((x) => !x.materiais && !x.concorrencia);
     for (const x of versoes) if (x.aprovada) await patchDoc("analises", x.id, { aprovada: false });
     await saveDoc("analises", { clienteId: cid, documento: out.resultado ?? "", versao: Math.max(0, ...versoes.map((x) => x.versao ?? 0)) + 1, aprovada: true, em: new Date().toISOString(),
       ...(out.materiais ? { materiaisUsados: out.materiais } : {}), ...(out.oferta ? { oferta: out.oferta } : {}),
-      ...(out.promessas?.length ? { promessas: out.promessas } : {}), ...(escolhas.promessa ? { promessa: escolhas.promessa } : {}) });
+      ...(out.promessas?.length ? { promessas: out.promessas } : {}), ...(escolhas.promessa ? { promessa: escolhas.promessa } : {}), escritaEm: a.criado_em,
+      ...(est?.estudo ? { pesquisa: est.estudo, pesquisaEm: est.estudoEm } : {}) });
     if (await guardarEstrategia(cid, escolhas.promessa, out.oferta)) done.push(escolhas.promessa ? "oferta e promessa no cérebro da marca" : "oferta no cérebro da marca");
     done.push("análise aprovada no Onboarding");
     if (out.materiais) {

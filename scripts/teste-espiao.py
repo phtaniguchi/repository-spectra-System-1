@@ -33,13 +33,31 @@ with sync_playwright() as p:
     ap.click(); pg.wait_for_timeout(800)
     an=[r["data"] for r in TAB["analises"] if r["data"].get("documento")]; assert len(an)==1 and an[0]["promessa"]=="Promessa 2" and an[0]["versao"]==1 and an[0]["oferta"]["trava"],an
     novas=[m for m in TAB["marca_memoria"] if m["id"]!="m1"]; assert any("Promessa principal: Promessa 2"==m["texto"] for m in novas) and any(m["categoria"]=="oferta" for m in novas),novas
+    assert an[0]["escritaEm"] and "pesquisa" not in an[0],an[0]
     # estudo pronto no onboarding
     F=lambda t:{"texto":t,"fonte":"https://exemplo.com/a"}
     d.update(estudoEm=agora,alerta=False,estudo={"resumo":"Os três falam de preço.","mudou":[F("Conc A lançou curso")],"espaco_livre":[{"texto":"Ninguém mostra bastidores","base":"Vi os três","fontes":["https://exemplo.com/a"]}],
         "referencias":["@ref"],"conteudos":[{"link":"https://www.instagram.com/p/a/","tema":"Erros comuns no agendamento","perfil":"@ref","data":"2026-11-10","tipo":"REELS","curtidas":4200,"comentarios":80,"visualizacoes":90500,"vezes":4.2,"gancho":"Começa por um erro que todo mundo comete","por_que":"Dúvida comum","ideia":"Mostrar o erro no balcão"},{"link":"https://exemplo.com/b","tema":"Guia do setor"}],
         "concorrentes":[{"nome":n,"promete":[F("Entrega rápida")],"publica":[F("Reels")],"funciona":[],"anuncios":[],"nao_encontrado":["anúncios ativos"]} for n in ("Conc A","Conc B","Conc E")]})
+    # estudo antigo, sem os posts: a tela explica como trazer
+    ir("/clientes/c1"); assert sec.get_by_text("ainda não traz os posts dos concorrentes").is_visible()
+    PO=lambda i,**k:{"link":f"https://www.instagram.com/p/c{i}/","tema":f"Bastidor da equipe {i}","data":"2026-12-01","tipo":"REELS","curtidas":91-i,"comentarios":4,"visualizacoes":5200,**k}
+    es=d["estudo"]; es["mercado"]=[F("Procura cresce no verão")]; es["tendencias"]=[F("Vídeo curto com gente real <script>alert(1)</script>")]
+    es["concorrentes"][0].update(instagram="@conca",posts_lidos=50,posts_normal=20,posts=[PO(1,vezes=4.6,gancho="Piada interna",por_que="Rosto da equipe"),PO(2)]); es["concorrentes"][1].update(posts_lidos=25,posts_normal=3,posts=[PO(3)])
+    TAB["analises"].append({"id":"v2","data":{"clienteId":"c1","versao":2,"aprovada":False,"em":"2027-12-30T12:00:00Z","escritaEm":"2026-01-01T00:00:00Z","documento":"## Resumo\nTexto **forte**\n\n- um\n- dois","pesquisa":es,"pesquisaEm":agora}})
     ir("/clientes/c1"); assert sec.get_by_text("Ninguém mostra bastidores").is_visible(); assert sec.get_by_text("4,2x o normal do perfil").is_visible() and sec.get_by_text("4.200 curtidas · 80 comentários · 90.500 visualizações").is_visible() and sec.get_by_text("Achado na busca, sem números").is_visible(); sec.locator("summary").first.click(); assert sec.get_by_text("Não encontrado:").first.is_visible()
     assert pg.get_by_text("Promessa escolhida:").is_visible(); sec.screenshot(path="/tmp/shots/espiao-estudo.png")
+    # pesquisa e análise são partes da mesma etapa, com os posts dos concorrentes, o mercado e as tendências
+    et=pg.locator("#analise"); assert et.locator(".parte").count()==3 and et.locator("#concorrentes").count()==1 and "Público, mercado e tendências".lower() in et.inner_text().lower()
+    po=sec.locator("#posts-concorrentes"); t=po.inner_text(); assert "Bastidor da equipe 1" in t and "4,6x o normal" in t and "entre os 50 posts lidos" in t and "Não consegui ler os posts" in t,t
+    assert sec.get_by_text("Procura cresce no verão").is_visible() and sec.get_by_text("Vídeo curto com gente real").is_visible(); et.screenshot(path="/tmp/shots/estrategia-etapa.png")
+    # arquivo único: a pesquisa completa e a análise, na tela e no download
+    assert et.get_by_text("A pesquisa foi atualizada depois").count()>=1
+    et.get_by_role("button",name="Abrir",exact=True).first.click(); dl=pg.get_by_role("dialog"); t=dl.inner_text()
+    for x in ("Parte 1 · Pesquisa","Bastidor da equipe 1","Procura cresce no verão","Ninguém mostra bastidores","Erros comuns no agendamento","Parte 2 · Análise","Texto"): assert x in t,(x,t)
+    assert dl.locator("script").count()==0 and "##" not in t and "**" not in t; pg.screenshot(path="/tmp/shots/estrategia-arquivo.png"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    with pg.expect_download() as baixou: et.get_by_role("button",name="Baixar").first.click()
+    arq=open(baixou.value.path(),encoding="utf-8").read(); assert baixou.value.suggested_filename.endswith(".html") and "Bastidor da equipe 1" in arq and "<strong>" in arq and "<script" not in arq
     pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
     assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo no Visual").is_visible()
     sec.get_by_role("button",name="Atualizar estudo").click(); pg.wait_for_timeout(500); u=TAB["demandas"][-1]; assert u["agente_id"]=="espiao" and u["tipo"]=="estudar_concorrentes",u

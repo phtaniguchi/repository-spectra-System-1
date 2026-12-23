@@ -1,6 +1,6 @@
 // Regras do Espião no verificador: fonte vista, limites e campos conhecidos. Não toca a internet nem o banco.
 import assert from "node:assert/strict";
-import { conferidor, lerSaida, limparAchados, limparEstrategia, limparEstudo, limparSugestoes, melhoresPosts, usuarioInstagram } from "../especialistas/verificador/verificar.mjs";
+import { conferidor, extrairJson, lerSaida, limparAchados, limparEstrategia, limparEstudo, limparSugestoes, melhoresPosts, postsDosConcorrentes, usuarioInstagram } from "../especialistas/verificador/verificar.mjs";
 
 const linhas = [
   { type: "assistant", message: { content: [{ type: "tool_use", id: "a", name: "WebFetch", input: { url: "https://padaria.com.br/sobre/" } }, { type: "tool_use", id: "b", name: "WebFetch", input: { url: "https://falhou.com/x" } }] } },
@@ -33,6 +33,18 @@ const top = melhoresPosts([grande, pequeno, { usuario: "x", encontrado: false },
 assert.deepEqual(top.map((x) => [x.perfil, x.vezes]), [["@pequeno", 4.2]]);
 const cont = limparEstudo({ concorrentes: [{ nome: "A", promete: [{ texto: "t", fonte: "https://jornal.com/materia" }] }], conteudos: [{ link: "https://instagram.com/p/topo", tema: "T", curtidas: 999999, vezes: 50 }, { link: "https://www.instagram.com/p/topo/", tema: "repetido" }, { link: "https://jornal.com/materia", tema: "Da busca", curtidas: 5 }, { link: "https://inventado.com", tema: "Não" }] }, [{ nome: "A" }], visto, top).conteudos;
 assert.equal(cont.length, 2); assert.equal(cont[0].curtidas, 420); assert.equal(cont[0].vezes, 4.2); assert.equal(cont[1].curtidas, undefined); assert.equal(cont[0].legenda, undefined);
+// posts dos concorrentes: sempre os melhores de cada um, com os números da consulta
+const confs = [{ nome: "Pequeno", instagram: "@pequeno" }, { nome: "Parado", instagram: "@parado" }, { nome: "Sem perfil" }];
+const parado = { usuario: "parado", encontrado: true, posts: [...Array(8)].map((_, i) => P(`z${i}`, i === 3 ? 5 : 3)) };
+const pc = postsDosConcorrentes(confs, [pequeno, parado], "2026-12-23");
+assert.deepEqual(Object.keys(pc), ["Pequeno", "Parado"]); assert.equal(pc.Pequeno.melhores.length, 5); assert.ok(pc.Pequeno.melhores[0].link.includes("ontem")); assert.equal(pc.Pequeno.melhores[1].vezes, 4.2);
+assert.equal(pc.Parado.normal, 3); assert.equal(pc.Parado.melhores[0].curtidas, 5); assert.equal(pc.Parado.melhores[0].vezes, undefined);
+const ep = limparEstudo({ mercado: [{ texto: "M", fonte: "https://jornal.com/materia" }, { texto: "Sem", fonte: "https://inventado.com" }], concorrentes: [{ nome: "Pequeno", promete: [{ texto: "t", fonte: "https://jornal.com/materia" }], posts: [{ link: "https://instagram.com/p/topo", tema: "T", curtidas: 1 }, { link: "https://inventado.com", tema: "Não" }] }] }, confs, visto, [], pc);
+assert.equal(ep.mercado.length, 1); assert.deepEqual(ep.tendencias, []); assert.equal(ep.concorrentes[0].posts.length, 5); assert.equal(ep.concorrentes[0].posts[1].tema, "T"); assert.equal(ep.concorrentes[0].posts[1].curtidas, 420);
+assert.equal(ep.concorrentes[0].posts[2].tema, "l"); assert.equal(ep.concorrentes[0].posts[2].legenda, undefined); assert.equal(ep.concorrentes[2].posts, undefined);
+// resposta com ``` dentro de um texto do JSON (derrubava a análise)
+const cerca = "```";
+assert.equal(extrairJson(`${cerca}json\n${JSON.stringify({ a: 1, texto: `veja ${cerca}json\n{"x":1}\n${cerca} fim` })}\n${cerca}`).a, 1); assert.equal(extrairJson(`Use {isto}:\n${cerca}json\n{"a":2}\n${cerca}`).a, 2); assert.throws(() => extrairJson("nada"));
 assert.equal(limparEstudo({}, [{ nome: "A" }], visto), null);
 assert.equal(limparEstrategia({ promessas: [{ texto: "1" }] }).promessas, undefined);
 assert.equal(limparEstrategia({ oferta: { descricao: "x" }, promessas: [{ texto: "1" }, { texto: "2" }, { texto: "3" }] }).promessas.length, 3);
