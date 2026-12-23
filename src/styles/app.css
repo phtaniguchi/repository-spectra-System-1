@@ -138,7 +138,17 @@ button.nav-item { width: 100%; border: 0; background: transparent; text-align: l
 .kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 10px; overflow-x: auto; align-items: start; }
 .kcol { background: var(--soft-2); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 340px; }
 .kcard { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: grab; text-align: left; }
-.kcol.drop { outline: 2px dashed var(--violet); }
+.kcol.drop, .kfim.drop { outline: 2px dashed var(--violet); }
+.fim-sep { display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.fim-sep::before, .fim-sep::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+.fim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.kfim { border: 1px solid var(--line-2); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 96px; }
+.kfim.ganho .dot { background: var(--ok); }
+.kfim.perdido .dot { background: var(--faint); }
+.fim-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; align-items: start; }
+.kcard.fim { background: var(--soft); border-color: var(--line-2); cursor: default; }
+.kcard.fim[draggable="true"] { cursor: grab; }
+@media (max-width: 900px) { .fim-grid { grid-template-columns: 1fr; } }
 
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
