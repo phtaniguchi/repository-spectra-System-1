@@ -258,6 +258,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     - Posts dos concorrentes que mais deram certo: `postsDosConcorrentes` escolhe os 5 com mais curtidas e comentários entre os até 50 lidos de cada um; ficam em `estudo.concorrentes[].posts`. A IA só explica. "Vezes o normal" só aparece com 6+ posts e mediana de 5+.
     - O Espião também traz `estudo.mercado` e `estudo.tendencias`, sempre com fonte. `estudo.conteudos` ficou só com as referências do nicho.
     - `extrairJson` lê do primeiro { ao último }: um bloco de código dentro de um texto da resposta derrubava a análise ("resposta fora do formato").
+  - **Visual das etapas 03 a 06** (23/12/2026). Cabeçalho e títulos de quadro em `src/components/Etapa.tsx`; a cor de cada etapa vem de `data-etapa` no `app.css`. Recolhida, a etapa mostra um resumo do que está salvo. A pesquisa da etapa 04 ficou em abas (visão geral, posts, nicho, concorrentes). Só aparência: dados e pedidos não mudaram.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

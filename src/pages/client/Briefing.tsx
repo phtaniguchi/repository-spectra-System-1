@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, ListChecks, Lock, MessageSquareQuote, NotebookPen } from "lucide-react";
 import { saveDoc, useDocs } from "@/lib/db";
 import { useEtapa } from "@/lib/etapa";
 import type { Briefing as B } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
+import { EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Field, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
@@ -24,29 +25,35 @@ export default function Briefing() {
   };
 
   return (
-    <section className="card" id="briefing" ref={ref}>
-      <div className="row"><div className="grow" style={{ flex: "1 1 240px" }}><p className="eb">ETAPA 03 · {respondido ? "CONCLUÍDA" : "EM ANDAMENTO"}</p><h2 className="h2">Briefing e contexto</h2><p className="small muted" style={{ margin: 0 }}>As perguntas certas transformam a primeira reunião em uma boa estratégia.</p></div>
-        {dirty && <span className="small" style={{ color: "var(--amber-ink)" }}>Alterações não salvas</span>}{aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="briefing-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}
-        {(aberto || dirty) && <button className="btn dark" onClick={salvar}>Salvar briefing</button>}</div>
-      {aberto && <div id="briefing-campos" className="col" style={{ gap: 14 }}>
-      <div className="row" style={{ alignItems: "flex-end" }}>
-        <Field label="Nicho / segmento do cliente" style={{ flex: "1 1 220px" }}><input className="in" value={d.nicho ?? ""} onChange={(e) => set("nicho", e.target.value)} placeholder="Ex.: Cafeteria de cafés especiais" /></Field>
-        <Field label="Contexto do projeto" style={{ flex: "2 1 360px" }}><input className="in" value={d.contexto ?? ""} onChange={(e) => set("contexto", e.target.value)} placeholder="Ex.: A marca está abrindo uma segunda unidade e precisa organizar a captação de leads…" /></Field>
-        <AgentButton agente="estrategista" acao="gerar_briefing" clienteId={c.id} entrada={() => ({ nicho: d.nicho, contexto: d.contexto, servicos: c.servicos })}>Gerar briefing com IA</AgentButton>
-      </div>
-      <span className="small muted">O Estrategista considera o nicho, os serviços, os escopos e o cérebro da marca. As perguntas chegam pela fila de aprovação.</span>
-      <div className="grid g2">
-        <div className="card soft" style={{ padding: 14 }}>
-          <div className="row nowrap"><span className="pill violet">01</span><b className="grow">As perguntas · seu roteiro para o kickoff</b>
-            <button className="btn sm" onClick={async () => { try { await navigator.clipboard.writeText(d.perguntas ?? ""); toast("Perguntas copiadas."); } catch { toast("Selecione e copie com Ctrl+C."); } }}><Copy size={14} />Copiar perguntas</button></div>
-          <textarea className="ta" style={{ minHeight: 320 }} aria-label="Perguntas do briefing" value={d.perguntas ?? ""} onChange={(e) => set("perguntas", e.target.value)} placeholder={`As perguntas específicas para ${d.nicho || "este nicho"} aparecerão aqui. Você pode editar todas.`} />
+    <section className="card etapa-on" data-etapa="03" id="briefing" ref={ref}>
+      <EtapaTopo icone={NotebookPen} n="03" ok={respondido} situacao={respondido ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Briefing e contexto" acoes={<>
+        {dirty && <span className="pill warn">Alterações não salvas</span>}
+        {aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="briefing-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}
+        {(aberto || dirty) && <button className="btn dark" onClick={salvar}>Salvar briefing</button>}</>}>As perguntas certas transformam a primeira reunião em uma boa estratégia.</EtapaTopo>
+
+      {aberto === false && respondido && <div className="et-resumo">
+        {d.nicho && <span className="et-etiqueta">{d.nicho}</span>}<p className="et-citacao">{d.respostas}</p></div>}
+
+      {aberto && <div id="briefing-campos" className="et-corpo">
+        <div className="quadro cor">
+          <div className="et-linha">
+            <Field label="Nicho / segmento do cliente" style={{ flex: "1 1 220px" }}><input className="in" value={d.nicho ?? ""} onChange={(e) => set("nicho", e.target.value)} placeholder="Ex.: Cafeteria de cafés especiais" /></Field>
+            <Field label="Contexto do projeto" style={{ flex: "2 1 320px" }}><input className="in" value={d.contexto ?? ""} onChange={(e) => set("contexto", e.target.value)} placeholder="Ex.: A marca está abrindo uma segunda unidade e precisa organizar a captação de leads…" /></Field>
+            <AgentButton agente="estrategista" acao="gerar_briefing" clienteId={c.id} entrada={() => ({ nicho: d.nicho, contexto: d.contexto, servicos: c.servicos })}>Gerar briefing com IA</AgentButton>
+          </div>
+          <span className="small">O Estrategista considera o nicho, os serviços, os escopos e o cérebro da marca. As perguntas chegam pela fila de aprovação.</span>
         </div>
-        <div className="card soft" style={{ padding: 14 }}>
-          <div className="row nowrap"><span className="pill ok">02</span><b className="grow">A história por trás da marca · respostas</b></div>
-          <textarea className="ta" style={{ minHeight: 320 }} aria-label="Respostas do briefing" value={d.respostas ?? ""} onChange={(e) => set("respostas", e.target.value)} placeholder="Cole aqui as respostas, anotações ou a transcrição revisada do kickoff. Quanto mais claro o contexto, melhor o trabalho dos agentes." />
+        <div className="grid g2">
+          <div className="folha">
+            <QuadroTitulo icone={ListChecks} titulo="As perguntas" acao={<button className="btn sm" onClick={async () => { try { await navigator.clipboard.writeText(d.perguntas ?? ""); toast("Perguntas copiadas."); } catch { toast("Selecione e copie com Ctrl+C."); } }}><Copy size={14} />Copiar perguntas</button>}>Seu roteiro para o kickoff</QuadroTitulo>
+            <textarea aria-label="Perguntas do briefing" value={d.perguntas ?? ""} onChange={(e) => set("perguntas", e.target.value)} placeholder={`As perguntas específicas para ${d.nicho || "este nicho"} aparecerão aqui. Você pode editar todas.`} />
+          </div>
+          <div className="folha">
+            <QuadroTitulo icone={MessageSquareQuote} titulo="As respostas">A história por trás da marca</QuadroTitulo>
+            <textarea aria-label="Respostas do briefing" value={d.respostas ?? ""} onChange={(e) => set("respostas", e.target.value)} placeholder="Cole aqui as respostas, anotações ou a transcrição revisada do kickoff. Quanto mais claro o contexto, melhor o trabalho dos agentes." />
+          </div>
         </div>
-      </div>
-      <span className="small muted">Briefing e respostas são internos. O cliente vê apenas o que for liberado no portal. Use "Extrair do briefing" no Cérebro da marca para transformar as respostas em regras.</span>
+        <p className="et-nota"><Lock size={14} aria-hidden="true" /><span>Briefing e respostas são internos. O cliente vê apenas o que for liberado no portal. Use "Extrair do briefing" no Cérebro da marca para transformar as respostas em regras.</span></p>
       </div>}
     </section>
   );
