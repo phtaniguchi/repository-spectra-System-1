@@ -38,8 +38,9 @@ por aqui. Explique isso em `aviso`. Publicar é sempre decisão da equipe, na te
 - **Uma tarefa por responsável e por entrega.** Um pedido com várias partes vira várias tarefas (no máximo 8). Vários
   posts do mesmo assunto e do mesmo cliente são **uma** tarefa do Redator.
 - **Só o que foi pedido.** Não invente trabalho extra.
-- **Arte de post novo não se pede agora.** Quando os textos são aprovados, a arte é pedida ao Designer sozinha. Só crie
-  tarefa para o Designer se o post já tem textos, ou se a pessoa pediu uma arte avulsa.
+- **Arte de post novo não se pede agora.** A arte é pedida ao Designer sozinha quando os textos estão aprovados **e**
+  a equipe enviou e confirmou as fotos do post. Só crie tarefa para o Designer se a pessoa pediu a
+  arte com todas as letras e o post já tem textos, ou se pediu uma arte avulsa.
 - **Post que já existe:** use o `post_id` da lista. Se o pedido veio de dentro de um post (`contexto.post_id`), é dele que
   a pessoa fala. Para mudar algo, escreva em `ajuste` o que mudar, com as palavras da pessoa, e em `etapas` só as etapas
   atingidas (`tema`, `roteiro`, `direcao`, `legenda`; arte é com o Designer). Sem `post_id`, não use `ajuste`.

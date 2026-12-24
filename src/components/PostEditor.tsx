@@ -92,7 +92,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         Object.assign(etapas, { [k]: { ...(alterada ? p.etapas[k] : agora!.etapas[k]), status: novo } });
       }
       const publicacao = agora && p.publicacao === base.current.publicacao ? agora.publicacao : p.publicacao;
-      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status };
+      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null };
       body.status = resumoPortal(body);
       const novoId = await saveDoc<Post>("posts", body, id);
       base.current = body; setP(body); setId(novoId); recarregar("posts");
@@ -122,7 +122,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const replicar = async () => {
     try {
       for (const cid of rep) {
-        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho",
+        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null,
           etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...p.etapas[e.k], status: "Rascunho", ...(e.k === "midia" && !repMidia ? { itens: [], capaId: undefined } : {}) }])) as Post["etapas"] };
         await saveDoc<Post>("posts", copia);
       }
@@ -191,7 +191,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
             <label className="empty" style={{ cursor: "pointer" }}><Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{LIMITES}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => addMidia(e.target.files)} /></label>
             {!!biblioteca.length && <div className="col"><b className="small">Ou escolha da biblioteca do cliente</b><div className="row">{biblioteca.filter((a) => a.assetId && (!a.postId || a.postId !== id)).slice(0, 12).map((a) => (
               <button key={a.id} className="btn sm" onClick={() => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })}>{a.nome}</button>))}</div></div>}
-            <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro } } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
+            <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro }, material: vivo.material } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
           </>}
           {etapa === "legenda" && <Editor label="Legenda" value={p.etapas.legenda.texto} onChange={(v) => setE("legenda", { texto: v })} ph="Escreva a legenda completa, mensagem principal e chamada para ação…" />}
         </div>

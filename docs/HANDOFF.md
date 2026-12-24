@@ -139,7 +139,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      ele roda antes dos outros: `diretor_contexto` → Claude → `diretor_distribuir` (o banco confere tudo e cria as partes, com
      `origem_id` e `motivo`). Pode perguntar (`aguardando_resposta`) e registrar observações (`registrar_observacao`, na fila).
    - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.
-   - Passagens automáticas (gatilhos no banco): 4 textos aprovados e sem mídia → arte (menos Reels); tema aprovado sem textos →
+   - Passagens automáticas (gatilhos no banco): 4 textos aprovados, material confirmado e sem mídia → arte (menos Reels); tema aprovado sem textos →
      Redator; briefing respondido → regras da marca e, se não houver, análise. Pausar o Diretor desliga as passagens.
    - **Anexos (verificador 1.8.0, migração `20261222020000_v2_anexos_diretor.sql`):** a barra do Quartel-general aceita até 5 arquivos por pedido
      (`src/lib/anexos.ts`; 50 MB cada, limite do plano grátis do Supabase). Ficam em `entrada.anexos` e `diretor_distribuir` copia para cada parte.
@@ -233,6 +233,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 - **Fluxo automático, etapa 1 de 5** (22/12/2026). Também entrou:
   - A foto de perfil é trocada só em Editar cliente. O logo do kit visual não mexe nela (o Pedro testou o contrário e pediu para voltar, 22/12/2026).
   - **Material do post**: na etapa Mídia, arquivos com `arquivos.data.postId`. Também aparecem em Arquivos (pasta "A usar").
+  - **Material antes da arte** (24/12/2026, decisão do Pedro; migração `20261224060000_v2_material_antes_da_arte.sql`, verificador 1.15.0): aprovar os textos não
+    pede mais a arte. A equipe escolhe, envia e confirma as fotos dentro de cada post, sem exceção (`posts.data.material`, `src/lib/material.ts`). Conteúdo → Material lista os
+    posts que esperam. O Designer recebe só as fotos daquele post. O Pedro não quis envio em lote com sugestão do agente: quem escolhe é a equipe. Teste: `scripts/teste-material-arte.py`.
   - **Dia de gravação**: Conteúdo → Gravação lista os Reels com roteiro aprovado e sem vídeo. O verificador (1.9.0) cria uma pasta por vídeo em
     `~/Spectra/Gravações/<cliente>/`, com `Roteiro.txt`, e conta os vídeos de cada uma no batimento (`info.gravacoes`). Nunca apaga nem move nada.
     A pasta do Mac só aparece na tela quando já tem vídeo dentro. Teste: `scripts/teste-material.py`.

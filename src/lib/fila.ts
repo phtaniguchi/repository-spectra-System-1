@@ -247,7 +247,7 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
       tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto }] } } });
   if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",
     instrucoes: `Refaça a arte deste post (${c.post.formato}, ${c.post.canal}) seguindo o ajuste pedido.${orig ? ` Pedido original: ${orig.instrucoes}` : ""}`,
-    entrada: { ...entrada, entrega_anterior: { artes: (a ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
+    entrada: { ...entrada, ...(c.post.material ? { material: c.post.material } : {}), entrega_anterior: { artes: (a ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
       post: { titulo: c.post.titulo, data: c.post.data, formato: c.post.formato, canal: c.post.canal, tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto } } });
   return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "ajuste", `${nome}: ${texto}`, por) };
 }

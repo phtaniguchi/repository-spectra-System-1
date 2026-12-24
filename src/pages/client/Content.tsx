@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Download, Grid3x3, Inbox, ListChecks, Lock, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Download, Grid3x3, Images, Inbox, ListChecks, Lock, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { getDoc, patchDoc, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useFila } from "@/lib/hooks";
@@ -9,6 +9,8 @@ import { addMonths, DIAS, fmtDay, MESES, parseDay, plural, thisMonth, today, wee
 import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Arquivo, type Doc, type EtapaKey, type Post } from "@/lib/types";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
 import ListaGravacao from "@/components/ListaGravacao";
+import ListaMaterial from "@/components/ListaMaterial";
+import { esperaMaterial } from "@/lib/material";
 import PostEditor from "@/components/PostEditor";
 import { capaDoPost, ICONE_ETAPA, Selo, SINAL } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
@@ -17,8 +19,8 @@ import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 const SITS: Situacao[] = ["A fazer", "Em produção", "Em aprovação", "Em ajuste", "Aprovado"];
 const ROTULO: Record<Situacao, string> = { "A fazer": "A fazer", "Em produção": "Em produção", "Em aprovação": "Em aprovação", "Em ajuste": "Em ajuste", Aprovado: "Aprovados" };
-type Visao = "semanal" | "mensal" | "feed" | "gravacao" | "lote";
-const VISOES: [Visao, string, LucideIcon][] = [["semanal", "Semanal", Columns3], ["mensal", "Mensal", CalendarDays], ["feed", "Feed", Grid3x3], ["gravacao", "Gravação", Clapperboard], ["lote", "Em lote", ListChecks]];
+type Visao = "semanal" | "mensal" | "feed" | "gravacao" | "material" | "lote";
+const VISOES: [Visao, string, LucideIcon][] = [["semanal", "Semanal", Columns3], ["mensal", "Mensal", CalendarDays], ["feed", "Feed", Grid3x3], ["gravacao", "Gravação", Clapperboard], ["material", "Material", Images], ["lote", "Em lote", ListChecks]];
 const diaSemana = (d: string) => DIAS[parseDay(d).getDay()].slice(0, 3).toLowerCase();
 
 /** Cartão do calendário: a cor (`data-sit` no app.css) é a situação do post; ao passar o mouse aparece cada etapa pelo nome. */
@@ -52,6 +54,7 @@ export default function Content() {
   const sitDe = (p: Doc<Post>) => situacaoGeral(sits.get(p.id)!);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", c.id]]);
   const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
+  const semMaterial = posts.filter((p) => esperaMaterial(p) && sits.get(p.id)!.midia === "A fazer");
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
@@ -124,6 +127,8 @@ export default function Content() {
 
       {!!cartoes.length && <div className="ct-aviso"><i><Inbox size={18} aria-hidden="true" /></i><span>{cartoes.length === 1 ? "1 post deste cliente espera" : `${cartoes.length} posts deste cliente esperam`} sua decisão{cartoes.some((x) => !x.postId) ? ", incluindo posts novos que ainda não estão no calendário" : ""}.</span><Link className="btn amber" to={`/aprovacoes?cliente=${c.id}`}>Abrir em Aprovações<ChevronRight size={16} /></Link></div>}
 
+      {!!semMaterial.length && view !== "material" && <div className="ct-aviso"><i><Images size={18} aria-hidden="true" /></i><span>{semMaterial.length === 1 ? "1 post espera" : `${semMaterial.length} posts esperam`} as fotos para a arte começar.</span><button className="btn sm" onClick={() => setView("material")}>Ver material</button></div>}
+
       <section className="card ct-barra">
         <div className="ct-linha">
           <div className="ct-visoes"><Seg label="Visualização" value={view} onChange={setView} options={VISOES.map(([k, n, I]) => ({ k, n: <><I size={16} aria-hidden="true" />{n}</> }))} /></div>
@@ -171,6 +176,8 @@ export default function Content() {
       </section>}
 
       {view === "gravacao" && <ListaGravacao posts={posts} arquivos={arquivos} onAbrir={setEdit} />}
+
+      {view === "material" && <ListaMaterial posts={semMaterial} arquivos={arquivos} onAbrir={setEdit} />}
 
       {view === "lote" && <section className="card ct-lote">
         <div className="ct-lote-topo" data-on={!!sel.length}><label><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>

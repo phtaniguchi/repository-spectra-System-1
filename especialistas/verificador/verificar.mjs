@@ -13,7 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSAO = "1.14.0";
+const VERSAO = "1.15.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -174,7 +174,20 @@ const ROTULOS = {
 export const anexosDe = (d) => (Array.isArray(d.entrada?.anexos) ? d.entrada.anexos : []).filter((x) => typeof x?.id === "string").slice(0, 10)
   .map((x) => ({ id: x.id, nome: String(x.nome ?? "").slice(0, 200), tipo: String(x.tipo ?? "").slice(0, 100) }));
 
+const MAX_FOTOS_POST = 12;
 const urlMidia = (id) => `${SUPA_URL}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
+
+/** Arte de um post usa só as fotos confirmadas para ele. Sem confirmação, nenhuma: o Designer não adivinha qual foto é de qual post.
+ *  No ajuste de um post antigo, sem confirmação, valem as fotos do cliente como antes, para a arte não perder a foto que já tinha. */
+export function fotosDaArte(d) {
+  const todas = Array.isArray(d.cliente?.fotos) ? d.cliente.fotos : [];
+  if (d.tipo !== "criar_arte" || !d.entrada?.post_id) return todas;
+  const m = d.entrada.material;
+  if (!m) return d.entrada.ajuste_pedido ? todas : [];
+  return (Array.isArray(m.fotos) ? m.fotos : [])
+    .filter((f) => /^[A-Za-z0-9._-]{1,200}$/.test(f?.id ?? "")).slice(0, MAX_FOTOS_POST)
+    .map((f) => ({ id: f.id, nome: String(f.nome ?? "").slice(0, 200), pasta: "Material deste post" }));
+}
 
 /** Para o Designer: troca ids de Arquivos pelo endereço público (o único que a arte pode usar). */
 function comEnderecos(cliente) {
@@ -529,7 +542,7 @@ async function prepararArquivos(d, chrome) {
     for (const m of antigas.slice(0, 6)) add("REFERENCIA", decodeURIComponent(m.split("/midias/")[1]), "referência");
   } else {
     if (kit.logoId) add("MARCA", kit.logoId, "logo oficial");
-    for (const f of (Array.isArray(d.cliente?.fotos) ? d.cliente.fotos : []).slice(0, 8)) add("FOTO", f?.id, f?.nome);
+    for (const f of (Array.isArray(d.cliente?.fotos) ? d.cliente.fotos : []).slice(0, d.entrada?.material ? MAX_FOTOS_POST : 8)) add("FOTO", f?.id, f?.nome);
   }
   const arquivos = [];
   const conta = { ANEXO: 0, MARCA: 0, REFERENCIA: 0, FOTO: 0, LINK: 0 };
@@ -1034,6 +1047,7 @@ async function atender(chave, bin, d, chrome) {
   if (d.tipo === "estruturar_perfil") return montarPerfil(chave, bin, d, chrome);
   let preparo = { pasta: null, arquivos: [] };
   try {
+    if (d.agente_id === "designer" && d.cliente) d.cliente.fotos = fotosDaArte(d);
     preparo = await prepararArquivos(d, chrome).catch((e) => { log(`arquivos de ${d.id}: ${e.message}`); return preparo; });
     return await atenderPedido(chave, bin, d, chrome, preparo.arquivos);
   } finally {

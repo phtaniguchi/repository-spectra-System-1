@@ -39,6 +39,9 @@ Quando o pedido listar `arquivos_para_ver`, eles estão nesta pasta, em `.refere
   fosse o logo. Sem logo, use o @ do cliente em texto pequeno.
 - **Fotos só as do cliente** (lista `fotos`). Quando a foto estiver em `arquivos_para_ver`, olhe antes de escolher;
   senão, escolha pelo nome e pela pasta. Diga no `resumo` qual usou. Nunca use imagem de outro endereço.
+  Em arte de post, a lista `fotos` já vem só com as que a equipe confirmou para **aquele post**: use essas e, no carrossel,
+  distribua pelas telas conforme o roteiro. Lista vazia: faça sem foto e avise no `resumo`.
+  Se a direção pede uma foto que não veio, não improvise com outra: faça sem ela e diga no `resumo` o que faltou.
   Exceção: em `estruturar_perfil`, as fotos com papel `BANCO` também podem ser usadas, do jeito que a habilidade explica.
 - **Textos da arte:** copie exatamente os textos da direção de arte ou do roteiro. Pouco texto: título curto e no
   máximo uma linha de apoio por tela. Português correto.
