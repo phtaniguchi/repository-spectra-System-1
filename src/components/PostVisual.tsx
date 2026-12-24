@@ -5,7 +5,7 @@ import { blobUrl } from "@/lib/supabase";
 import { SITUACAO, type Situacao } from "@/lib/fila";
 import { ETAPAS_POST, type EtapaKey, type Post } from "@/lib/types";
 
-const ICONE: Record<EtapaKey, typeof Image> = { tema: Lightbulb, roteiro: FileText, direcao: Clapperboard, midia: Image, legenda: MessageSquareText };
+export const ICONE_ETAPA: Record<EtapaKey, typeof Image> = { tema: Lightbulb, roteiro: FileText, direcao: Clapperboard, midia: Image, legenda: MessageSquareText };
 const SINAL: Record<Situacao, typeof Image> = { Aprovado: Check, "Em aprovação": Hourglass, "Em produção": Sparkles, "Em ajuste": Pencil, "A fazer": Circle };
 
 export function Selo({ s, children }: { s: Situacao; children?: ReactNode }) {
@@ -17,7 +17,7 @@ export function Selo({ s, children }: { s: Situacao; children?: ReactNode }) {
 export function CartoesEtapa({ valor, situacao, onChange, mudou }: { valor: EtapaKey; situacao: Record<EtapaKey, Situacao>; onChange: (k: EtapaKey) => void; mudou?: (k: EtapaKey) => boolean }) {
   return (
     <div className="etapas" role="tablist" aria-label="Etapas do post">
-      {ETAPAS_POST.map((e) => { const I = ICONE[e.k]; return (
+      {ETAPAS_POST.map((e) => { const I = ICONE_ETAPA[e.k]; return (
         <button key={e.k} type="button" role="tab" aria-selected={valor === e.k} className="etapa" data-s={situacao[e.k]} onClick={() => onChange(e.k)}>
           <span className="etapa-ic"><I size={17} aria-hidden="true" /></span>
           <b>{e.n}{mudou?.(e.k) && <span title="Mudança ainda não salva" style={{ color: "var(--violet)" }}> •</span>}</b>

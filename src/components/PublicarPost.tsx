@@ -17,14 +17,16 @@ const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook s
 export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendente: boolean }) {
   const passou = !p.quando || new Date(p.quando) <= new Date();
   return (
-    <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 10 }}>
-      <div className="row small" style={{ gap: 8 }}><b>{FORMATO_ENVIO[p.formato]}</b>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}
-        <span className="muted">{p.quando ? `para ${fmtDateTime(p.quando)}` : "sem horário marcado"}</span></div>
-      <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>{p.midias.map((m, i) => m.tipo.startsWith("video/")
-        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" aria-label={`Vídeo ${i + 1}`} style={{ width: 200, borderRadius: 10, background: "#000" }} />
-        : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" style={{ width: 180, borderRadius: 10, border: "1px solid var(--line)" }} /></a>)}</div>
-      {p.legenda && <div className="small" style={{ whiteSpace: "pre-wrap" }}>{p.legenda}</div>}
-      {pendente && <span className="small" style={{ color: "var(--amber-ink)", fontWeight: 600 }}>{passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}.`}</span>}
+    <div className="pub">
+      <div className="pub-midias">{p.midias.map((m, i) => m.tipo.startsWith("video/")
+        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" aria-label={`Vídeo ${i + 1}`} />
+        : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" /></a>)}</div>
+      <div className="pub-info">
+        <div className="pub-quando"><small>{!p.quando ? "Sem horário marcado" : !pendente ? "Horário pedido" : passou ? `O horário pedido já passou (${fmtDateTime(p.quando)})` : "Vai ao ar em"}</small><b>{pendente && passou ? "Assim que você aprovar" : p.quando ? fmtDateTime(p.quando) : "Logo após a aprovação"}</b></div>
+        <div className="row" style={{ gap: 6 }}><span className="pill violet">{FORMATO_ENVIO[p.formato]}{p.midias.length > 1 ? ` · ${p.midias.length} mídias` : ""}</span>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}</div>
+        {p.legenda && <div className="pub-legenda"><small>Legenda</small>{p.legenda}</div>}
+        {pendente && <p className="pub-aviso">{passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}.`}</p>}
+      </div>
     </div>
   );
 }

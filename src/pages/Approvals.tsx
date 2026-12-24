@@ -1,8 +1,8 @@
 import { mdHtml } from "@/lib/estrategia";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Anexos from "@/components/Anexos";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, Brain, CalendarDays, CalendarRange, Check, ChevronDown, ChevronUp, Clapperboard, Compass, Images, Inbox, Layers, MessageCircle, NotebookPen, Palette, PenLine, Radar, RotateCcw, Send, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
@@ -11,13 +11,22 @@ import { ROTULO_CLIENTE, useRespostas, type RespostaCliente } from "@/lib/client
 import { etapasAbertas, nomeAgente, type Cartao } from "@/lib/fila";
 import { ACOES, applyApproval, runAgent, type AgentOutput } from "@/lib/agents";
 import { ajusteParaEspecialista } from "@/lib/especialistas";
-import { addDays, fmtDateTime, fmtDay, plural, thisMonth, today, TZ } from "@/lib/format";
+import { addDays, fmtDateTime, fmtDay, MESES_CURTOS, plural, thisMonth, today, TZ } from "@/lib/format";
 import { ETAPAS_POST, type Aprovacao, type Concorrente, type Doc, type Memoria, type Post } from "@/lib/types";
 import AprovarPost, { CATS } from "@/components/AprovarPost";
 import { EscolherConcorrentes, EscolherPromessa } from "@/components/Concorrentes";
-import { capaDoPost, PilulaData } from "@/components/PostVisual";
+import { capaDoPost, ICONE_ETAPA } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
 import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
+
+/** Ícone e cor de cada tipo de entrega. A cor vem de `data-tom` no app.css. */
+const TIPO: Record<string, [LucideIcon, string]> = {
+  revisar_publicacao: [Send, "ar"], sugerir_concorrentes: [Radar, "pesquisa"], estudar_concorrentes: [Radar, "pesquisa"], gerar_analise: [Compass, "pesquisa"],
+  gerar_briefing: [NotebookPen, "briefing"], buscar_datas: [CalendarRange, "datas"], gerar_calendario: [CalendarDays, "datas"], planejar_semana: [CalendarDays, "datas"],
+  gerar_sistema_visual: [Palette, "marca"], criar_kit_visual: [Palette, "marca"], criar_arte: [Palette, "marca"], preparar_pedido: [Clapperboard, "marca"],
+  escrever_post: [PenLine, "posts"], reescrever_com_feedback: [PenLine, "posts"], responder_cliente: [MessageCircle, "posts"],
+  relatorio_semanal: [BarChart3, "datas"], analisar_resultados: [BarChart3, "datas"], extrair_memoria: [Brain, "briefing"], registrar_observacao: [Brain, "briefing"],
+};
 
 function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const { me } = useAuth();
@@ -39,6 +48,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const [promessa, setPromessa] = useState("");
   const falta = a.tipo === "sugerir_concorrentes" && !concorrentes.length ? "Marque os concorrentes para aprovar." : a.tipo === "gerar_analise" && out.promessas?.length && !promessa ? "Escolha uma das promessas para aprovar." : "";
   const publica = a.tipo === "revisar_publicacao";
+  const [Icone, tom] = TIPO[a.tipo] ?? [Sparkles, "posts"];
 
   const decide = async (status: Aprovacao["status"]) => {
     if (status !== "aprovado" && !fb.trim()) { toast("Explique o motivo: é assim que o agente aprende."); return; }
@@ -63,31 +73,31 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   };
 
   return (
-    <article className="card" style={{ borderColor: a.prioridade === "alta" && pend ? "#f1c9c4" : undefined }}>
-      <div className="row nowrap" style={{ alignItems: "flex-start" }}>
-        <Avatar name={ag?.nome} color={ag?.cor} size={40} square />
-        <div className="grow">
-          <div className="row small muted" style={{ gap: 6 }}><b style={{ color: "var(--text)" }}>{ag?.nome ?? a.agente_id}</b>· {ACOES[a.tipo] ?? a.tipo} · {cli ? <Link to={`/clientes/${cli.id}`}>{cli.nome}</Link> : "Geral"} · {fmtDateTime(a.criado_em)}</div>
-          <h3 style={{ fontSize: 18, margin: "4px 0" }}>{a.titulo}</h3>
-          {a.resumo && <p className="muted" style={{ margin: 0 }}>{a.resumo}</p>}
+    <article className={`card ap-item ${a.prioridade === "alta" && pend ? "alerta" : ""}`} data-tom={tom}>
+      <header className="ap-topo">
+        <span className="et-ic" aria-hidden="true"><Icone size={21} />{a.status === "aprovado" && <i><Check size={11} strokeWidth={3.5} /></i>}</span>
+        <div className="ap-tit">
+          <p className="eb">{ACOES[a.tipo] ?? a.tipo}</p>
+          <h3>{a.titulo}</h3>
+          <div className="ap-meta">{cli ? <Link to={`/clientes/${cli.id}`}><Avatar name={cli.nome} color={cli.cor} photo={cli.fotoId} size={20} />{cli.nome}</Link> : <span>Geral</span>}<span>por {ag?.nome ?? nomeAgente(a.agente_id)}</span><span>{fmtDateTime(a.criado_em)}</span></div>
         </div>
         {a.prioridade === "alta" && pend && <span className="pill bad"><AlertTriangle size={12} />Alerta do revisor</span>}
         {!pend && <span className={`pill ${a.status === "aprovado" ? "ok" : a.status === "ajuste" ? "warn" : "bad"}`}>{a.status === "aprovado" ? "Aprovado" : a.status === "ajuste" ? "Ajuste pedido" : "Rejeitado"}</span>}
-      </div>
-
+        <button className="btn sm ap-abrir" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}{open ? "Recolher" : "Ver o que o agente fez"}</button>
+      </header>
+      {a.resumo && <p className="ap-resumo">{a.resumo}</p>}
       {a.checagens?.length ? (
-        <div className="row" style={{ gap: 6 }}>
-          <ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
-          {a.checagens.map((c, i) => <span key={i} title={c.nota} className={`pill ${c.ok ? "ok" : "bad"}`}>{c.ok ? <Check size={11} /> : <X size={11} />}{c.regra}</span>)}
+        <div className="ap-checagens"><ShieldCheck size={15} aria-hidden="true" /><span>Revisor</span>
+          {a.checagens.map((c, i) => <span key={i} title={c.nota} className={`pill ${c.ok ? "ok" : "bad"}`}>{c.ok ? <Check size={11} aria-label="passou" /> : <X size={11} aria-label="não passou" />}{c.regra}</span>)}
+          {a.checagens.filter((c) => !c.ok && c.nota).map((c, i) => <p key={i}><b>{c.regra}:</b> {c.nota}</p>)}
         </div>
       ) : null}
 
-      <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}{open ? "Recolher" : "Ver o que o agente fez"}</button>
       {open && (
-        <div className="col" style={{ background: "var(--soft)", borderRadius: 14, padding: 14 }}>
-          {out.resultado && (a.tipo === "gerar_analise" ? <><div className="doc" dangerouslySetInnerHTML={{ __html: mdHtml(out.resultado) }} />
-            <span className="small muted">Ao aprovar, a pesquisa completa de concorrentes, mercado e nicho entra no mesmo arquivo, no Onboarding.</span></> : <div className="md">{out.resultado}</div>)}
-          {out.oferta && <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 6 }}><b>Oferta</b><span className="small">{out.oferta.descricao}</span>{out.oferta.trava && <span className="small"><b>O que trava a compra:</b> {out.oferta.trava}</span>}</div>}
+        <div className="ap-corpo">
+          {out.resultado && (a.tipo === "gerar_analise" ? <><div className="doc ap-texto" dangerouslySetInnerHTML={{ __html: mdHtml(out.resultado) }} />
+            <span className="small muted">Ao aprovar, a pesquisa completa de concorrentes, mercado e nicho entra no mesmo arquivo, no Onboarding.</span></> : <div className="md ap-texto">{out.resultado}</div>)}
+          {out.oferta && <div className="quadro cor ap-quadro"><b>Oferta</b><span className="small">{out.oferta.descricao}</span>{out.oferta.trava && <span className="small"><b>O que trava a compra:</b> {out.oferta.trava}</span>}</div>}
           {out.promessas?.length ? <EscolherPromessa id={a.id} lista={out.promessas} valor={promessa} onChange={setPromessa} pendente={pend} /> : null}
           {out.concorrentes?.length ? <EscolherConcorrentes lista={out.concorrentes} valor={concorrentes} onChange={setConcorrentes} pendente={pend} /> : null}
           {out.anexos?.length ? <Anexos itens={out.anexos} /> : null}
@@ -96,17 +106,16 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
               <span className="small muted">{x.nome}</span>
             </a>))}</div> : null}
-          {out.materiais ? <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 6 }}>
+          {out.materiais ? <div className="quadro ap-quadro">
             <b>Campos da análise</b>
             {(["instagram", "perfil", "campanhas", "resultados", "complementos"] as const).filter((cpo) => out.materiais?.[cpo]).map((cpo) => (
               <div key={cpo} className="small"><b>{({ instagram: "Instagram", perfil: "Situação do perfil", campanhas: "Campanhas", resultados: "Resultados", complementos: "Complementos" })[cpo]}:</b> {out.materiais?.[cpo]}</div>))}
             <span className="small muted">Ao aprovar, entram nos campos vazios da etapa de análise no Onboarding; o que a equipe já escreveu fica.</span>
           </div> : null}
-          {out.kit ? <div className="col" style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12, gap: 8 }}>
+          {out.kit ? <div className="quadro ap-quadro">
             <b>Kit visual proposto</b>
-            {out.kit.cores?.length ? <div className="row" style={{ gap: 8 }}>{out.kit.cores.map((x) => (
-              <div key={x.hex} className="col" style={{ gap: 2, alignItems: "center" }}><span style={{ width: 44, height: 44, borderRadius: 8, background: x.hex, border: "1px solid var(--line)" }} />
-                <span className="small">{x.hex}</span><span className="small muted">{x.nome}{x.proporcao != null ? ` · ${x.proporcao}%` : ""}</span></div>))}</div> : null}
+            {out.kit.cores?.length ? <><div className="paleta" aria-hidden="true">{out.kit.cores.map((x) => <i key={x.hex} style={{ background: x.hex, flex: x.proporcao || 10 }} />)}</div>
+              <div className="ap-cores">{out.kit.cores.map((x) => <span key={x.hex}><i style={{ background: x.hex }} /><span><b>{x.nome || x.hex}</b><small>{x.hex}{x.proporcao != null ? ` · ${x.proporcao}%` : ""}</small></span></span>)}</div></> : null}
             {out.kit.fontes?.length ? <div className="small"><b>Fontes:</b> {out.kit.fontes.map((f) => `${f.familia}${f.web && f.web !== f.familia ? ` (no Google: ${f.web})` : ""}${f.uso ? ` — ${f.uso}` : ""}`).join(" · ")}</div> : null}
             {(["essencia", "personalidade", "posicionamento", "tom", "conceitoLogo", "elementos", "fotografia", "observacoes"] as const).filter((cpo) => out.kit?.[cpo]).map((cpo) => (
               <div key={cpo} className="small"><b>{({ essencia: "Essência", personalidade: "Personalidade", posicionamento: "Posicionamento", tom: "Tom de voz", conceitoLogo: "Logo", elementos: "Elementos", fotografia: "Fotografia", observacoes: "A validar" })[cpo]}:</b> {String(out.kit?.[cpo])}</div>))}
@@ -117,7 +126,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
           </div> : null}
           {out.publicacao && <PreviaPublicacao p={out.publicacao} pendente={pend} />}
           {out.posts?.length ? <div className="col">{out.posts.map((p, i) => (
-            <div key={i} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
+            <div key={i} className="quadro ap-quadro">
               <div className="row small muted">{fmtDay(p.data)} · {p.hora} · {p.canal} · {p.formato}</div><b>{p.titulo}</b>
               {p.roteiro && <div className="md small" style={{ marginTop: 6 }}><b>Roteiro:</b> {p.roteiro}</div>}
               {p.legenda && <div className="md small" style={{ marginTop: 6 }}><b>Legenda:</b> {p.legenda}</div>}
@@ -128,15 +137,15 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
       )}
 
       {pend && !mode && (
-        <div className="row">
+        <footer className="ap-pe">
           <button className="btn ok" disabled={busy || !!falta} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : a.tipo === "sugerir_concorrentes" ? "Confirmar e estudar" : "Aprovar"}</button>
           {!publica && <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>}
           <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />{publica ? "Não publicar" : "Rejeitar"}</button>
-          {falta && <span className="small muted">{falta}</span>}
-        </div>
+          {falta && <span className="ap-falta">{falta}</span>}
+        </footer>
       )}
       {pend && mode && (
-        <div className="col" style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14 }}>
+        <div className="ap-pe ap-motivo">
           <Field label={mode === "ajuste" ? "O que precisa mudar e por quê?" : "Por que rejeitar?"} hint="Explicar o porquê ensina o agente para as próximas vezes.">
             <textarea className="ta" value={fb} onChange={(e) => setFb(e.target.value)} placeholder="Ex.: não prometer resultado em números; o público é dono de empresa, não gerente." />
           </Field>
@@ -157,20 +166,29 @@ function CartaoPost({ c, r, onOpen }: { c: Cartao; r?: RespostaCliente; onOpen: 
   const capa = capaDoPost(c.post), abertas = etapasAbertas(c);
   const alerta = c.entregas.some((e) => e.a.prioridade === "alta");
   const quem = [...new Set(abertas.map((k) => agentes.find((x) => x.id === c.etapas[k]?.agente_id)?.nome ?? nomeAgente(c.etapas[k]?.agente_id)))].join(" e ");
+  const [ano, mes, dia] = (c.post.data ?? "").split("-");
+  const passou = !!c.post.data && c.post.data < today();
   return (
     <button className={`cartao-post ${alerta ? "alerta" : ""}`} onClick={onOpen}>
       <span className="cartao-capa" style={capa ? { backgroundImage: `url(${blobUrl(capa)})` } : undefined}>
-        <span className="pill">{c.post.formato} · {c.post.canal}</span>{alerta && <span className="pill bad"><AlertTriangle size={12} />Alerta do revisor</span>}</span>
-      <span className="col" style={{ padding: 14, gap: 10, flex: 1 }}>
-        <span className="row nowrap small"><Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={26} /><b className="grow">{cli?.nome ?? "Cliente"}</b></span>
-        <b style={{ fontSize: 16, lineHeight: 1.3, overflowWrap: "anywhere" }}>{c.post.titulo || "Sem título"}</b>
-        <span className="row" style={{ gap: 6 }}><PilulaData p={c.post} />{!c.postId && <span className="pill violet">Post novo</span>}{r?.status === "ajuste" && <span className="pill bad">{ROTULO_CLIENTE.ajuste[0]}</span>}</span>
-        <span className="row" style={{ gap: 5 }}>{ETAPAS_POST.map((e) => { const st = c.post.etapas[e.k].status; const on = abertas.includes(e.k);
-          return <span key={e.k} className={`pill ${on ? "warn" : st === "Aprovado" ? "ok" : ""}`} style={on || st === "Aprovado" ? undefined : { opacity: .55 }}>{!on && st === "Aprovado" && <Check size={11} aria-label="aprovado" />}{e.n}</span>; })}</span>
-        <span className="row nowrap small muted" style={{ marginTop: "auto" }}><span className="grow">Por {quem}</span><b style={{ color: "var(--violet-ink)" }}>Revisar {plural(abertas.length, "etapa", "etapas")}</b></span>
+        {!capa && <span className="cartao-sem"><ICONE_ETAPA.midia size={24} aria-hidden="true" />{c.post.etapas.midia.itens.length ? "Vídeo sem capa" : "Arte ainda não chegou"}</span>}
+        <span className="cartao-dia" data-passou={passou}>{dia ? <><small>{MESES_CURTOS[Number(mes) - 1]}{ano !== today().slice(0, 4) ? ` ${ano.slice(2)}` : ""}</small><b>{dia}</b>{c.post.hora && <small>{c.post.hora}</small>}</> : <small>Sem data</small>}</span>
+        <span className="pill">{c.post.formato} · {c.post.canal}</span></span>
+      <span className="cartao-info">
+        <span className="cartao-cli"><Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={22} /><span>{cli?.nome ?? "Cliente"}</span><span className="cartao-formato">{c.post.formato} · {c.post.canal}</span></span>
+        <b className="cartao-tit">{c.post.titulo || "Sem título"}</b>
+        {(alerta || passou || !c.postId || r?.status === "ajuste") && <span className="row" style={{ gap: 5 }}>{alerta && <span className="pill bad"><AlertTriangle size={12} />Alerta do revisor</span>}{passou && <span className="pill bad">A data já passou</span>}{!c.postId && <span className="pill violet">Post novo</span>}{r?.status === "ajuste" && <span className="pill bad">{ROTULO_CLIENTE.ajuste[0]}</span>}</span>}
+        <span className="trilho">{ETAPAS_POST.map((e) => { const I = ICONE_ETAPA[e.k], ok = c.post.etapas[e.k].status === "Aprovado"; const s = abertas.includes(e.k) ? "agora" : ok ? "ok" : "falta";
+          return <span key={e.k} data-s={s} title={`${e.n}: ${s === "agora" ? "esperando você" : ok ? "aprovado" : "ainda não chegou"}`}><i>{s === "ok" ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <I size={14} aria-hidden="true" />}</i>{e.n}<span className="sr">{s === "agora" ? ", esperando você" : ok ? ", aprovado" : ", ainda não chegou"}</span></span>; })}</span>
+        <span className="cartao-pe"><span>Por {quem}</span><b>Revisar {plural(abertas.length, "etapa", "etapas")}<ArrowRight size={15} aria-hidden="true" /></b></span>
       </span>
     </button>
   );
+}
+
+/** Título de cada grupo da fila, com a mesma cor usada no resumo do topo. */
+function Grupo({ id, icone: Icone, tom, titulo, n, sub, children }: { id: string; icone: LucideIcon; tom: string; titulo: string; n: number; sub: string; children: ReactNode }) {
+  return <section id={id} className="ap-grupo" data-tom={tom}><header><span aria-hidden="true"><Icone size={20} /></span><div><h2>{titulo} <i>{n}</i></h2><p>{sub}</p></div></header>{children}</section>;
 }
 
 /** Datas de post a que uma entrega se refere (vazio = a entrega não é de um post). */
@@ -211,32 +229,39 @@ export default function Approvals() {
   const cartao = lista[pos] ?? cartoes.find((c) => c.chave === aberto) ?? null;
   const ir = (passo: number) => { const alvo = lista[passo ? (pos + passo + lista.length) % lista.length : lista.findIndex((c) => c.chave !== aberto)]; mudar({ post: alvo?.chave ?? "" }); };
 
+  const grupos: { id: string; icone: LucideIcon; tom: string; titulo: string; n: number; sub: string }[] = [
+    { id: "no-ar", icone: Send, tom: "ar", titulo: "Prontos para ir ao ar", n: publicacoes.length, sub: "Já passaram pelo Revisor. Falta só o seu ok final." },
+    { id: "posts", icone: Images, tom: "posts", titulo: "Posts", n: lista.length, sub: "Abra um post para decidir etapa por etapa." },
+    { id: "entregas", icone: Layers, tom: "pesquisa", titulo: "Outras entregas", n: resto.length, sub: "Pesquisa, estratégia, marca e relatórios." },
+  ];
   const onDone = () => { if (pend <= 1) toast("Fila zerada!"); };
 
   return (
     <main className="main">
-      <section className="page-head">
-        <div className="grow"><p className="eb">O HUMANO NO CIRCUITO</p><h1 className="h1">Aprovações.</h1><p className="muted" style={{ margin: 0 }}>Cada etapa que um agente termina chega aqui. Aprove, peça ajuste e siga para a próxima.</p></div>
-        <div className="card" style={{ padding: "12px 16px", flexDirection: "row", alignItems: "center", gap: 14 }}><div><div className="eb">ESPERANDO VOCÊ</div><div style={{ fontSize: 26, fontWeight: 700 }}>{pend}</div></div></div>
+      <section className="card dark ap-hero">
+        <span className="cerebro-selo" aria-hidden="true"><Inbox size={30} /></span>
+        <div className="ap-hero-tit"><p className="eb">O humano no circuito</p><h1 className="h1">Aprovações.</h1><p>Cada etapa que um agente termina chega aqui. Aprove, peça ajuste e siga para a próxima.</p></div>
+        <div className="cerebro-total"><b>{loading ? "–" : pend}</b>esperando você</div>
+        {tab === "pendente" && !loading && !!mostrados && <nav className="ap-mapa" aria-label="Ir para um grupo da fila">{grupos.map(({ id, icone: I, tom, titulo, n }) => (
+          <button key={id} data-tom={tom} disabled={!n} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}><span aria-hidden="true"><I size={18} /></span><b>{n}</b>{titulo}</button>))}</nav>}
       </section>
-      <section className="card" style={{ padding: 14 }}>
+      <section className="card ap-filtros" aria-label="Filtros">
         <div className="row">
           <Seg label="Situação" value={tab} onChange={setTab} options={[{ k: "pendente", n: `Para decidir ${pend}` }, { k: "decididos", n: "Decididos" }]} />
-          <select className="sel" style={{ width: 230 }} aria-label="Filtrar cliente" value={cliente} onChange={(e) => mudar({ cliente: e.target.value })}><option value="">Todos os clientes</option>{clientes.map((c) => { const n = cartoes.filter((x) => x.clienteId === c.id).length + outras.filter((x) => x.cliente_id === c.id).length; return <option key={c.id} value={c.id}>{c.nome}{n ? ` (${n})` : ""}</option>; })}</select>
-          <select className="sel" style={{ width: 190 }} aria-label="Filtrar agente" value={agente} onChange={(e) => mudar({ agente: e.target.value })}><option value="">Todos os agentes</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select>
+          <select className={`sel ${cliente ? "on" : ""}`} aria-label="Filtrar cliente" value={cliente} onChange={(e) => mudar({ cliente: e.target.value })}><option value="">Todos os clientes</option>{clientes.map((c) => { const n = cartoes.filter((x) => x.clienteId === c.id).length + outras.filter((x) => x.cliente_id === c.id).length; return <option key={c.id} value={c.id}>{c.nome}{n ? ` (${n})` : ""}</option>; })}</select>
+          <select className={`sel ${agente ? "on" : ""}`} aria-label="Filtrar agente" value={agente} onChange={(e) => mudar({ agente: e.target.value })}><option value="">Todos os agentes</option>{agentes.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select>
           {filtrando && <button className="btn sm ghost" onClick={() => mudar({ cliente: "", agente: "", de: "", ate: "" })}><X size={14} />Limpar filtros</button>}
         </div>
-        <div className="row"><b className="small">Data do post</b>
+        <div className="row ap-datas"><span className="ap-rotulo"><CalendarDays size={16} aria-hidden="true" />Data do post</span>
           {atalhos.map((x) => <button key={x.n} className={`chip ${de === x.de && ate === x.ate ? "on" : ""}`} aria-pressed={de === x.de && ate === x.ate} onClick={() => mudar({ de: x.de, ate: x.ate })}>{x.n}</button>)}
-          <label className="row nowrap small">de<input className="in" type="date" style={{ width: 150, minHeight: 36 }} aria-label="Data do post, de" value={de} onChange={(e) => mudar({ de: e.target.value })} /></label>
-          <label className="row nowrap small">até<input className="in" type="date" style={{ width: 150, minHeight: 36 }} aria-label="Data do post, até" value={ate} onChange={(e) => mudar({ ate: e.target.value })} /></label>
+          <span className={`ap-periodo ${comData ? "on" : ""}`}><label>de<input type="date" aria-label="Data do post, de" value={de} onChange={(e) => mudar({ de: e.target.value })} /></label><label>até<input type="date" aria-label="Data do post, até" value={ate} onChange={(e) => mudar({ ate: e.target.value })} /></label></span>
         </div>
       </section>
 
-      {loading ? <div className="loading">Carregando…</div> : tab === "decididos" ? (decididos.length ? decididos.map((a) => <Item key={a.id} a={a} onDone={onDone} />) : <Empty title="Nenhuma decisão encontrada.">As decisões sobre as entregas dos agentes ficam registradas aqui.</Empty>) : <>
-        {!!publicacoes.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Prontos para ir ao ar</h2>{publicacoes.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
-        {!!lista.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Posts <span className="muted">{lista.length}</span></h2><div className="cartoes-post">{lista.map((c) => <CartaoPost key={c.chave} c={c} r={c.postId ? respostas.get(c.postId) : undefined} onOpen={() => mudar({ post: c.chave })} />)}</div></section>}
-        {!!resto.length && <section className="col" style={{ gap: 14 }}><h2 className="h2">Outras entregas <span className="muted">{resto.length}</span></h2>{resto.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</section>}
+      {loading ? <div className="loading">Carregando…</div> : tab === "decididos" ? (decididos.length ? <div className="col" style={{ gap: 12 }}>{decididos.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</div> : <Empty title="Nenhuma decisão encontrada.">As decisões sobre as entregas dos agentes ficam registradas aqui.</Empty>) : <>
+        {!!publicacoes.length && <Grupo {...grupos[0]}>{publicacoes.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</Grupo>}
+        {!!lista.length && <Grupo {...grupos[1]}><div className="cartoes-post">{lista.map((c) => <CartaoPost key={c.chave} c={c} r={c.postId ? respostas.get(c.postId) : undefined} onOpen={() => mudar({ post: c.chave })} />)}</div></Grupo>}
+        {!!resto.length && <Grupo {...grupos[2]}>{resto.map((a) => <Item key={a.id} a={a} onDone={onDone} />)}</Grupo>}
         {!mostrados && (filtrando && pend ? <Empty title="Nada com esses filtros." action={<button className="btn" onClick={() => mudar({ cliente: "", agente: "", de: "", ate: "" })}>Limpar filtros</button>}>{plural(pend, "item espera", "itens esperam")} decisão fora deles.</Empty>
           : <Empty title="Nada esperando você." action={<Link className="btn primary" to="/agentes">Pedir trabalho a um agente</Link>}>Quando um agente terminar uma etapa, ela aparece aqui.</Empty>)}
       </>}
