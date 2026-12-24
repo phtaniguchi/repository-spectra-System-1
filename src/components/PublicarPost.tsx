@@ -95,13 +95,15 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
           : <span className="small">Nenhuma conta conectada. <Link to={`/clientes/${post.clienteId}/redes`}>Conectar na aba Redes</Link></span>}
       </div>
       <div className="field">Quando
-        <label className="row small"><input type="radio" name="quando" checked={modo === "horario"} onChange={() => setModo("horario")} />Programar para um dia e horário</label>
-        {modo === "horario" && <div className="row" style={{ paddingLeft: 24 }}>
+        {/* Quem veio do botão de publicação já escolheu o modo lá: aqui não pergunta de novo. */}
+        {!modoInicial && <label className="row small"><input type="radio" name="quando" checked={modo === "horario"} onChange={() => setModo("horario")} />Programar para um dia e horário</label>}
+        {modo === "horario" && <div className="row" style={{ paddingLeft: modoInicial ? 0 : 24 }}>
           <input className="in" type="date" style={{ width: 170 }} aria-label="Dia da publicação" value={dia} onChange={(e) => setDia(e.target.value)} />
           <input className="in" type="time" style={{ width: 130 }} aria-label="Horário da publicação" value={hora} onChange={(e) => setHora(e.target.value)} />
           <span className="small muted">horário de Brasília</span>
           {!futuro && <span className="small" style={{ color: "var(--amber-ink)", fontWeight: 600 }}>{alvo ? "Este horário já passou. Escolha outro para programar." : "Escolha o dia e o horário."}</span>}</div>}
-        <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Publicar agora, assim que você aprovar na fila</label>
+        {!modoInicial ? <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Publicar agora, assim que você aprovar na fila</label>
+          : modo === "ja" && <span className="small" style={{ fontWeight: 400 }}>Publicar agora, assim que você aprovar na fila.</span>}
       </div>
       <span className="small muted">Nada vai ao ar agora. O Revisor confere a versão final, você aprova na fila e só então o post é publicado. Se o post mudar depois disso, a publicação é cancelada.</span>
       {escolhidas.some((c) => c.rede === "facebook") && <span className="small muted">Facebook: enquanto o app da Spectra estiver em modo de desenvolvimento na Meta, o post pode aparecer só para quem administra o app.</span>}

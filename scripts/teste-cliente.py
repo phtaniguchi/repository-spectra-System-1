@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg=ctx.new_page(); pg.set_default_timeout(5000); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     def ir(r): pg.goto(BASE+r); pg.wait_for_timeout(900)
     def publicar():
-        ir("/clientes/c1/conteudo?post=p2"); pg.get_by_role("button",name="Publicar nas redes").click(); pg.wait_for_timeout(700); return pg.get_by_role("dialog",name="Publicar nas redes.")
+        ir("/clientes/c1/conteudo?post=p2"); pg.get_by_role("button",name="Publicação do conteúdo").click(); pg.locator(".pb-opcao",has_text="Programação automática").click(); pg.wait_for_timeout(700); return pg.get_by_role("dialog",name="Publicar nas redes.")
     envia=lambda d: d.get_by_role("button",name="Enviar para revisão")
     # a equipe aprovou: já pode publicar, sem esperar o cliente
     resposta(None); ir("/aprovacoes"); assert "Esperando o cliente" not in pg.inner_text("body")

@@ -36,6 +36,7 @@ npm run typecheck    # tem que passar sem erro antes de qualquer commit
 npm run build        # tsc + vite build → dist/
 npx vite preview --port 4173 && python3 scripts/teste-telas.py   # abre todas as telas com dados simulados
 python3 scripts/teste-modais.py                                    # abre os modais principais
+python3 scripts/teste-post.py                                      # tela do post: publicação num lugar só, sem botão repetido, próximo post
 python3 scripts/teste-aprovacoes.py                                # aprovação por etapa, do pedido à decisão
 python3 scripts/teste-cliente.py                                   # aprovação única: vale a da equipe ou a do cliente no portal
 python3 scripts/teste-material.py                                  # material do post, dia de gravação e logo separado da foto de perfil
