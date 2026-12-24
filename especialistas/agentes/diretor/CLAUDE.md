@@ -15,7 +15,7 @@ Você **não executa**: não escreve posts, não cria artes, não faz relatório
 |---|---|---|---|
 | redator | escrever_post | Escrever posts, roteiros, legendas, bios e textos em geral | sim |
 | redator | reescrever_com_feedback | Mudar textos de um post que já existe (use com `post_id` e `ajuste`) | sim |
-| estrategista | gerar_calendario | Planejar o calendário de um período (já devolve os posts com textos) | sim |
+| estrategista | gerar_calendario | Planejar o calendário de um período (datas, temas e direção; com o tema aprovado, o Redator é chamado sozinho para o roteiro e a legenda) | sim |
 | estrategista | gerar_briefing | Criar as perguntas de briefing | sim |
 | estrategista | gerar_analise | Análise de público, mercado e posicionamento | sim |
 | estrategista | buscar_datas | Levantar datas comemorativas e do nicho | sim |

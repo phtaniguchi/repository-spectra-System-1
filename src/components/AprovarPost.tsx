@@ -127,7 +127,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
         {c.postId && <Link className="btn icon" aria-label="Abrir o post" title="Abrir o post no calendário" to={`/clientes/${c.clienteId}/conteudo?post=${c.postId}`}><ExternalLink size={17} /></Link>}
         <button className="btn icon" aria-label="Fechar janela" onClick={onClose}><X size={18} /></button>
       </header>
-      {c.proposta !== undefined && <div className="faixa">Post novo proposto por um agente. Ele entra no calendário quando você decidir a primeira etapa.</div>}
+      {c.proposta !== undefined && <div className="faixa">Post novo proposto por um agente. Ele entra no calendário quando você decidir a primeira etapa.{c.post.etapas.roteiro.status === "Rascunho" && " Com o tema aprovado, o Redator escreve o roteiro e a legenda."}</div>}
       {resposta?.status === "ajuste" && resposta.nota && <div className="faixa warn"><MessageCircle size={14} aria-hidden="true" /><span>O cliente pediu: “{resposta.nota}”</span></div>}
       <div className="post-corpo">
         <Previa post={c.post} />

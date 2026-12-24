@@ -79,6 +79,9 @@ function comVersao(post: Post, k: EtapaKey, a: Aprovacao, d?: Demanda): Post {
 
 export function postDaProposta(a: Pick<Aprovacao, "agente_id">, clienteId: string, p: PostProposto): Post {
   const base = emptyPost(clienteId, p.data);
+  // Post de calendário chega só com tema e direção: o que está vazio fica "A fazer", e o Redator escreve quando o tema é aprovado (_diretor_passa_post).
+  const soPlano = !p.roteiro?.trim() && !p.legenda?.trim();
+  const texto = (t?: string) => (soPlano && !t?.trim() ? "Rascunho" : "Em aprovação") as "Rascunho" | "Em aprovação";
   return {
     ...base, titulo: p.titulo || p.tema || "Conteúdo", hora: p.hora || base.hora,
     canal: p.canal === "Stories" ? "Stories" : "Feed",
@@ -86,8 +89,8 @@ export function postDaProposta(a: Pick<Aprovacao, "agente_id">, clienteId: strin
     geradoPorAgente: a.agente_id, status: "Rascunho",
     etapas: {
       tema: { texto: p.tema || p.titulo || "", refs: ["", "", ""], status: "Em aprovação" },
-      roteiro: { texto: p.roteiro ?? "", status: "Em aprovação" },
-      direcao: { texto: p.direcao ?? "", edicao: "", status: "Em aprovação" },
+      roteiro: { texto: p.roteiro ?? "", status: texto(p.roteiro) },
+      direcao: { texto: p.direcao ?? "", edicao: "", status: texto(p.direcao) },
       midia: { itens: [], status: "Rascunho" },
       legenda: { texto: p.legenda ?? "", status: p.legenda?.trim() ? "Em aprovação" : "Rascunho" },
     },

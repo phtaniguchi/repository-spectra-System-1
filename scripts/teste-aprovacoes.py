@@ -92,6 +92,10 @@ with sync_playwright() as p:
     ir("/aprovacoes?post=n3-0"); clicar("Aprovar tema"); assert st("n3-0")==[AP,EA,EA,RA,EA] and linha("posts","n3-0")["data"]["status"]==RA; assert linha("aprovacoes","n3")["status"]=="pendente"
     pg.wait_for_timeout(500); clicar("Aprovar as 3 etapas"); assert st("n3-0")==[AP,AP,AP,RA,AP]; assert len([x for x in TAB["posts"] if x["id"].startswith("n3")])==1
     ir("/aprovacoes?post=n3-1"); clicar("Recusar o post"); pg.locator(".modal textarea").fill("Fora do foco"); clicar("Recusar",exact=True); assert not linha("posts","n3-1") and linha("aprovacoes","n3")["status"]=="aprovado",linha("aprovacoes","n3")
+    # post de calendário, só com tema e direção: o que está vazio não é aprovado; o Redator é chamado pelo banco
+    zerar(); TAB["aprovacoes"].append(A("n6","estrategista","gerar_calendario",{"posts":[{"titulo":"Só o plano","data":"2027-01-14","canal":"Feed","formato":"Reels","tema":"Só o plano","direcao":"D3"}]}))
+    ir("/aprovacoes?post=n6-0"); d=pg.get_by_role("dialog"); assert "o Redator escreve o roteiro e a legenda" in d.inner_text(); pg.screenshot(path="/tmp/shots/ap-plano.png")
+    clicar("Aprovar as 2 etapas"); assert st("n6-0")==[AP,RA,AP,RA,RA] and linha("aprovacoes","n6")["status"]=="aprovado",st("n6-0")
     # tela do post: sem aprovar; salvar respeita o que foi decidido fora; editar etapa aprovada devolve para Aprovações
     zerar(); ir("/clientes/c1/conteudo?post=q1"); d=pg.get_by_role("dialog"); t=d.inner_text(); pg.screenshot(path="/tmp/shots/ap-post.png"); assert "Aprovar" not in t.replace("Aprovar e pedir ajuste acontece","") and "Abrir em Aprovações" in t,t
     linha("posts","q1")["data"]["etapas"]["roteiro"]["status"]=AP; d.get_by_role("tab",name="Legenda").click(); d.get_by_label("Legenda",exact=True).last.fill("mexi"); clicar("Salvar conteúdo")

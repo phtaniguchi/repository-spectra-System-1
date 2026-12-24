@@ -188,8 +188,8 @@ export default function Content() {
         <Modal eyebrow="IA + CONTEXTO DA MARCA" title="Dar vida ao próximo calendário." onClose={() => setGerar(false)}
           footer={<><span className="grow" /><button className="btn" onClick={() => setGerar(false)}>Cancelar</button>
             <AgentButton agente="estrategista" acao="gerar_calendario" clienteId={c.id} disabled={!!falta} onDone={() => setGerar(false)}
-              entrada={() => ({ periodo: { inicio: g.inicio, fim: g.fim }, canal: g.canal, quantidade: g.qtd, direcionamento: g.dir, instrucao: "Devolva cada post em 'posts', com tema, roteiro, direção e legenda completos." })}>Gerar conteúdos</AgentButton></>}>
-          <p className="muted" style={{ margin: 0 }}>Considera cadastro, briefing, cérebro da marca, escopos, tarefas, análise aprovada, ideias e datas. Cada post vem com tema, roteiro, direção e legenda, e passa pelo Revisor antes da fila.</p>
+              entrada={() => ({ periodo: { inicio: g.inicio, fim: g.fim }, canal: g.canal, quantidade: g.qtd, direcionamento: g.dir, instrucao: "Devolva cada post em 'posts', com data, hora, formato, tema e direção. O roteiro e a legenda são do Redator, depois que o tema for aprovado." })}>Gerar conteúdos</AgentButton></>}>
+          <p className="muted" style={{ margin: 0 }}>Considera cadastro, briefing, cérebro da marca, escopos, tarefas, análise aprovada, ideias e datas. Cada post chega em Aprovações com tema e direção. Quando você aprova o tema, o Redator escreve o roteiro e a legenda, que voltam para Aprovações.</p>
           {falta && <div className="faixa warn" style={{ borderRadius: 14, padding: "12px 14px" }}><Lock size={16} aria-hidden="true" /><span className="grow">{falta}</span></div>}
           <div className="grid g4">
             <Field label="Início do período"><input className="in" type="date" value={g.inicio} onChange={(e) => setG({ ...g, inicio: e.target.value })} /></Field>
