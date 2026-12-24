@@ -44,7 +44,7 @@ export function trilhaOnboarding(c: Cliente, x: DadosTrilha): EtapaTrilha[] {
   const falta = todas.filter((s, i) => !s.ok && !(i === 1 && x.semTarefas));
   return todas.map((s, i) => {
     const anteriores = falta.filter((f) => f.k < s.k), antes = anteriores[0];
-    return { ...s, liberada: s.ok || !antes || iniciada[i], agora: falta[0]?.k === s.k, falta: antes && { k: antes.k, n: antes.n }, depoisDe: anteriores.at(-1)?.k };
+    return { ...s, liberada: s.ok || !antes || iniciada[i], agora: falta[0]?.k === s.k, falta: antes && { k: antes.k, n: antes.n }, depoisDe: anteriores[anteriores.length - 1]?.k };
   });
 }
 /** Endereço de cada etapa dentro do cliente. */
