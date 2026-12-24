@@ -8,12 +8,13 @@ import { plural } from "@/lib/format";
 import { useGravacoes } from "@/lib/gravacao";
 import type { Arquivo, Doc, Post } from "@/lib/types";
 import { ehArquivoDeVideo, enviarVideo } from "@/lib/videos";
+import ConfirmarMaterial from "./ConfirmarMaterial";
 import PastaMac from "./PastaMac";
 import VideosBrutos from "./VideosBrutos";
 import { errMsg, useToast } from "./ui";
 
 export default function MaterialPost({ postId, post, arquivos, garantirSalvo, onUsar }: {
-  postId?: string; post: Post; arquivos: Doc<Arquivo>[]; garantirSalvo: () => Promise<string | null>; onUsar: (a: Doc<Arquivo>) => void;
+  postId?: string; post: Post; arquivos: Doc<Arquivo>[]; garantirSalvo: () => Promise<string | null>; /** Sem isto, o botão de pôr na mídia não aparece. */ onUsar?: (a: Doc<Arquivo>) => void;
 }) {
   const toast = useToast();
   const [enviando, setEnviando] = useState(false);
@@ -49,9 +50,10 @@ export default function MaterialPost({ postId, post, arquivos, garantirSalvo, on
           <a href={blobUrl(a.assetId!)} target="_blank" rel="noreferrer" title={a.nome}>{ehImagem(a as never) ? <img src={blobUrl(a.assetId!)} alt={a.nome} loading="lazy" style={{ width: 110, height: 110, objectFit: "cover", borderRadius: 10 }} />
             : <span className="empty small" style={{ width: 110, height: 110, padding: 6, overflowWrap: "anywhere" }}>{a.nome}</span>}</a>
           <div className="row nowrap" style={{ gap: 4 }}>
-            <button type="button" className="btn sm grow" disabled={usado(a)} onClick={() => onUsar(a)}>{usado(a) ? <><Check size={12} />Na mídia</> : <><Plus size={12} />Usar</>}</button>
+            {onUsar && <button type="button" className="btn sm grow" disabled={usado(a)} onClick={() => onUsar(a)}>{usado(a) ? <><Check size={12} />Na mídia</> : <><Plus size={12} />Usar</>}</button>}
             <button type="button" className="btn sm icon" aria-label={`Tirar ${a.nome} do material`} title="Tira deste post. O arquivo continua em Arquivos." onClick={async () => { try { await patchDoc<Arquivo>("arquivos", a.id, { postId: null }); toast("Fora do material. O arquivo continua em Arquivos."); } catch (e) { toast(errMsg(e)); } }}><X size={12} /></button></div>
         </div>))}</div>}
+      {!video && postId && <ConfirmarMaterial post={post} postId={postId} arquivos={arquivos} />}
       {video && <><VideosBrutos clienteId={post.clienteId} postId={postId} arquivos={arquivos} garantirSalvo={garantirSalvo} />
         {postId && !!pastas[postId]?.videos && <PastaMac g={pastas[postId]} ligado={ligado} />}
         <span className="small muted">A edição automática destes vídeos ainda está em construção. Por enquanto, o vídeo editado entra acima, na mídia.</span></>}

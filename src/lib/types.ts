@@ -90,6 +90,8 @@ export const ETAPAS_POST = [
 export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
 
 export interface MidiaItem { id: string; nome?: string; tipo?: string }
+/** Fotos que a equipe escolheu e confirmou para a arte do post. */
+export interface MaterialDoPost { fotos: MidiaItem[]; em: string }
 export interface Post {
   clienteId: string;
   status?: Aprov; // resumo das etapas, lido pelo portal
@@ -110,6 +112,8 @@ export interface Post {
     legenda: { texto: string; status: Aprov };
   };
   rodadasAjuste?: number;
+  /** Sem isto, a arte não é pedida sozinha (`_diretor_passa_post`). */
+  material?: MaterialDoPost | null;
   geradoPorAgente?: string;
 }
 
