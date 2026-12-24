@@ -29,6 +29,7 @@ const Specialists = lazy(() => import("@/pages/agents/Specialists"));
 const Margin = lazy(() => import("@/pages/Margin"));
 const Team = lazy(() => import("@/pages/Team"));
 const Portal = lazy(() => import("@/pages/Portal"));
+const Demo = lazy(() => import("@/pages/Demo"));
 const Conectar = lazy(() => import("@/pages/Conectar"));
 
 /** Briefing, Visual e Datas viraram etapas do Onboarding; links antigos continuam funcionando. */
@@ -43,6 +44,7 @@ function Gate() {
   if (recovery && session) return <NewPassword />;
   if (!session) return <Login />;
   if (!me || me.papel === "pendente" || me.suspenso) return <Pending />;
+  if (me.papel === "demonstracao") return <Suspense fallback={<div className="loading">Loading…</div>}><Demo /></Suspense>;
   return (
     <Suspense fallback={<div className="loading">Carregando…</div>}>
       <Routes>

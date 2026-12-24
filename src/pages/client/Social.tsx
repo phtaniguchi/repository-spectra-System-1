@@ -59,7 +59,7 @@ const fmtVence = (iso?: string) => {
   return dias <= 0 ? " · venceu" : dias <= 10 ? ` · vence em ${dias} dia${dias === 1 ? "" : "s"}` : "";
 };
 
-function ContasMeta({ clienteId, nome }: { clienteId: string; nome: string }) {
+export function ContasMeta({ clienteId, nome, demo }: { clienteId: string; nome: string; /** Acesso de demonstração: sem link do portal. */ demo?: boolean }) {
   const toast = useToast();
   const [params] = useSearchParams();
   const [estado, setEstado] = useState<string | null>(params.get("meta"));
@@ -68,11 +68,11 @@ function ContasMeta({ clienteId, nome }: { clienteId: string; nome: string }) {
   const [sair, setSair] = useState<MetaConexao | null>(null);
   const [portal, setPortal] = useState<string | null | undefined>(undefined);
   const [verHist, setVerHist] = useState(false);
-  useEffect(() => { sb.from("portal_acessos").select("token,ativo").eq("cliente_id", clienteId).maybeSingle().then(({ data }) => setPortal(data?.ativo ? data.token : null)); }, [clienteId]);
+  useEffect(() => { if (demo) return; sb.from("portal_acessos").select("token,ativo").eq("cliente_id", clienteId).maybeSingle().then(({ data }) => setPortal(data?.ativo ? data.token : null)); }, [clienteId, demo]);
   const ativas = conexoes.filter((m) => m.status !== "desconectada");
   const ir = async (via: ViaMeta) => {
     setIndo(via);
-    try { await conectarMeta(clienteId, via, `/clientes/${clienteId}/redes`); }
+    try { await conectarMeta(clienteId, via, demo ? "/redes" : `/clientes/${clienteId}/redes`); }
     catch (e) { toast(errMsg(e).includes("sem_permissao") ? "Você precisa poder editar clientes para conectar contas." : errMsg(e)); setIndo(null); }
   };
   const copiarLink = async () => {
@@ -98,7 +98,7 @@ function ContasMeta({ clienteId, nome }: { clienteId: string; nome: string }) {
       {!ativas.length && (carregando ? <span className="small muted">Carregando as contas…</span> : <div className="ct-aviso"><i><TriangleAlert size={20} aria-hidden="true" /></i><span>Nenhuma conta conectada. Por enquanto a publicação é manual e os relatórios saem sem números reais.</span></div>)}
       <div className="mu-criar rs-ligar" role="group" aria-label="Conectar contas">
         <button data-rede="facebook" disabled={!!indo} onClick={() => ir("facebook")}><i><Facebook size={20} /></i><span><b>{indo === "facebook" ? "Abrindo…" : "Conectar pelo Facebook"}</b><small>Traz a página e o Instagram ligado a ela</small></span></button>
-        <button data-rede="link" disabled={portal === undefined} onClick={copiarLink}><i><Link2 size={20} aria-hidden="true" /></i><span><b>Copiar link para o cliente</b><small>Ele mesmo conecta as contas dele</small></span></button>
+        {!demo && <button data-rede="link" disabled={portal === undefined} onClick={copiarLink}><i><Link2 size={20} aria-hidden="true" /></i><span><b>Copiar link para o cliente</b><small>Ele mesmo conecta as contas dele</small></span></button>}
         <button data-rede="breve" disabled title="A Meta mudou o login só pelo Instagram para apps novos; estamos adaptando."><i><Instagram size={20} /></i><span><b>Conectar pelo Instagram</b><small>Em breve, para perfis sem página</small></span></button>
       </div>
       <div className="rs-pe"><span>Pelo Facebook, entra quem administra a página. Enquanto a Meta não aprova o app, só funciona com contas de quem tem papel no app da Spectra.</span>
@@ -146,7 +146,7 @@ function Alcance({ dias, ontem }: { dias: MetaDia[]; ontem: string }) {
   );
 }
 
-function NumerosMeta({ clienteId, conexoes }: { clienteId: string; conexoes: MetaConexao[] }) {
+export function NumerosMeta({ clienteId, conexoes }: { clienteId: string; conexoes: MetaConexao[] }) {
   const toast = useToast();
   const { dias, pubs, load } = useMetaNumeros(clienteId);
   const [lendo, setLendo] = useState(false);

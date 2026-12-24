@@ -148,8 +148,11 @@ Deno.serve(async (req) => {
     if (!auth.startsWith("Bearer ")) return json({ erro: "sem_permissao" }, 401);
     const comoUsuario = createClient(URL_SUPA, env("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: pode } = await comoUsuario.rpc("acesso", { p_area: "clientes" });
-    if (!pode) return json({ erro: "sem_permissao" }, 403);
     clienteId = typeof corpo.cliente_id === "string" ? corpo.cliente_id : null;
+    if (!pode) {   // acesso de demonstração: só o cliente fictício dele
+      const { data: demo } = await comoUsuario.rpc("_demo_cliente");
+      if (!demo || demo !== clienteId) return json({ erro: "sem_permissao" }, 403);
+    }
     if (!clienteId) return json({ erro: "falta cliente_id" }, 400);
   }
 
