@@ -28,6 +28,11 @@ export interface Cartao {
 
 const TIPOS_POST = ["gerar_calendario", "escrever_post", "reescrever_com_feedback"];
 const conteudo = (a: Aprovacao) => a.conteudo as ConteudoFila;
+/** O post com a mídia que um agente entregou e espera aprovação. Só para mostrar: nada disso está no post ainda. */
+export function comEntregaDeMidia(p: Post, id: string | undefined, cartoes: Cartao[]): { post: Post; entrega: Aprovacao | null } {
+  const c = id ? cartoes.find((x) => x.postId === id) : undefined, a = c?.etapas.midia ?? null;
+  return { post: a ? { ...p, etapas: { ...p.etapas, midia: c!.post.etapas.midia } } : p, entrega: a };
+}
 const chaves = (c: Cartao) => ETAPAS_POST.map((e) => e.k).filter((k) => k in c.etapas);
 export const etapasAbertas = chaves;
 /** Nome para mostrar quando a lista de agentes ainda não carregou ou o agente saiu dela. */

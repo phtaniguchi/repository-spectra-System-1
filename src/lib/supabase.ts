@@ -9,8 +9,10 @@ export const sb = createClient(SUPA_URL, SUPA_KEY, {
 });
 
 // Arquivo do bucket "midias" pelo id; um endereço completo (ex.: foto de perfil da Meta) passa direto.
+/** Vídeo pronto que não cabe no Storage fica no espaço de vídeos (R2); na mídia do post o id leva este prefixo. */
+export const R2 = "r2-";
 export const blobUrl = (id?: string | null) =>
-  !id ? "" : /^https?:\/\//.test(id) ? id : `${SUPA_URL}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
+  !id ? "" : id.startsWith(R2) ? `/api/videos/${id.slice(R2.length)}` : /^https?:\/\//.test(id) ? id : `${SUPA_URL}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "").slice(0, 20);

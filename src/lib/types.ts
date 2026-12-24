@@ -195,6 +195,8 @@ export interface Arquivo {
   captacaoId?: string;
   /** Material de um post (fotos e trechos para a criação). */
   postId?: string | null;
+  /** Movido à mão: não segue mais para a pasta do post. */
+  pastaFixa?: boolean;
 }
 
 export interface Mensagem { clienteId: string; texto: string; por: string; porNome?: string; em: string; postId?: string }

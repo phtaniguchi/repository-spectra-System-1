@@ -1,11 +1,13 @@
 // Material de um post: fotos e trechos que servem de base para a criação. Ficam em Arquivos, ligados a este post.
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, Plus, Upload, X } from "lucide-react";
 import { patchDoc, saveDoc, uploadFile } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { ehImagem, LIMITES, passaDoLimite } from "@/lib/anexos";
 import { plural } from "@/lib/format";
 import { useGravacoes } from "@/lib/gravacao";
+import { pastaDoPost, prontoAprovado } from "@/lib/material";
 import type { Arquivo, Doc, Post } from "@/lib/types";
 import { ehArquivoDeVideo, enviarVideo } from "@/lib/videos";
 import ConfirmarMaterial from "./ConfirmarMaterial";
@@ -40,11 +42,15 @@ export default function MaterialPost({ postId, post, arquivos, garantirSalvo, on
       if (n) toast(`${plural(n, "arquivo guardado", "arquivos guardados")} no material deste post.`);
     } catch (e) { toast(errMsg(e)); } finally { setEnviando(false); }
   };
+  if (postId && prontoAprovado(post)) {
+    const n = arquivos.filter((a) => a.postId === postId && !a.pastaFixa).length;
+    return n ? <p className="small muted" role="note" style={{ margin: 0 }}>O material bruto ({plural(n, "arquivo", "arquivos")}) está em Arquivos, na pasta <Link to={`/arquivos?cliente=${post.clienteId}&pasta=${encodeURIComponent(pastaDoPost(post))}`}>{pastaDoPost(post)}</Link>.</p> : null;
+  }
   return (
     <section className="col card soft" style={{ padding: 14 }} aria-label="Material deste post">
-      <div className="row"><b className="grow">Material deste post{itens.length ? ` · ${itens.length}` : ""}</b>
+      <div className="row"><b className="grow">Material bruto{itens.length ? ` · ${itens.length}` : ""}</b>
         <label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{enviando ? "Enviando…" : "Enviar material"}<input type="file" hidden multiple disabled={enviando} accept="image/*,video/*" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; enviar(l); }} /></label></div>
-      <span className="small muted">Fotos e trechos para usar na criação. Não vão para as redes nem para o portal enquanto você não puser na mídia. {LIMITES}</span>
+      <span className="small muted">{video ? "O que foi gravado para este Reels." : "As fotos que vão para a arte deste post."} Não vão para as redes nem para o portal enquanto você não puser na mídia. {LIMITES}</span>
       {!!itens.length && <div className="row" style={{ alignItems: "flex-start" }}>{itens.map((a) => (
         <div key={a.id} className="col" style={{ width: 110, gap: 6 }}>
           <a href={blobUrl(a.assetId!)} target="_blank" rel="noreferrer" title={a.nome}>{ehImagem(a as never) ? <img src={blobUrl(a.assetId!)} alt={a.nome} loading="lazy" style={{ width: 110, height: 110, objectFit: "cover", borderRadius: 10 }} />

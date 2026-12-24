@@ -13,7 +13,9 @@ const GRAPH = `https://graph.facebook.com/${V}`;
 const URL_SUPA = env("SUPABASE_URL").replace(/\/$/, "");
 const db = createClient(URL_SUPA, env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json" } });
-const midia = (id: string) => `${URL_SUPA}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
+// Vídeo pronto acima do limite do Storage fica no espaço de vídeos do site (R2), com o prefixo r2- (src/lib/supabase.ts).
+const SITE = env("SITE_URL", "https://aceleradoraspectra.com.br").replace(/\/$/, "");
+const midia = (id: string) => id.startsWith("r2-") ? `${SITE}/api/videos/${encodeURIComponent(id.slice(3))}` : `${URL_SUPA}/storage/v1/object/public/midias/${encodeURIComponent(id)}`;
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 const TENTATIVAS = 3;
