@@ -45,7 +45,7 @@ python3 scripts/teste-diretor.py                                   # falar com o
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões
 python3 scripts/teste-crm-encerradas.py                            # CRM: ganhas e perdidas fora do funil, perder, reabrir, ganhar
 python3 scripts/teste-briefing.py && python3 scripts/teste-etapas.py # briefing, visual e datas como etapas do Onboarding
-python3 scripts/teste-trilha.py                                    # Onboarding em ordem: cada etapa libera a próxima; recolher as concluídas
+python3 scripts/teste-trilha.py                                    # Onboarding em ordem: cada etapa libera a próxima; logo enviada ou criada; recolher as concluídas
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 python3 scripts/teste-central.py                                   # Central criativa: criar, enviar, filtrar, editar, portal, excluir
 python3 scripts/teste-redes.py                                     # Redes sociais: conectar, desconectar, números, relatório, perfis

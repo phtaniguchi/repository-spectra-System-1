@@ -61,7 +61,7 @@ export default function Content() {
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
   const [g, setG] = useState({ inicio: `${addMonths(thisMonth(), 1)}-01`, fim: "", canal: "Feed", qtd: 12, dir: "" });
-  const aprovada = analises.some((a) => a.aprovada), calendario = useEtapaDaTrilha("07");
+  const aprovada = analises.some((a) => a.aprovada), calendario = useEtapaDaTrilha("08");
   /** O que falta para gerar com IA; vazio quando está liberado. */
   const falta = !calendario.liberada && calendario.falta ? `Conclua a etapa ${calendario.falta.k} do Onboarding (${calendario.falta.n}) para liberar o primeiro calendário.` : aprovada ? "" : "Aprove uma análise na aba Onboarding deste cliente para liberar a geração de feed e stories.";
 

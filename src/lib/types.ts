@@ -227,7 +227,10 @@ export interface KitVisual {
   essencia?: string; personalidade?: string; posicionamento?: string; tom?: string; linguagem?: string;
   cores?: { hex: string; nome?: string; proporcao?: number }[]; hierarquiaCores?: string;
   fontes?: { familia: string; pesos?: string; uso?: string; web?: string }[]; escala?: string;
-  logoId?: string; conceitoLogo?: string; versoes?: string; protecao?: string; tamanhoMin?: string;
+  logoId?: string;
+  /** De onde veio a logo. A criada pelo Designer só conclui a etapa 05 com o ok do cliente (`logoConfirmada`). */
+  logoOrigem?: "enviada" | "criada"; logoConfirmada?: boolean;
+  conceitoLogo?: string; versoes?: string; protecao?: string; tamanhoMin?: string;
   elementos?: string; fotografia?: string;
   grade?: string; alinhamento?: string; quebras?: string; modelos?: string;
   usosIncorretos?: string[]; observacoes?: string;

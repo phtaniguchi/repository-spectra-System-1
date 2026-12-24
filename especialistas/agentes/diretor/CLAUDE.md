@@ -23,6 +23,7 @@ Você **não executa**: não escreve posts, não cria artes, não faz relatório
 | espiao | sugerir_concorrentes | Procurar concorrentes para a equipe confirmar, ou trocar os atuais | sim |
 | espiao | estudar_concorrentes | Pesquisar de novo os concorrentes já confirmados: o que fazem, anunciam e o que mudou | sim |
 | designer | criar_arte | Criar ou refazer a arte de um post (imagem) | sim |
+| designer | criar_logo | Criar três opções de logo para cliente que não tem (sempre três; a equipe escolhe uma) | sim |
 | designer | criar_kit_visual | Montar a identidade visual a partir dos arquivos da marca | sim |
 | gerente | planejar_semana | Organizar prioridades e prazos da equipe | não |
 | financeiro | preparar_cobranca | Preparar as cobranças do mês | não |

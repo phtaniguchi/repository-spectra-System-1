@@ -30,7 +30,8 @@ description: Como analisar a identidade existente e criar o kit visual completo 
   Em `hierarquiaCores`: fundos, texto, destaque e combinações proibidas.
 - **Fontes:** 1 ou 2 famílias. Use fontes do **Google Fonts** (o Mac só renderiza essas). Se a marca usa uma fonte
   paga, registre o nome real em `familia` e a substituta do Google em `web`.
-- **Logo:** sem logo nos arquivos, descreva um conceito em `conceitoLogo` (você não desenha símbolo). Com logo,
+- **Logo:** ela tem etapa própria, antes do kit. Cores e fontes partem da `logo_url` quando houver. Sem logo nos
+  arquivos, descreva um conceito em `conceitoLogo` (aqui você não desenha símbolo). Com logo,
   descreva versões, área de proteção e tamanho mínimo observados. Se um arquivo `MARCA` for claramente o logo e o
   `kit_visual` ainda não tiver `logoId`, informe o nome do arquivo em `logo_arquivo`.
 - **Usos incorretos:** de 6 a 10, específicos desta marca.

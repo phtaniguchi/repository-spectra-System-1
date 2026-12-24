@@ -19,7 +19,7 @@ export interface AgentOutput {
   posts?: { titulo: string; data?: string; hora?: string; canal?: string; formato?: string; tema?: string; roteiro?: string; direcao?: string; legenda?: string }[];
   memorias?: { categoria: string; texto: string }[];
   /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
-  artes?: { id: string; nome: string; formato: string; html?: string }[];
+  artes?: { id: string; nome: string; formato: string; html?: string; /** Só nas opções de logo: a ideia por trás. */ conceito?: string }[];
   /** Post de onde veio o pedido de arte. */
   post_id?: string;
   /** Kit visual proposto pelo Designer do Mac (só campos conhecidos, já conferidos no Mac). */
@@ -63,7 +63,7 @@ export async function runAgent(agente_id: string, acao: string, cliente_id: stri
 }
 
 /** O que a equipe escolheu na própria aprovação. */
-export interface Escolhas { promessa?: string; concorrentes?: Concorrente[] }
+export interface Escolhas { promessa?: string; concorrentes?: Concorrente[]; /** Id da opção de logo escolhida. */ logo?: string }
 export const MAX_CONCORRENTES = 3;
 
 /** A promessa e a oferta ficam no cérebro da marca, onde todos os agentes leem. A versão nova pausa a anterior. */
@@ -115,6 +115,18 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
       if (!(await getDoc<Post>("posts", id))) await saveDoc("posts", postDaProposta(a, cid, p), id);
     }
     done.push(`${out.posts.length} post(s) no calendário`);
+  }
+
+  // Logo nova: a equipe escolhe uma das opções aqui; o ok do cliente é registrado na etapa 05 do Onboarding.
+  if (cid && a.tipo === "criar_logo") {
+    const logo = out.artes?.find((x) => x.id === escolhas.logo);
+    if (!logo) throw new Error("Escolha uma das opções de logo.");
+    const patch: Partial<KitVisual> = { logoId: logo.id, logoOrigem: "criada", logoConfirmada: false, ...(logo.conceito ? { conceitoLogo: logo.conceito } : {}) };
+    const [atual] = await listDocs<KitVisual>("kits_visuais", [["clienteId", cid]]);
+    if (atual) await patchDoc<KitVisual>("kits_visuais", atual.id, patch);
+    else await saveDoc<KitVisual>("kits_visuais", { clienteId: cid, ...patch }, `${cid}-kit`);
+    await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: `Logo - ${logo.nome}.png`, tipo: "image/png", pasta: "Marca", assetId: logo.id, em: new Date().toISOString() }, `logo-${a.id}`);
+    done.push("logo salva no Onboarding; falta o ok do cliente");
   }
 
   if (cid && a.tipo === "criar_kit_visual" && out.kit) {
@@ -234,6 +246,7 @@ export const ACOES: Record<string, string> = {
   reescrever_com_feedback: "Reescrever com o ajuste do cliente",
   gerar_sistema_visual: "Propor sistema visual",
   criar_arte: "Criar arte (PNG)",
+  criar_logo: "Escolher a logo",
   criar_kit_visual: "Criar kit visual",
   preparar_pedido: "Preparar pedido de edição",
   sugerir_otimizacao: "Sugerir otimização de campanha",

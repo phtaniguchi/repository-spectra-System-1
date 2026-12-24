@@ -10,7 +10,7 @@ import { EtapaBloqueada, EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Empty, Field, errMsg, useToast } from "@/components/ui";
 import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
-/** Etapa 06 do Onboarding: feriados e datas do nicho que o calendário considera (#datas). */
+/** Etapa 07 do Onboarding: feriados e datas do nicho que o calendário considera (#datas). */
 export default function Dates() {
   const { cliente: c } = useCliente();
   const toast = useToast();
@@ -19,7 +19,7 @@ export default function Dates() {
   const doAno = items.filter((d) => d.ano === ano).sort((a, b) => a.data.localeCompare(b.data));
   const hoje = today(), proximas = items.filter((d) => d.data >= hoje).sort((a, b) => a.data.localeCompare(b.data));
   const doMes = (i: number) => doAno.filter((d) => Number(d.data.slice(5, 7)) === i + 1);
-  const etapa = useEtapaDaTrilha("06");
+  const etapa = useEtapaDaTrilha("07");
   const { ref, aberto, setAberto } = useEtapa("datas", loading || etapa.carregando, etapa.agora, etapa.liberada);
   const [nova, setNova] = useState({ data: "", nome: "", ideia: "" });
   const add = async () => {
@@ -27,11 +27,11 @@ export default function Dates() {
     try { await saveDoc<DataEstrategica>("datas_estrategicas", { clienteId: c.id, ano: Number(nova.data.slice(0, 4)), ...nova }); setNova({ data: "", nome: "", ideia: "" }); recarregar("datas_estrategicas"); toast("Data adicionada."); } catch (e) { toast(errMsg(e)); }
   };
 
-  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="datas" n="06" titulo="Datas estratégicas" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
+  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="datas" n="07" titulo="Datas estratégicas" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
 
   return (
-    <section className="card etapa-on" data-etapa="06" id="datas" ref={ref}>
-      <EtapaTopo icone={CalendarHeart} n="06" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Datas estratégicas"
+    <section className="card etapa-on" data-etapa="07" id="datas" ref={ref}>
+      <EtapaTopo icone={CalendarHeart} n="07" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Datas estratégicas"
         acoes={aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="datas-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}>
         {loading ? "Carregando…" : doAno.length ? `${doAno.length} data(s) salva(s) para ${ano}. O calendário considera as do período.` : `Nenhuma data salva para ${ano}.`}</EtapaTopo>
 
