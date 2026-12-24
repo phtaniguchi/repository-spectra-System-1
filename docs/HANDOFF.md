@@ -198,7 +198,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
        `spectra-publicar-meta` olha a cada minuto e chama a função, com a mesma senha das métricas.
      - A versão revisada fica congelada (`assinatura`); se o post mudar, a publicação é cancelada. A equipe não escreve em
        `meta_envios`: só pelas funções. O mesmo post não vai duas vezes para a mesma conta.
-     - **Prazo de 15 minutos** (migração `20261224080000_v2_prazo_15_minutos.sql`): post programado só sai até 15 minutos depois do
+     - **Prazo de 15 minutos** (migração `20261224170449_v2_prazo_15_minutos.sql`): post programado só sai até 15 minutos depois do
        horário marcado (`meta_envios.limite`). Passou disso, `_envios_vencer` cancela, avisa em Notificações e o post volta a
        "Não programado". "Publicar agora" não tem prazo.
      - Situação `conferir` = a Meta não confirmou se saiu; olhar na conta antes de repetir. Nunca repetir sozinho.
