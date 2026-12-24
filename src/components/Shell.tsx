@@ -11,6 +11,7 @@ import { contarFila } from "@/lib/fila";
 import { useMacs, usePropostas } from "@/lib/especialistas";
 import { usePerguntasDoDiretor } from "@/lib/diretor";
 import DirectorRequest from "./DirectorRequest";
+import PedidosAndamento from "./PedidosAndamento";
 import { Avatar } from "./ui";
 import { SpectraMark, SpectraName } from "./Brand";
 
@@ -172,6 +173,7 @@ export function Shell() {
           <span>Feito para conectar ideias e resultados.</span><span style={{ letterSpacing: ".16em" }}>SPECTRA WORKSPACE</span>
         </footer>
       </div>
+      <PedidosAndamento />
     </div>
   );
 }

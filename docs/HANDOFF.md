@@ -146,6 +146,10 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      O Mac baixa imagens e PDFs para o especialista abrir; vídeo e áudio ele só conhece pelo nome. O Editor ainda **não edita**: prepara o pedido
      e, ao aprovar, material e direção entram em Editor de vídeos (`pedidos_video`). Ligar a edição de verdade no Mac é o próximo passo.
    - Ordem para pôr no ar: migração → `instalar.sh` no Mac → site.
+4d. **Andamento dos pedidos (`src/lib/andamento.ts`, `PedidosAndamento.tsx`):** aviso no canto de todas as telas com os pedidos de quem está
+   usando, lido de `demandas` (Enviado → Em produção → Em Aprovações). Só gira quando algo anda de verdade: Mac desligado, limite da assinatura e agente em
+   pausa aparecem parados, com o motivo. O sinal do Mac só sai no começo da rodada, então `useMacs` também conta como ligado o Mac com trabalho em
+   produção há menos de 45 min.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)

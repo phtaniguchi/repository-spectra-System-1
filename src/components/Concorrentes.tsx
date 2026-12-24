@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ExternalLink, Lightbulb, Plus, RefreshCw, Search, Store, TrendingUp } from "lucide-react";
+import { Check, ExternalLink, Lightbulb, Loader2, Plus, RefreshCw, Search, Store, TrendingUp } from "lucide-react";
 import { patchDoc, recarregar, useDocs } from "@/lib/db";
 import { useAprovacoes } from "@/lib/hooks";
 import { MAX_CONCORRENTES } from "@/lib/agents";
@@ -146,7 +146,7 @@ export default function Concorrentes({ clienteId }: { clienteId: string }) {
         {!andando && !!d?.confirmados?.length && <button className="btn" disabled={busy} onClick={() => pedir("estudar_concorrentes")}><RefreshCw size={16} />{e ? "Atualizar estudo" : "Estudar agora"}</button>}
       </div>
       {confirmar && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 12 }}><span className="grow small"><b>Falta confirmar os concorrentes.</b> O estudo começa depois disso.</span><Link className="btn sm primary" to={`/aprovacoes?cliente=${clienteId}`}>Confirmar em Aprovações</Link></div>}
-      {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}><b>{andando.tipo === "sugerir_concorrentes" ? "Procurando concorrentes" : "Estudando os concorrentes"}</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
+      {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}>{online.length > 0 && andando.status !== "aguardando_cota" && <Loader2 size={16} className="spin" aria-hidden="true" />}<b>{andando.tipo === "sugerir_concorrentes" ? "Procurando concorrentes" : "Estudando os concorrentes"}</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
       {!andando && ultima?.status === "erro" && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>A última pesquisa não deu certo.</b> {ultima.erro} Você pode pedir de novo.</div>}
       {!!d?.confirmados?.length && (igs ? <div className="col" style={{ background: "var(--soft)", borderRadius: 12, padding: 12, gap: 10 }}>
         {d.confirmados.map((c, i) => <div key={c.nome} className="col" style={{ gap: 4 }}><b className="small">{c.nome}</b><CampoInstagram nome={c.nome} valor={igs[i]} onChange={(v) => setIgs(igs.map((x, n) => (n === i ? v : x)))} /></div>)}
