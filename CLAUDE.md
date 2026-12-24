@@ -47,6 +47,7 @@ python3 scripts/teste-crm-encerradas.py                            # CRM: ganhas
 python3 scripts/teste-briefing.py && python3 scripts/teste-etapas.py # briefing, visual e datas como etapas do Onboarding
 python3 scripts/teste-trilha.py                                    # Onboarding em ordem: cada etapa libera a próxima; recolher as concluídas
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
+python3 scripts/teste-central.py                                   # Central criativa: criar, enviar, filtrar, editar, portal, excluir
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
 
