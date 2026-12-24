@@ -6,6 +6,7 @@ import { getDoc, patchDoc, saveDoc, type Doc } from "./db";
 import { sb } from "./supabase";
 import type { AgentOutput } from "./agents";
 import { pedirAoEspecialista } from "./especialistas";
+import { pedirCapa, videoDoReels } from "./capa";
 import { emptyPost, ETAPAS_POST, resumoPortal, type Aprovacao, type Arquivo, type Demanda, type EtapaKey, type Post } from "./types";
 
 type PostProposto = NonNullable<AgentOutput["posts"]>[number];
@@ -55,7 +56,7 @@ function etapasDaEntrega(a: Aprovacao, post: Post, d?: Demanda): EtapaKey[] {
   const out = conteudo(a);
   const pedidas = Array.isArray(d?.entrada?.etapas) ? (d.entrada.etapas as EtapaKey[]) : null;
   let ks: EtapaKey[];
-  if (a.tipo === "criar_arte") ks = ["midia"];
+  if (a.tipo === "criar_arte" || a.tipo === "criar_capa") ks = ["midia"];
   else {
     const p = out.posts![0];
     ks = (["tema", "roteiro", "direcao", "legenda"] as const).filter((k) => p[k]?.trim() && (k !== "tema" || pedidas?.includes("tema")));
@@ -69,6 +70,10 @@ function etapasDaEntrega(a: Aprovacao, post: Post, d?: Demanda): EtapaKey[] {
 
 function comVersao(post: Post, k: EtapaKey, a: Aprovacao, d?: Demanda): Post {
   const out = conteudo(a);
+  if (k === "midia" && a.tipo === "criar_capa") {
+    const x = out.artes![0], m = post.etapas.midia;
+    return { ...post, etapas: { ...post.etapas, midia: { ...m, capa: { id: x.id, nome: `${x.nome}.png`, video: out.capa_de! }, capaId: x.id } } };
+  }
   if (k === "midia") {
     // No ajuste de uma arte, a nova entra no lugar da anterior.
     const antigas = ((d?.entrada?.entrega_anterior as AgentOutput | undefined)?.artes ?? []).map((x) => x.id);
@@ -117,7 +122,9 @@ export function montarFila(aprovs: Aprovacao[], posts: Doc<Post>[], demandas: De
   for (const a of pend) {
     const out = conteudo(a), d = demDe.get(a.id);
     const alvo = out.post_id && a.cliente_id ? porId.get(out.post_id) : undefined;
-    const deUmPost = (a.tipo === "criar_arte" && !!out.artes?.length) || (["escrever_post", "reescrever_com_feedback"].includes(a.tipo) && out.posts?.length === 1);
+    // Capa de um vídeo que já saiu do post: não vale mais, e o banco fecha a entrega sozinho.
+    if (a.tipo === "criar_capa" && alvo && videoDoReels(alvo)?.id !== out.capa_de) continue;
+    const deUmPost = (["criar_arte", "criar_capa"].includes(a.tipo) && !!out.artes?.length) || (["escrever_post", "reescrever_com_feedback"].includes(a.tipo) && out.posts?.length === 1);
     if (alvo && alvo.clienteId === a.cliente_id && deUmPost) {
       const ks = etapasDaEntrega(a, alvo, d);
       if (!ks.length) { outras.push(a); continue; }
@@ -218,6 +225,7 @@ export async function aprovarEtapas(c: Cartao, ks: EtapaKey[], por?: string): Pr
   for (const k of ks) {
     conferir(c, k, post);
     const a = c.etapas[k];
+    if (a?.tipo === "criar_capa" && videoDoReels(novo)?.id !== conteudo(a).capa_de) throw new Error("o vídeo deste Reels mudou; a capa nova chega em seguida");
     if (a && c.postId) novo = comVersao(novo, k, a, c.entregas.find((e) => e.a.id === a.id)?.demanda);
     novo = { ...novo, etapas: { ...novo.etapas, [k]: { ...novo.etapas[k], status: "Aprovado" } } };
   }
@@ -225,23 +233,24 @@ export async function aprovarEtapas(c: Cartao, ks: EtapaKey[], por?: string): Pr
   await patchDoc<Post>("posts", id, { etapas: novo.etapas, status, titulo: novo.titulo });
   const arte = ks.includes("midia") ? c.etapas.midia : null;
   if (arte) for (const x of conteudo(arte).artes ?? [])
-    await saveDoc<Arquivo>("arquivos", { clienteId: c.clienteId, nome: `${x.nome}.png`, tipo: "image/png", pasta: "A usar", assetId: x.id, em: new Date().toISOString() }, `arte-${x.id.replace(/\W/g, "-")}`);
+    await saveDoc<Arquivo>("arquivos", { clienteId: c.clienteId, nome: `${x.nome}.png`, tipo: "image/png", pasta: arte.tipo === "criar_capa" ? "Usados" : "A usar", assetId: x.id, em: new Date().toISOString() }, `arte-${x.id.replace(/\W/g, "-")}`);
   return { postId: id, postAprovado: status === "Aprovado", fechadas: await anotar(c, ks, "aprovado", null, por) };
 }
 
 const temVideo = (p: Post) => p.etapas.midia.itens.some((m) => /^video\//.test(m.tipo ?? "") || /\.(mp4|mov|m4v)$/i.test(m.id));
 
 /** Pede o ajuste de uma etapa. O especialista refaz só ela; devolve quem ficou com o pedido. */
-export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: string): Promise<Resultado & { quem: "redator" | "designer" | "equipe" }> {
+export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: string, /** No Reels com capa: o que precisa mudar. */ alvo: "capa" | "video" = "video"): Promise<Resultado & { quem: "redator" | "designer" | "equipe" }> {
   const { id, post } = await postAtual(c);
   conferir(c, k, post);
   const a = c.etapas[k];
   // Uma versão nova recusada não derruba o que já estava aprovado no post.
-  if (post.etapas[k].status !== "Aprovado") {
+  const temCapa = k === "midia" && !!c.post.etapas.midia.capa && !!videoDoReels(c.post);
+  if (post.etapas[k].status !== "Aprovado" || (temCapa && alvo === "video")) {
     const etapas = { ...post.etapas, [k]: { ...post.etapas[k], status: "Ajuste" } } as Post["etapas"];
     await patchDoc<Post>("posts", id, { etapas, status: resumoPortal({ ...post, etapas }) });
   }
-  const quem = k !== "midia" ? "redator" : temVideo(c.post) ? "equipe" : "designer";
+  const quem = k !== "midia" ? "redator" : temCapa && alvo === "capa" ? "designer" : temVideo(c.post) ? "equipe" : "designer";
   const orig = a ? c.entregas.find((e) => e.a.id === a.id)?.demanda : undefined;
   const e = c.post.etapas, nome = nomeEtapa(k);
   const comum = { cliente_id: c.clienteId, prioridade: "normal" as const, titulo: `Ajuste em ${nome}: ${c.post.titulo || "post"}`.slice(0, 200) };
@@ -250,10 +259,13 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
     instrucoes: `Refaça só a etapa ${nome} deste post, seguindo o ajuste pedido. Devolva as outras etapas exatamente como estão.`,
     entrada: { ...entrada, post_atual: c.post, entrega_anterior: { posts: [{ titulo: c.post.titulo, data: c.post.data, hora: c.post.hora, canal: c.post.canal, formato: c.post.formato,
       tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto }] } } });
-  if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",
+  if (quem === "designer" && temCapa) await pedirCapa({ ...c.post, id }, { texto, anterior: [{ id: e.midia.capa!.id, nome: e.midia.capa!.nome }], demandaAnterior: orig?.id });
+  else if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",
     instrucoes: `Refaça a arte deste post (${c.post.formato}, ${c.post.canal}) seguindo o ajuste pedido.${orig ? ` Pedido original: ${orig.instrucoes}` : ""}`,
     entrada: { ...entrada, ...(c.post.material ? { material: c.post.material } : {}), entrega_anterior: { artes: (a ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
       post: { titulo: c.post.titulo, data: c.post.data, formato: c.post.formato, canal: c.post.canal, tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto } } });
+  // O vídeo vai ser trocado e a capa sai de uma cena dele: esta não chegou a ser avaliada.
+  if (a?.tipo === "criar_capa" && quem === "equipe") return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "substituida", "O vídeo vai ser trocado; a capa não foi avaliada.", por) };
   return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "ajuste", `${nome}: ${texto}`, por) };
 }
 
@@ -274,7 +286,7 @@ export function situacoes(p: Post, id: string | undefined, cartoes: Cartao[], de
   const naFila = cartoes.find((c) => c.postId === id && !!id);
   const fazendo = new Set<EtapaKey>();
   for (const d of demandas) if (id && d.entrada?.post_id === id && ["na_fila", "em_producao", "aguardando_cota"].includes(d.status))
-    for (const k of (d.entrada.etapas as EtapaKey[] | undefined) ?? (d.tipo === "criar_arte" ? ["midia"] : ["revisar_publicacao", "distribuir"].includes(d.tipo) ? [] : ["roteiro", "direcao", "legenda"]) as EtapaKey[]) fazendo.add(k);
+    for (const k of (d.entrada.etapas as EtapaKey[] | undefined) ?? (["criar_arte", "criar_capa"].includes(d.tipo) ? ["midia"] : ["revisar_publicacao", "distribuir"].includes(d.tipo) ? [] : ["roteiro", "direcao", "legenda"]) as EtapaKey[]) fazendo.add(k);
   return Object.fromEntries(ETAPAS_POST.map(({ k }) => {
     const s = p.etapas[k].status;
     return [k, naFila && k in naFila.etapas ? "Em aprovação" : fazendo.has(k) && s !== "Aprovado" ? "Em produção" : s === "Rascunho" ? "A fazer" : s === "Ajuste" ? "Em ajuste" : s];

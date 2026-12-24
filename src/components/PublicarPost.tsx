@@ -7,6 +7,8 @@ import { useMetaConexoes } from "@/lib/meta";
 import { useMacs } from "@/lib/especialistas";
 import { fmtDateTime, fmtHora } from "@/lib/format";
 import { cancelarEnvio, contaRecusa, FORMATO_ENVIO, formatoDoPost, limiteDe, pedirPublicacao, PRAZO_MIN, pendencias, quandoDoPost, repetirEnvio, STATUS_ENVIO, useEnvios, type PublicacaoPedida } from "@/lib/publicar";
+import { situacaoCapa } from "@/lib/capa";
+import { useFila } from "@/lib/hooks";
 import type { Post } from "@/lib/types";
 import { Facebook, Instagram } from "./RedeIcone";
 import { Modal, errMsg, useToast } from "./ui";
@@ -20,8 +22,8 @@ export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendent
   return (
     <div className="pub">
       <div className="pub-midias">{p.midias.map((m, i) => m.tipo.startsWith("video/")
-        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" aria-label={`Vídeo ${i + 1}`} />
-        : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" /></a>)}</div>
+        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" poster={p.capa_id ? blobUrl(p.capa_id) : undefined} aria-label={`Vídeo ${i + 1}`} />
+        : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" /></a>)}{p.capa_id && <a href={blobUrl(p.capa_id)} target="_blank" rel="noreferrer" title="Abrir a capa em tamanho real"><img src={blobUrl(p.capa_id)} alt="Capa do Reels" loading="lazy" /></a>}</div>
       <div className="pub-info">
         <div className="pub-quando"><small>{!p.quando ? "Sem horário marcado" : !pendente ? "Horário pedido" : passou ? `O horário pedido já passou (${fmtDateTime(p.quando)})` : "Vai ao ar em"}</small><b>{pendente && venceu ? "Não sai mais" : pendente && passou ? "Assim que você aprovar" : p.quando ? fmtDateTime(p.quando) : "Logo após a aprovação"}</b></div>
         <div className="row" style={{ gap: 6 }}><span className="pill violet">{FORMATO_ENVIO[p.formato]}{p.midias.length > 1 ? ` · ${p.midias.length} mídias` : ""}</span>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}</div>
@@ -47,7 +49,9 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
   const futuro = !!alvo && alvo.getTime() > Date.now() + 60_000;
   const [modo, setModo] = useState<"horario" | "ja">(modoInicial ?? (futuro ? "horario" : "ja"));
   const [busy, setBusy] = useState(false);
-  const falta = pendencias(post);
+  const { cartoes, demandas } = useFila(post.clienteId);
+  const capa = situacaoCapa(post, id, cartoes, demandas).s;
+  const falta = [...pendencias(post), ...(capa === "fazendo" ? ["Esperar a capa do Reels, ou escolher seguir sem ela na etapa Mídia"] : capa === "esperando" ? ["Aprovar: capa do Reels"] : [])];
   const ativos = envios.filter((e) => e.status !== "cancelado");
   const venceu = !ativos.length && envios[0]?.vencido_em ? envios[0] : null; // o último pedido perdeu o prazo
   const apertado = modo === "horario" && futuro && alvo!.getTime() < Date.now() + PRAZO_MIN * 60_000;
@@ -93,6 +97,7 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
 
       {!!falta.length && <div className="small col" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Antes de publicar</b>{falta.map((f) => <span key={f}>• {f}</span>)}{falta.some((f) => f.startsWith("Aprovar")) && <Link to={`/aprovacoes?post=${id}`}>As etapas são aprovadas na aba Aprovações</Link>}</div>}
 
+      {capa === "pronta" && <div className="row nowrap small"><a href={blobUrl(post.etapas.midia.capa!.id)} target="_blank" rel="noreferrer" title="Abrir a capa em tamanho real"><img src={blobUrl(post.etapas.midia.capa!.id)} alt="Capa do Reels" style={{ width: 54, borderRadius: 8, display: "block" }} /></a><span>O vídeo sai com esta capa.</span></div>}
       <div className="field">Contas
         {carregando ? <span className="small muted">Carregando…</span> : contas.length ? contas.map((c) => { const m = motivo(c.id); return (
           <label key={c.id} className="row small"><input type="checkbox" disabled={!!m} checked={marcada(c.id, c.rede)} onChange={() => alternar(c.id)} /><Icone rede={c.rede} />{c.usuario ? `@${c.usuario}` : c.nome}{m && <span className="muted">({m})</span>}</label>); })

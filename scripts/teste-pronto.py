@@ -33,11 +33,11 @@ with sync_playwright() as p:
     n=len(CHAMADAS); d.get_by_role("button",name="Salvar conteúdo").click(); pg.wait_for_timeout(600); s=[c for u,c in CHAMADAS[n:] if c and "/posts" in u][-1]; assert "nova.png" not in s,s
     # vídeo editado de 60 MB sobe em pedaços e entra na mídia
     arq="/tmp/reel editado.mp4"; open(arq,"wb").write(b"0"*(60*1024*1024)); d=abrir("s2"); n=len(CHAMADAS)
-    pronto(d).locator("input[type=file]").set_input_files(arq); pg.wait_for_timeout(5000)
+    pronto(d).locator("input[type=file][multiple]").set_input_files(arq); pg.wait_for_timeout(5000)
     m=[json.loads(c) for u,c in CHAMADAS[n:] if c and "merge_doc" in u][-1]; it=m["p_patch"]["etapas"]["midia"]["itens"]; assert m["p_id"]=="s2" and it[0]["id"]=="r2-"+VID and it[0]["tipo"]=="video/mp4",m
     a=[json.loads(c) for u,c in CHAMADAS[n:] if c and "/rest/v1/arquivos" in u][-1]["data"]; assert a["pasta"]=="Usados" and a["postId"] is None,a
     reel["data"]["etapas"]["midia"]["itens"]=it; d=abrir("s2"); assert d.locator(".previa video").get_attribute("src")=="/api/videos/"+VID; pg.screenshot(path="/tmp/shots/pronto-reel.png")
-    grande="/tmp/grande.mp4"; f=open(grande,"wb"); f.truncate(301*1024*1024); f.close(); n=len(CHAMADAS); pronto(d).locator("input[type=file]").set_input_files(grande); pg.wait_for_timeout(500); assert "passa de 300 MB" in pg.inner_text("body")
+    grande="/tmp/grande.mp4"; f=open(grande,"wb"); f.truncate(301*1024*1024); f.close(); n=len(CHAMADAS); pronto(d).locator("input[type=file][multiple]").set_input_files(grande); pg.wait_for_timeout(500); assert "passa de 300 MB" in pg.inner_text("body")
     # aprovado: o bruto fica só em Arquivos, na pasta com o nome e a data
     d=abrir("s3"); t=d.inner_text(); assert "Material bruto" not in t and "2 arquivos" in t; d.get_by_role("link",name="Post aprovado · 30/01/2027").click(); pg.wait_for_timeout(900)
     assert pg.locator(".aq-card").count()==2; pastas=pg.get_by_role("region",name="Pastas dos posts"); assert "Post aprovado" not in pg.get_by_role("group",name="Pastas",exact=True).inner_text(); assert pastas.get_by_role("button",name="Excluir a pasta Post aprovado · 30/01/2027").count()==0; pg.screenshot(path="/tmp/shots/pronto-pasta.png")

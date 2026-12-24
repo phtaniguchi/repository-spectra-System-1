@@ -115,6 +115,16 @@ async function igAchar(e: Envio, token: string) {
 }
 
 // ---------- Facebook ----------
+/** O Facebook recebe a capa à parte, depois do vídeo. O post já saiu: se ele recusar a capa, fica só o aviso no registro. */
+async function capaNoFacebook(video: string, capa: string, token: string) {
+  try {
+    const img = await fetch(midia(capa), { signal: AbortSignal.timeout(20_000) });
+    if (!img.ok) throw new Error(`capa ${img.status}`);
+    const corpo = new FormData();
+    corpo.set("access_token", token); corpo.set("is_preferred", "true"); corpo.set("source", await img.blob(), "capa.jpg");
+    await chamar(`${GRAPH}/${video}/thumbnails`, { method: "POST", body: corpo });
+  } catch (err) { console.error(`capa no Facebook (${video}): ${(err as Error).message}`); }
+}
 async function facebook(e: Envio, token: string) {
   // O Facebook não diz se uma ordem repetida já valeu: se a anterior ficou sem resposta, uma pessoa confere.
   if (e.publicar_em) throw new Conferir();
@@ -136,6 +146,7 @@ async function facebook(e: Envio, token: string) {
     await gravar(e.id, { publicar_em: new Date().toISOString() });
     e.publicar_em = new Date().toISOString();
     await enviar(`${e.conta_id}/video_reels`, { upload_phase: "finish", video_id: p.video!, video_state: "PUBLISHED", description: e.legenda }, token);
+    if (e.capa_id) await capaNoFacebook(p.video!, e.capa_id, token);
     return { midia_id: p.video!, link: `https://www.facebook.com/reel/${p.video}` };
   }
   // Uma ou várias imagens: sobem escondidas e só aparecem quando o post é criado.

@@ -24,7 +24,7 @@ import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
 const TIPO: Record<string, [LucideIcon, string]> = {
   revisar_publicacao: [Send, "ar"], sugerir_concorrentes: [Radar, "pesquisa"], estudar_concorrentes: [Radar, "pesquisa"], gerar_analise: [Compass, "pesquisa"],
   gerar_briefing: [NotebookPen, "briefing"], buscar_datas: [CalendarRange, "datas"], gerar_calendario: [CalendarDays, "datas"], planejar_semana: [CalendarDays, "datas"],
-  gerar_sistema_visual: [Palette, "marca"], criar_kit_visual: [Palette, "marca"], criar_logo: [Star, "marca"], criar_arte: [Palette, "marca"], preparar_pedido: [Clapperboard, "marca"],
+  gerar_sistema_visual: [Palette, "marca"], criar_kit_visual: [Palette, "marca"], criar_logo: [Star, "marca"], criar_arte: [Palette, "marca"], criar_capa: [Palette, "marca"], preparar_pedido: [Clapperboard, "marca"],
   escrever_post: [PenLine, "posts"], reescrever_com_feedback: [PenLine, "posts"], responder_cliente: [MessageCircle, "posts"],
   relatorio_semanal: [BarChart3, "datas"], analisar_resultados: [BarChart3, "datas"], extrair_memoria: [Brain, "briefing"], registrar_observacao: [Brain, "briefing"],
 };

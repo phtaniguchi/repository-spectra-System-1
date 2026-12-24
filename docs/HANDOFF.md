@@ -150,6 +150,14 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    usando, lido de `demandas` (Enviado → Em produção → Em Aprovações). Só gira quando algo anda de verdade: Mac desligado, limite da assinatura e agente em
    pausa aparecem parados, com o motivo. O sinal do Mac só sai no começo da rodada, então `useMacs` também conta como ligado o Mac com trabalho em
    produção há menos de 45 min.
+4e. **Capa do Reels (`criar_capa`, verificador 1.16.0, migração `20261224190000_v2_capa_do_reels.sql`, `src/lib/capa.ts`):** quando o vídeo editado entra
+   num Reels do feed, o gatilho `diretor_passa_capa` pede a capa ao Designer. O Mac tira 8 quadros com o ffmpeg do editor de vídeo e a capa usa um deles
+   (`{{quadro-N}}`), logo e frase curta. Ela chega em Aprovações na etapa Mídia, junto do vídeo, e fica em `etapas.midia.capa` (`capaId` = o mesmo id).
+   - Trocar o vídeo descarta a capa e pede outra. Com a capa a caminho, o Reels não é publicado nem aprovado pelo cliente; "Seguir sem capa" libera.
+   - Posts que já tinham vídeo antes da migração não ganham capa sozinhos: botão "Criar capa" no post.
+   - Logo com fundo sólido não vai sobre a cena: a capa usa o @ até o kit ter um logo transparente.
+   - Instagram: `cover_url`. Facebook: miniatura enviada depois do vídeo, **ainda não comprovada num post real**; se falhar, o post sai sem ela.
+   - Ordem para pôr no ar: `instalar.sh` no Mac → migração → função `meta-publicar` → site.
 5. Preparar migração para API.
 
 ## 4. O que falta para a plataforma ficar 100% usável (prioridade)

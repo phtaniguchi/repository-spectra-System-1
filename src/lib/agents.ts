@@ -19,6 +19,7 @@ export interface AgentOutput {
   posts?: { titulo: string; data?: string; hora?: string; canal?: string; formato?: string; tema?: string; roteiro?: string; direcao?: string; legenda?: string }[];
   memorias?: { categoria: string; texto: string }[];
   /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
+  /** Só na capa de Reels: o vídeo de onde ela saiu. */ capa_de?: string;
   artes?: { id: string; nome: string; formato: string; html?: string; /** Só nas opções de logo: a ideia por trás. */ conceito?: string }[];
   /** Post de onde veio o pedido de arte. */
   post_id?: string;
@@ -246,6 +247,7 @@ export const ACOES: Record<string, string> = {
   reescrever_com_feedback: "Reescrever com o ajuste do cliente",
   gerar_sistema_visual: "Propor sistema visual",
   criar_arte: "Criar arte (PNG)",
+  criar_capa: "Criar capa de Reels",
   criar_logo: "Escolher a logo",
   estruturar_perfil: "Montar o perfil do Instagram",
   criar_kit_visual: "Criar kit visual",
