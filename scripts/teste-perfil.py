@@ -28,7 +28,7 @@ with sync_playwright() as p:
     assert "está sendo montado" in s.inner_text() and s.get_by_role("button",name="Montar o perfil").count()==0
     # chega pronto, direto na etapa: nada em Aprovações nem no calendário
     n=len(TAB["posts"]); d["status"]="entregue"; TAB["analises"].append(D("c1-perfil",perfil=True,atual=perfil("Café especial\nAberto às 6h"),anterior=perfil("Bio antiga")))
-    ir(); assert "9 de 9 etapas" in pg.inner_text("main") and pg.locator("#perfil-campos").count()==0
+    ir(); assert "9 de 9 etapas" in pg.inner_text("main") and s.locator(".ig-feed li").count()==6
     ir("/clientes/c1#perfil"); assert s.locator(".ig-feed li").count()==6 and s.locator(".ig-destaques li").count()==4 and "Aberto às 6h" in s.locator(".ig-bio").inner_text()
     assert "logo.png" in s.locator(".ig-foto img").get_attribute("src") and "Falta o CRM" in s.inner_text() and "fictícios" in s.inner_text() and "fotos de banco" in s.inner_text()
     assert len(TAB["posts"])==n and not TAB["aprovacoes"]; pg.screenshot(path="/tmp/shots/perfil-pronto.png",full_page=True)

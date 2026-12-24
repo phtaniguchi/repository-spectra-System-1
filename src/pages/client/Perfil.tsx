@@ -43,7 +43,8 @@ export default function Perfil() {
   const { online, prontos } = useMacs();
   const doc = docs.find((d) => d.perfil), p = doc?.atual, kit = kits[0];
   const etapa = useEtapaDaTrilha("09");
-  const { ref, aberto, setAberto } = useEtapa("perfil", l1 || l2 || etapa.carregando, etapa.agora, etapa.liberada);
+  // Abre sempre: aqui o que importa é o resultado, e recolhido parecia que o perfil não tinha chegado.
+  const { ref, aberto, setAberto } = useEtapa("perfil", l1 || l2 || etapa.carregando, true, etapa.liberada);
   const [busy, setBusy] = useState(false);
   const [direcao, setDirecao] = useState("");
   const [ajuste, setAjuste] = useState("");
