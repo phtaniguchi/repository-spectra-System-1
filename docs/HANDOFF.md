@@ -191,13 +191,16 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      mas a **lista de posts da página** pede a permissão `pages_read_user_content` (incluir no pedido de análise
      à Meta). Até lá a tela mostra "posts ainda não liberados pela Meta" e o resto segue normal.
    - **Parte 3 (publicar) ligada em 21/12/2026** (migração `20261221223413_v2_publicar_meta.sql`,
-     função `meta-publicar` com `verify_jwt` desligado, verificador 1.6.0). **Falta o primeiro envio real**: teste no Instagram
-     da Spectra, só com o post final confirmado pelo Pedro. Até lá, o envio à Meta foi testado apenas com a Meta simulada.
+     função `meta-publicar` com `verify_jwt` desligado, verificador 1.6.0). Primeiro envio real em 21/12/2026,
+     no Instagram da Spectra (post de teste, já apagado). Falta comprovar que o público vê o que sai por aqui.
      - Caminho: post com as 5 etapas aprovadas → botão "Publicar nas redes" ou o menu do post ("Programação automática" / "Publicar agora") (`publicacao_pedir`) → o Revisor (`qa`, no Mac)
        confere a legenda e as imagens finais → fila de aprovação ("Aprovar e publicar") → `meta_envios` agendado → o cron
        `spectra-publicar-meta` olha a cada minuto e chama a função, com a mesma senha das métricas.
      - A versão revisada fica congelada (`assinatura`); se o post mudar, a publicação é cancelada. A equipe não escreve em
        `meta_envios`: só pelas funções. O mesmo post não vai duas vezes para a mesma conta.
+     - **Prazo de 15 minutos** (migração `20261224080000_v2_prazo_15_minutos.sql`): post programado só sai até 15 minutos depois do
+       horário marcado (`meta_envios.limite`). Passou disso, `_envios_vencer` cancela, avisa em Notificações e o post volta a
+       "Não programado". "Publicar agora" não tem prazo.
      - Situação `conferir` = a Meta não confirmou se saiu; olhar na conta antes de repetir. Nunca repetir sozinho.
      - Formatos: imagem, carrossel (até 10), Reels e story (só Instagram). O portal converte as imagens para JPEG (exigência do Instagram).
      - App em modo de desenvolvimento: segundo a Meta, posts criados assim podem aparecer só para quem tem papel no app.

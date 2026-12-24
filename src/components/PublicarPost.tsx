@@ -5,8 +5,8 @@ import { patchDoc, recarregar } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useMetaConexoes } from "@/lib/meta";
 import { useMacs } from "@/lib/especialistas";
-import { fmtDateTime } from "@/lib/format";
-import { cancelarEnvio, contaRecusa, FORMATO_ENVIO, formatoDoPost, pedirPublicacao, pendencias, quandoDoPost, repetirEnvio, STATUS_ENVIO, useEnvios, type PublicacaoPedida } from "@/lib/publicar";
+import { fmtDateTime, fmtHora } from "@/lib/format";
+import { cancelarEnvio, contaRecusa, FORMATO_ENVIO, formatoDoPost, limiteDe, pedirPublicacao, PRAZO_MIN, pendencias, quandoDoPost, repetirEnvio, STATUS_ENVIO, useEnvios, type PublicacaoPedida } from "@/lib/publicar";
 import type { Post } from "@/lib/types";
 import { Facebook, Instagram } from "./RedeIcone";
 import { Modal, errMsg, useToast } from "./ui";
@@ -16,16 +16,17 @@ const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook s
 /** O que vai ao ar, exatamente como o Revisor viu. Usado na fila de aprovação. */
 export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendente: boolean }) {
   const passou = !p.quando || new Date(p.quando) <= new Date();
+  const venceu = !!p.quando && limiteDe(p.quando) < new Date(); // programado: só sai até 15 minutos depois
   return (
     <div className="pub">
       <div className="pub-midias">{p.midias.map((m, i) => m.tipo.startsWith("video/")
         ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" aria-label={`Vídeo ${i + 1}`} />
         : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" /></a>)}</div>
       <div className="pub-info">
-        <div className="pub-quando"><small>{!p.quando ? "Sem horário marcado" : !pendente ? "Horário pedido" : passou ? `O horário pedido já passou (${fmtDateTime(p.quando)})` : "Vai ao ar em"}</small><b>{pendente && passou ? "Assim que você aprovar" : p.quando ? fmtDateTime(p.quando) : "Logo após a aprovação"}</b></div>
+        <div className="pub-quando"><small>{!p.quando ? "Sem horário marcado" : !pendente ? "Horário pedido" : passou ? `O horário pedido já passou (${fmtDateTime(p.quando)})` : "Vai ao ar em"}</small><b>{pendente && venceu ? "Não sai mais" : pendente && passou ? "Assim que você aprovar" : p.quando ? fmtDateTime(p.quando) : "Logo após a aprovação"}</b></div>
         <div className="row" style={{ gap: 6 }}><span className="pill violet">{FORMATO_ENVIO[p.formato]}{p.midias.length > 1 ? ` · ${p.midias.length} mídias` : ""}</span>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}</div>
         {p.legenda && <div className="pub-legenda"><small>Legenda</small>{p.legenda}</div>}
-        {pendente && <p className="pub-aviso">{passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}.`}</p>}
+        {pendente && <p className="pub-aviso">{venceu ? `Passou de ${PRAZO_MIN} minutos do horário marcado. Escolha outro horário no post.` : p.quando && passou ? `Ao aprovar, o post vai ao ar em cerca de 1 minuto. Só dá tempo até ${fmtHora(limiteDe(p.quando))}.` : passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}. Aprove até ${fmtHora(limiteDe(p.quando!))}, senão ele não sai.`}</p>}
       </div>
     </div>
   );
@@ -48,6 +49,8 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
   const [busy, setBusy] = useState(false);
   const falta = pendencias(post);
   const ativos = envios.filter((e) => e.status !== "cancelado");
+  const venceu = !ativos.length && envios[0]?.vencido_em ? envios[0] : null; // o último pedido perdeu o prazo
+  const apertado = modo === "horario" && futuro && alvo!.getTime() < Date.now() + PRAZO_MIN * 60_000;
   const contas = conexoes.filter((c) => c.status !== "desconectada");
   const motivo = (cid: string) => { const c = contas.find((x) => x.id === cid)!; return ativos.some((e) => e.conexao_id === cid) ? "já tem publicação deste post" : contaRecusa(c, post); };
   const redesDoPost = post.redes.map((r) => r.toLowerCase());
@@ -73,6 +76,7 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
     <Modal eyebrow={`${FORMATO_ENVIO[formatoDoPost(post)]} · ${post.canal}`.toUpperCase()} title="Publicar nas redes." onClose={onClose}
       footer={<><span className="grow" /><button className="btn" onClick={onClose}>Fechar</button>
         <button className="btn primary" disabled={busy || loading || !!falta.length || !escolhidas.length || (modo === "horario" && !futuro)} onClick={pedir}>{busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}{busy ? "Preparando as mídias…" : "Enviar para revisão"}</button></>}>
+      {venceu && <div className="small col" role="status" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10, gap: 4 }}><b className="row"><AlertTriangle size={14} />Este post não saiu</b><span>{venceu.erro}</span></div>}
       {!!ativos.length && <section className="col" aria-label="Publicações deste post">
         <b>Publicações deste post</b>
         {ativos.map((e) => { const [n, cor] = STATUS_ENVIO[e.status]; return (
@@ -81,7 +85,7 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
             <div className="row small muted"><span className="grow">{e.publicado_em ? `Saiu em ${fmtDateTime(e.publicado_em)}` : e.quando ? `Para ${fmtDateTime(e.quando)}` : "Sai assim que for aprovada"}</span>
               {e.status === "aguardando_aprovacao" && <Link className="btn sm" to="/aprovacoes">Abrir a fila</Link>}
               {e.link && <a className="btn sm" href={e.link} target="_blank" rel="noreferrer"><ExternalLink size={14} />Ver o post</a>}
-              {e.status === "erro" && <button className="btn sm" onClick={() => fazer(repetirEnvio, e.id, "Vou tentar de novo.")}>Tentar de novo</button>}
+              {e.status === "erro" && !(e.limite && new Date(e.limite) < new Date()) && <button className="btn sm" onClick={() => fazer(repetirEnvio, e.id, "Vou tentar de novo.")}>Tentar de novo</button>}
               {["em_revisao", "aguardando_aprovacao", "agendado", "erro"].includes(e.status) && <button className="btn sm danger" onClick={() => fazer(cancelarEnvio, e.id, "Publicação cancelada.")}>Cancelar</button>}</div>
             {e.erro && <span className="small" style={{ color: "var(--danger)" }}>{e.erro}</span>}
           </div>); })}
@@ -102,6 +106,7 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
           <input className="in" type="time" style={{ width: 130 }} aria-label="Horário da publicação" value={hora} onChange={(e) => setHora(e.target.value)} />
           <span className="small muted">horário de Brasília</span>
           {!futuro && <span className="small" style={{ color: "var(--amber-ink)", fontWeight: 600 }}>{alvo ? "Este horário já passou. Escolha outro para programar." : "Escolha o dia e o horário."}</span>}</div>}
+        {modo === "horario" && futuro && <span className="small" style={{ fontWeight: 400, ...(apertado ? { color: "var(--amber-ink)" } : {}) }}>{apertado ? "Falta pouco: o Revisor leva alguns minutos e depois você ainda precisa aprovar. " : ""}O post só sai até {fmtHora(limiteDe(alvo!))}, {PRAZO_MIN} minutos depois do horário. Se a aprovação não chegar a tempo, ele não sai e você escolhe outro horário.</span>}
         {!modoInicial ? <label className="row small"><input type="radio" name="quando" checked={modo === "ja"} onChange={() => setModo("ja")} />Publicar agora, assim que você aprovar na fila</label>
           : modo === "ja" && <span className="small" style={{ fontWeight: 400 }}>Publicar agora, assim que você aprovar na fila.</span>}
       </div>
