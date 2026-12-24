@@ -16,6 +16,7 @@ export const fmtDay = (d?: string) => { if (!d) return "Sem data"; const x = par
 export const fmtMonth = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${MESES[m - 1]} de ${y}`; };
 export const fmtLongToday = () => new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 export const fmtDateTime = (iso?: string | null) => iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "";
+export const fmtHora = (d: Date | string) => new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 export const fmtBRL = (v?: number | "" | null) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v) || 0);
 export const fmtUSD = (v?: number | null) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(v) || 0);
 export const fmtNum = (v: number) => new Intl.NumberFormat("pt-BR").format(v);

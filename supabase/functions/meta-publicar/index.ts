@@ -24,13 +24,14 @@ const LIMITE_PREPARO_MS = 30 * 60_000; // vídeo que a Meta não processa em 30 
 interface Midia { id: string; tipo: string }
 interface Preparo { container?: string; filhos?: string[]; fotos?: string[]; video?: string; enviado?: boolean; desde?: string }
 interface Envio { id: string; cliente_id: string; conexao_id: string; conta_id: string; conta?: string; rede: "instagram" | "facebook"; formato: "imagem" | "carrossel" | "reels" | "story";
-  legenda: string; midias: Midia[]; capa_id?: string | null; tentativas: number; preparo: Preparo; publicar_em: string | null }
+  legenda: string; midias: Midia[]; capa_id?: string | null; tentativas: number; preparo: Preparo; publicar_em: string | null; limite?: string | null }
 
 class ErroMeta extends Error {
   constructor(msg: string, public codigo?: number, public passageiro = false) { super(msg); }
 }
 class Aguardar extends Error {}   // a Meta ainda está processando
 class Conferir extends Error {}   // pode ter saído; uma pessoa precisa olhar
+class Venceu extends Error {}     // passou de 15 minutos do horário marcado
 
 async function chamar(url: string, init: RequestInit) {
   let r: Response;
@@ -51,6 +52,12 @@ const gravar = async (id: string, patch: Record<string, unknown>) => {
   const { error } = await db.from("meta_envios").update({ ...patch, atualizado_em: new Date().toISOString() }).eq("id", id);
   if (error) throw new Error(`banco: ${error.message}`);
 };
+
+/** Última conferência antes da ordem final: post programado só sai até 15 minutos depois do horário (limite). */
+function noPrazo(e: Envio) {
+  if (!e.limite || Date.now() <= Date.parse(e.limite)) return;
+  throw e.publicar_em ? new Conferir() : new Venceu();
+}
 
 const ehVideo = (m: Midia) => m.tipo.startsWith("video/");
 
@@ -91,6 +98,7 @@ async function instagram(e: Envio, token: string) {
   const situacao = await igPronto(p.container!, token);
   if (situacao === "PUBLISHED") return await igAchar(e, token);   // a ordem anterior deu certo, só não vimos a resposta
   if (e.publicar_em && Date.now() - Date.parse(e.publicar_em) < 4 * 60_000) throw new Aguardar(); // a ordem anterior pode estar a caminho
+  noPrazo(e);
   await gravar(e.id, { publicar_em: new Date().toISOString() });
   e.publicar_em = new Date().toISOString();
   const r = await enviar(`${e.conta_id}/media_publish`, { creation_id: p.container! }, token);
@@ -124,6 +132,7 @@ async function facebook(e: Envio, token: string) {
     if (s?.video_status === "error" || s?.video_status === "expired" || s?.uploading_phase?.error || s?.processing_phase?.error)
       throw new ErroMeta(`o Facebook recusou o vídeo (${s?.processing_phase?.error?.message ?? s?.uploading_phase?.error?.message ?? s?.video_status})`);
     if (!/^complete/.test(s?.uploading_phase?.status ?? "")) throw new Aguardar();
+    noPrazo(e);
     await gravar(e.id, { publicar_em: new Date().toISOString() });
     e.publicar_em = new Date().toISOString();
     await enviar(`${e.conta_id}/video_reels`, { upload_phase: "finish", video_id: p.video!, video_state: "PUBLISHED", description: e.legenda }, token);
@@ -137,6 +146,7 @@ async function facebook(e: Envio, token: string) {
   }
   const corpo: Record<string, string> = { message: e.legenda };
   p.fotos.forEach((id, i) => { corpo[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
+  noPrazo(e);
   await gravar(e.id, { publicar_em: new Date().toISOString() });
   e.publicar_em = new Date().toISOString();
   const r = await enviar(`${e.conta_id}/feed`, corpo, token);
@@ -168,6 +178,11 @@ async function publicar(e: Envio) {
       return { id: e.id, conferir: true };
     };
     if (err instanceof Conferir) return await conferir();
+    if (err instanceof Venceu) {
+      await gravar(e.id, { status: "agendado", preparo: e.preparo });
+      const { error } = await db.rpc("_envios_vencer"); // cancela e avisa a equipe; se falhar, o relógio faz no próximo minuto
+      return { id: e.id, venceu: true, ...(error ? { erro: error.message } : {}) };
+    }
     if (err instanceof Aguardar) {
       if (Date.now() - Date.parse(e.preparo.desde!) < LIMITE_PREPARO_MS) {
         await gravar(e.id, { status: "processando", preparo: e.preparo, proxima_em: daqui(1) });

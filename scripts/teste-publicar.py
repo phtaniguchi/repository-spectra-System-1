@@ -36,10 +36,14 @@ with sync_playwright() as p:
     d=menu("Publicar agora"); assert "Publicar agora, assim que você aprovar na fila" in d.inner_text() and d.locator("input[type=radio]").count()==0; CHAMADAS.clear(); d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
     c=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_quando"] is None, c
     pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.wait_for_timeout(900); pg.screenshot(path="/tmp/shots/publicar-post.png"); x["data"]=_amanha
+    # prazo de 15 minutos: a janela diz até quando pode sair, e avisa quando o último pedido perdeu o horário
+    d=menu("Programação automática"); d.get_by_label("Dia da publicação").fill(_amanha); d.get_by_label("Horário da publicação").fill("18:30"); assert "só sai até 18:45" in d.inner_text(), d.inner_text()
+    TAB["meta_envios"].append({**TAB["meta_envios"][0],"id":"env","grupo":"gv","post_id":"p2","status":"cancelado","link":None,"publicado_em":None,"vencido_em":agora,"limite":agora,"erro":"Passou de 15 minutos do horário marcado e o post não saiu. Escolha outro horário."})
+    d=menu("Programação automática"); assert "Este post não saiu" in d.inner_text(); d.get_by_label("Horário da publicação").fill("18:30"); d.screenshot(path="/tmp/shots/publicar-prazo.png"); TAB["meta_envios"].pop()
     # já publicado / com erro
     d=abrir("p3"); t=d.inner_text(); assert "Ver o post" in t and "Tentar de novo" in t; assert d.get_by_role("button", name="Enviar para revisão").is_disabled(); pg.screenshot(path="/tmp/shots/publicar-situacao.png")
     # fila de aprovação
-    pg.goto(BASE+"/aprovacoes"); a=pg.locator("article", has_text="Publicar: Post pronto"); a.wait_for(); assert "Ao aprovar, o post fica agendado" in a.inner_text() and "Pedir ajuste" not in a.inner_text()
+    pg.goto(BASE+"/aprovacoes"); a=pg.locator("article", has_text="Publicar: Post pronto"); a.wait_for(); assert "Ao aprovar, o post fica agendado" in a.inner_text() and "Aprove até 10:15" in a.inner_text() and "Pedir ajuste" not in a.inner_text()
     a.screenshot(path="/tmp/shots/publicar-fila.png"); CHAMADAS.clear(); a.get_by_role("button", name="Aprovar e publicar").click(); pg.wait_for_timeout(800)
     assert any("/aprovacoes" in u and '"aprovado"' in (c or "") for u,c in CHAMADAS), CHAMADAS
     print("ERRS", errs); assert not errs; print("Publicar nas redes: tudo certo"); b.close()
