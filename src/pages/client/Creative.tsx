@@ -1,24 +1,61 @@
-import { useState } from "react";
-import { FileText, Image, Lightbulb, Link2, Presentation, Trash2, Upload, LayoutGrid } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, FileText, LayoutGrid, Lightbulb, Link2, Paperclip, Plus, Presentation, Search, Trash2, Upload } from "lucide-react";
 import { deleteDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDateTime, plural } from "@/lib/format";
 import type { Doc, ItemCriativo } from "@/lib/types";
 import { Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
+/** A cor de cada tipo vem de `data-tipo` no app.css. */
 const TIPOS = [
-  { k: "Ideia", ic: Lightbulb }, { k: "Referência", ic: Link2 }, { k: "Documento", ic: FileText },
-  { k: "Moodboard", ic: LayoutGrid }, { k: "Mural", ic: Presentation }, { k: "Upload", ic: Upload },
+  { k: "Ideia", ic: Lightbulb, d: "Um pensamento solto" }, { k: "Referência", ic: Link2, d: "Algo que inspira" }, { k: "Documento", ic: FileText, d: "Texto ou link de apoio" },
+  { k: "Moodboard", ic: LayoutGrid, d: "Clima e estética" }, { k: "Mural", ic: Presentation, d: "Quadro de conexões" }, { k: "Upload", ic: Upload, d: "Arquivo do aparelho" },
 ] as const;
+const icone = (k?: string) => TIPOS.find((t) => t.k === k)?.ic ?? Lightbulb;
+const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+
+/** Quantas colunas cabem no mural. Os cartões têm alturas diferentes e se encaixam, mantendo a ordem da esquerda para a direita. */
+function useColunas() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [n, setN] = useState(3);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(([e]) => setN(Math.max(1, Math.floor((e.contentRect.width + 14) / 314))));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, n };
+}
+
+/** Um item do mural: imagem ou arquivo no topo, a ideia no meio e a liberação para o portal no pé. */
+function Cartao({ i, onOpen }: { i: Doc<ItemCriativo>; onOpen: () => void }) {
+  const Ic = icone(i.tipo), arq = i.arquivos?.[0], imagem = !!arq && /image/.test(arq.tipo ?? "");
+  return (
+    <article className="mu-card" data-tipo={i.tipo}>
+      {arq && imagem && <a className="mu-img" href={blobUrl(arq.id)} target="_blank" rel="noreferrer" aria-label={`Abrir a imagem de ${i.titulo}`}><img src={blobUrl(arq.id)} alt="" loading="lazy" /></a>}
+      <div className="mu-corpo">
+        <header><span className="mu-tipo"><Ic size={14} aria-hidden="true" />{i.tipo}</span>{i.usadoEmPost && <span className="mu-usada">Usada em post</span>}
+          <button className="cerebro-lixo" aria-label={`Excluir ${i.titulo}`} title="Excluir" onClick={() => deleteDoc("criativo", i.id)}><Trash2 size={15} /></button></header>
+        <button className="mu-abrir" onClick={onOpen}><b>{i.titulo}</b>{i.texto && <span>{i.texto}</span>}</button>
+        {arq && !imagem && <a className="mu-link" href={blobUrl(arq.id)} target="_blank" rel="noreferrer"><Paperclip size={15} aria-hidden="true" /><span>{arq.nome}</span><ArrowUpRight size={15} aria-hidden="true" /></a>}
+        {i.url && <a className="mu-link" href={i.url} title={i.url} target="_blank" rel="noreferrer"><Link2 size={15} aria-hidden="true" /><span>{site(i.url)}</span><ArrowUpRight size={15} aria-hidden="true" /></a>}
+        {!!i.tags?.length && <div className="mu-tags">{i.tags.map((t) => <span key={t}>#{t}</span>)}</div>}
+      </div>
+      <footer><span>{fmtDateTime(i.em)}</span>
+        <label className="chave" title="Liberar no portal do cliente"><input type="checkbox" role="switch" aria-label={`Liberar ${i.titulo} no portal do cliente`} checked={!!i.portal} onChange={(e) => patchDoc<ItemCriativo>("criativo", i.id, { portal: e.target.checked })} /><i aria-hidden="true" />{i.portal ? "No portal" : "Fora do portal"}</label></footer>
+    </article>
+  );
+}
 
 export default function Creative() {
   const { cliente: c } = useCliente();
   const toast = useToast();
-  const { items } = useDocs<ItemCriativo>("criativo", [["clienteId", c.id]]);
+  const { items, loading } = useDocs<ItemCriativo>("criativo", [["clienteId", c.id]]);
   const [q, setQ] = useState("");
   const [tipo, setTipo] = useState("");
   const [edit, setEdit] = useState<Partial<Doc<ItemCriativo>> | null>(null);
+  const { ref, n: colunas } = useColunas();
   const list = items.filter((i) => !tipo || i.tipo === tipo).filter((i) => !q || `${i.titulo} ${i.tags?.join(" ")} ${i.texto}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
 
@@ -36,45 +73,50 @@ export default function Creative() {
     catch (e) { toast(errMsg(e)); }
   };
 
+  const nova = (k: ItemCriativo["tipo"]) => setEdit({ tipo: k, titulo: "", tags: [] });
+
   return (
-    <section className="card">
-      <div className="row"><div className="grow"><p className="eb">UM BOM INSIGHT MERECE UM LUGAR</p><h2 className="h2">Bora criar para {c.nome}?</h2><p className="small muted" style={{ margin: 0 }}>Ideias soltas, referências e possibilidades. Tudo conectado à marca e lido pelos agentes.</p></div></div>
-      <div className="grid g3" style={{ gridTemplateColumns: "repeat(6,minmax(0,1fr))" }}>
-        {TIPOS.map(({ k, ic: Ic }) => k === "Upload"
-          ? <label key={k} className="col" style={{ border: "1px solid var(--line)", background: "var(--soft)", borderRadius: 16, minHeight: 84, alignItems: "center", justifyContent: "center", cursor: "pointer", fontWeight: 600 }}><Ic size={22} color="var(--violet)" />{k}<input type="file" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
-          : <button key={k} className="col" onClick={() => setEdit({ tipo: k, titulo: "", tags: [] })} style={{ border: "1px solid var(--line)", background: "var(--soft)", borderRadius: 16, minHeight: 84, alignItems: "center", justifyContent: "center", cursor: "pointer", fontWeight: 600 }}><Ic size={22} color="var(--violet)" />{k}</button>)}
-      </div>
-      <div className="row"><b className="grow">Seu mural de possibilidades · {items.length}</b>
-        <input className="in" style={{ width: 260 }} aria-label="Buscar na central criativa" placeholder="Buscar ideias ou tags…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="sel" style={{ width: 180 }} aria-label="Filtrar tipo de ideia" value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Qualquer tipo</option>{TIPOS.map((t) => <option key={t.k}>{t.k}</option>)}</select></div>
-      <div className="grid g3">
-        {list.map((i) => (
-          <article key={i.id} className="card soft" style={{ padding: 14 }}>
-            <div className="row nowrap"><span className="pill violet">{i.tipo}</span>{i.portal && <span className="pill ok">No portal</span>}{i.usadoEmPost && <span className="pill warn">Usada em post</span>}<span className="grow" />
-              <button className="btn sm icon danger" aria-label={`Excluir ${i.titulo}`} onClick={() => deleteDoc("criativo", i.id)}><Trash2 size={14} /></button></div>
-            <button onClick={() => setEdit(i)} style={{ border: 0, background: "none", textAlign: "left", padding: 0, cursor: "pointer" }}><b>{i.titulo}</b>{i.texto && <div className="small muted" style={{ marginTop: 4 }}>{i.texto.slice(0, 160)}</div>}</button>
-            {i.arquivos?.[0] && /image/.test(i.arquivos[0].tipo ?? "") && <img src={blobUrl(i.arquivos[0].id)} alt="" style={{ width: "100%", borderRadius: 10, maxHeight: 160, objectFit: "cover" }} />}
-            {i.arquivos?.[0] && !/image/.test(i.arquivos[0].tipo ?? "") && <a href={blobUrl(i.arquivos[0].id)} target="_blank" rel="noreferrer" className="small"><Image size={12} /> {i.arquivos[0].nome}</a>}
-            {i.url && <a className="small" href={i.url} target="_blank" rel="noreferrer">{i.url}</a>}
-            <div className="row small muted">{i.tags?.map((t) => <span key={t}>#{t}</span>)}<span className="grow" />{fmtDateTime(i.em)}</div>
-            <label className="row small"><input type="checkbox" checked={!!i.portal} onChange={(e) => patchDoc<ItemCriativo>("criativo", i.id, { portal: e.target.checked })} />Liberar no portal do cliente</label>
-          </article>
-        ))}
-      </div>
-      {!items.length && <Empty title="Tudo começa com uma ideia" action={<button className="btn primary" onClick={() => setEdit({ tipo: "Ideia", titulo: "", tags: [] })}>Adicionar ideia</button>}>Salve o que inspira a marca. Referências e ideias também ajudam os agentes a criar os próximos conteúdos.</Empty>}
+    <div className="ct" ref={ref}>
+      <section className="card ct-topo">
+        <div className="mu-hero"><span className="et-ic"><Lightbulb size={28} aria-hidden="true" /></span>
+          <div><p className="eb">UM BOM INSIGHT MERECE UM LUGAR</p><h2>Bora criar para {c.nome}?</h2><p>Ideias soltas, referências e possibilidades. Tudo conectado à marca e lido pelos agentes.</p></div></div>
+        <div className="mu-criar" role="group" aria-label="Adicionar à central criativa">
+          {TIPOS.map(({ k, ic: Ic, d }) => {
+            const dentro = <><i><Ic size={20} aria-hidden="true" /></i><span><b>{k}</b><small>{d}</small></span><Plus className="mu-mais" size={16} aria-hidden="true" /></>;
+            return k === "Upload"
+              ? <label key={k} data-tipo={k}>{dentro}<input type="file" className="sr" aria-label="Enviar arquivo" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              : <button key={k} data-tipo={k} onClick={() => nova(k)}>{dentro}</button>;
+          })}
+        </div>
+      </section>
+
+      {!!items.length && <section className="card ct-barra mu-barra">
+        <div className="ct-linha"><h3>Seu mural de possibilidades</h3><label className="ct-busca"><Search size={16} aria-hidden="true" /><input className="in" aria-label="Buscar na central criativa" placeholder="Buscar ideias ou tags…" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
+        <div className="mu-filtros" role="group" aria-label="Filtrar por tipo">
+          <button aria-pressed={!tipo} onClick={() => setTipo("")}>Tudo <i>{items.length}</i></button>
+          {TIPOS.map(({ k, ic: Ic }) => { const n = items.filter((i) => i.tipo === k).length; return (
+            <button key={k} data-tipo={k} data-zero={!n} aria-pressed={tipo === k} onClick={() => setTipo(tipo === k ? "" : k)}><Ic size={15} aria-hidden="true" />{k} <i>{n}</i></button>); })}
+        </div>
+      </section>}
+
+      {!!list.length && <div className="mu-grade">{Array.from({ length: colunas }, (_, k) => <div key={k}>{list.filter((_, x) => x % colunas === k).map((i) => <Cartao key={i.id} i={i} onOpen={() => setEdit(i)} />)}</div>)}</div>}
+      {!!items.length && !list.length && <Empty title="Nada encontrado no mural." action={<button className="btn" onClick={() => { setQ(""); setTipo(""); }}>Ver tudo</button>}>Tente outra palavra ou outro tipo.</Empty>}
+      {!items.length && (loading ? <div className="loading">Carregando…</div> : <div className="mu-vazio"><Empty title="Tudo começa com uma ideia" action={<button className="btn primary" onClick={() => nova("Ideia")}><Plus size={17} />Adicionar ideia</button>}>Salve o que inspira a marca. Referências e ideias também ajudam os agentes a criar os próximos conteúdos.</Empty></div>)}
+      {!!list.length && <span className="small muted">{plural(list.length, "item no mural", "itens no mural")}{tipo || q ? ` de ${items.length}` : ""}, do mais novo ao mais antigo</span>}
 
       {edit && (
-        <Modal eyebrow="CENTRAL CRIATIVA" title="Uma nova possibilidade." onClose={() => setEdit(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setEdit(null)}>Cancelar</button><button className="btn dark" onClick={salvar}>Salvar ideia</button></>}>
+        <Modal eyebrow="CENTRAL CRIATIVA" title={edit.id ? "Editar possibilidade." : "Uma nova possibilidade."} onClose={() => setEdit(null)} footer={<><span className="grow" /><button className="btn" onClick={() => setEdit(null)}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar ideia</button></>}>
+          <Field label="Título"><input className="in" value={edit.titulo ?? ""} onChange={(e) => setEdit({ ...edit, titulo: e.target.value })} placeholder="Dê um nome à sua ideia" /></Field>
+          <div className="field" role="group" aria-label="Tipo">Tipo
+            <div className="mu-filtros">{TIPOS.filter((t) => t.k !== "Upload" || edit.tipo === "Upload").map(({ k, ic: Ic }) => <button key={k} type="button" data-tipo={k} aria-pressed={edit.tipo === k} onClick={() => setEdit({ ...edit, tipo: k })}><Ic size={15} aria-hidden="true" />{k}</button>)}</div></div>
+          <Field label="Ideia, observações ou conteúdo"><textarea className="ta" style={{ minHeight: 130 }} value={edit.texto ?? ""} onChange={(e) => setEdit({ ...edit, texto: e.target.value })} placeholder="O que torna esta referência interessante para a marca?" /></Field>
           <div className="grid g2">
-            <Field label="Título"><input className="in" value={edit.titulo ?? ""} onChange={(e) => setEdit({ ...edit, titulo: e.target.value })} placeholder="Dê um nome à sua ideia" /></Field>
-            <Field label="Tipo"><select className="sel" value={edit.tipo} onChange={(e) => setEdit({ ...edit, tipo: e.target.value as ItemCriativo["tipo"] })}>{TIPOS.filter((t) => t.k !== "Upload").map((t) => <option key={t.k}>{t.k}</option>)}</select></Field>
+            <Field label="Link da referência / documento"><input className="in" value={edit.url ?? ""} onChange={(e) => setEdit({ ...edit, url: e.target.value })} placeholder="https://…" /></Field>
+            <Field label="Tags (separadas por vírgula)"><input className="in" value={(edit.tags ?? []).join(", ")} onChange={(e) => setEdit({ ...edit, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="Campanha, produto, inspiração…" /></Field>
           </div>
-          <Field label="Tags (separadas por vírgula)"><input className="in" value={(edit.tags ?? []).join(", ")} onChange={(e) => setEdit({ ...edit, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="Campanha, produto, inspiração…" /></Field>
-          <Field label="Ideia, observações ou conteúdo"><textarea className="ta" value={edit.texto ?? ""} onChange={(e) => setEdit({ ...edit, texto: e.target.value })} placeholder="O que torna esta referência interessante para a marca?" /></Field>
-          <Field label="Link da referência / documento"><input className="in" value={edit.url ?? ""} onChange={(e) => setEdit({ ...edit, url: e.target.value })} placeholder="https://…" /></Field>
-          <label className="row small"><input type="checkbox" checked={!!edit.portal} onChange={(e) => setEdit({ ...edit, portal: e.target.checked })} /><span><b>Liberar no portal do cliente</b> — o cliente poderá ler esta ideia e abrir o link.</span></label>
+          <label className="escolha mu-portal" data-on={!!edit.portal}><input type="checkbox" checked={!!edit.portal} onChange={(e) => setEdit({ ...edit, portal: e.target.checked })} /><span><b>Liberar no portal do cliente</b><small>O cliente poderá ler esta ideia e abrir o link.</small></span></label>
         </Modal>
       )}
-    </section>
+    </div>
   );
 }
