@@ -49,6 +49,7 @@ python3 scripts/teste-trilha.py                                    # Onboarding 
 python3 scripts/teste-cerebro.py                                   # cérebro da marca: filtro, nova regra, pausar, remover
 python3 scripts/teste-central.py                                   # Central criativa: criar, enviar, filtrar, editar, portal, excluir
 python3 scripts/teste-redes.py                                     # Redes sociais: conectar, desconectar, números, relatório, perfis
+python3 scripts/teste-diario.py                                    # Conteúdo diário: semana, dia, filtros, situações e meta
 python3 scripts/teste-arquivos.py                                  # Arquivos: pastas, busca, envio, mover, portal, excluir, captações
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.
