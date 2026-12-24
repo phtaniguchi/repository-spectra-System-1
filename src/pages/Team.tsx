@@ -59,6 +59,8 @@ export default function Team() {
       toast("Convite registrado e mensagem copiada."); setConv(false); setCv({ nome: "", email: "" }); setPerm({});
     } catch (e) { toast(errMsg(e)); }
   };
+  /** Analista da Meta: enxerga só o cliente fictício. Quem garante é o banco (`_demo_cliente`). */
+  const demonstrar = async (p: Perfil) => { const { error } = await sb.rpc("demo_liberar", { p_user: p.id }); if (error) toast(errMsg(error)); else { toast("Acesso de demonstração liberado por 60 dias."); refresh(); } };
   const aprovar = async (p: Perfil) => {
     const c = await getDoc<{ permissoes?: Perm }>("config", `convite-${p.email.toLowerCase()}`);
     await update(p.id, { papel: "equipe", permissoes: c?.permissoes ?? null });
@@ -72,21 +74,22 @@ export default function Team() {
 
       {pend.length > 0 && <section className="card" style={{ borderColor: "#f3dda6", background: "#fffbf0" }}><p className="eb">ESPERANDO LIBERAÇÃO</p>
         {pend.map((p) => <div key={p.id} className="row nowrap"><Avatar name={p.nome || p.email} size={36} /><div className="grow"><b>{p.nome || p.email}</b><div className="small muted">{p.email}</div></div>
-          {isAdmin && <><button className="btn ok" onClick={() => aprovar(p)}>Liberar acesso</button><button className="btn danger" onClick={() => setRemover(p)}>Recusar</button></>}</div>)}</section>}
+          {isAdmin && <><button className="btn ok" onClick={() => aprovar(p)}>Liberar acesso</button><button className="btn" onClick={() => demonstrar(p)} title="Vê só o cliente fictício, por 60 dias">Só demonstração</button><button className="btn danger" onClick={() => setRemover(p)}>Recusar</button></>}</div>)}</section>}
 
         <section className="card">
           <p className="eb">CONTAS DA SPECTRA</p><h2 className="h2">Membros e convites</h2>
           <span className="small muted">Somente administradores gerenciam acessos. Suspender mantém a pessoa na lista. Excluir exige um novo convite para voltar.</span>
           {membros.map((p) => {
-            const resumo = p.papel === "admin" ? "Administra o workspace" : (p.permissoes as Perm | null)?.completo === "sim" || !p.permissoes ? "Workspace completo, sem administrar equipe" : AREAS.filter((a) => (p.permissoes as Perm)[a.k] && (p.permissoes as Perm)[a.k] !== "nenhum").map((a) => a.n).join(", ");
+            const demo = p.papel === "demonstracao";
+            const resumo = demo ? "Demonstração: vê só o cliente fictício" : p.papel === "admin" ? "Administra o workspace" : (p.permissoes as Perm | null)?.completo === "sim" || !p.permissoes ? "Workspace completo, sem administrar equipe" : AREAS.filter((a) => (p.permissoes as Perm)[a.k] && (p.permissoes as Perm)[a.k] !== "nenhum").map((a) => a.n).join(", ");
             return (
               <div key={p.id} className="row" style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 14 }}>
                 <Avatar name={p.nome || p.email} size={44} />
                 <div className="grow" style={{ flex: "1 1 200px" }}><b>{p.nome || p.email}{p.id === me?.id ? " · Você" : ""}</b> <span className={`pill ${p.suspenso ? "bad" : "ok"}`}>{p.suspenso ? "Suspenso" : "Ativo"}</span>
                   <div className="small muted">{p.email} · {resumo}</div></div>
                 {isAdmin && p.id !== me?.id && <>
-                  <select className="sel" style={{ width: 150, minHeight: 36 }} aria-label={`Papel de ${p.nome}`} value={p.papel} onChange={(e) => update(p.id, { papel: e.target.value as Perfil["papel"] })}><option value="equipe">Equipe</option><option value="admin">Administrador</option><option value="pendente">Pendente</option></select>
-                  <button className="btn sm" onClick={() => { setEdit(p); setPerm((p.permissoes as Perm) ?? { completo: "sim" }); }}>Editar acesso</button>
+                  {!demo && <><select className="sel" style={{ width: 150, minHeight: 36 }} aria-label={`Papel de ${p.nome}`} value={p.papel} onChange={(e) => update(p.id, { papel: e.target.value as Perfil["papel"] })}><option value="equipe">Equipe</option><option value="admin">Administrador</option><option value="pendente">Pendente</option></select>
+                  <button className="btn sm" onClick={() => { setEdit(p); setPerm((p.permissoes as Perm) ?? { completo: "sim" }); }}>Editar acesso</button></>}
                   <button className="btn sm" onClick={() => update(p.id, { suspenso: !p.suspenso })}>{p.suspenso ? "Reativar" : "Suspender"}</button>
                   <button className="btn sm danger" onClick={() => setRemover(p)}>Excluir acesso</button></>}
               </div>);

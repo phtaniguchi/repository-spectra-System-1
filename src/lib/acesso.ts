@@ -5,10 +5,10 @@ export type Area = "arquivos" | "tarefas" | "clientes" | "crm" | "agentes";
 export type Exige = { area: Area } | { completo: true } | { admin: true } | null;
 
 /** Admin, acesso completo ou sem permissões definidas (padrão) = tudo, menos administrar a equipe. */
-export const temCompleto = (me: Perfil | null) => !!me && (me.papel === "admin" || !me.permissoes || me.permissoes.completo === "sim");
+export const temCompleto = (me: Perfil | null) => !!me && me.papel !== "demonstracao" && (me.papel === "admin" || !me.permissoes || me.permissoes.completo === "sim");
 
 export function pode(me: Perfil | null, area: Area, editar = false) {
-  if (!me || me.suspenso || me.papel === "pendente") return false;
+  if (!me || me.suspenso || me.papel === "pendente" || me.papel === "demonstracao") return false;
   if (temCompleto(me)) return true;
   const n = me.permissoes?.[area];
   return n === "editar" || (!editar && n === "ver");

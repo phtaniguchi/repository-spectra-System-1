@@ -382,7 +382,7 @@ export interface Automacao {
 }
 
 
-export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
+export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente" | "demonstracao"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
 export type { Doc } from "./db";
 
 export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "aguardando_resposta" | "cancelada";
