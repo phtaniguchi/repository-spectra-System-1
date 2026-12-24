@@ -6,15 +6,21 @@ import { patchDoc, useDocs } from "@/lib/db";
 import { useClientes, useMemoria, usePosts, useTarefas } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth";
 import { pode } from "@/lib/acesso";
-import { energyOf } from "@/lib/metrics";
+import { energyOf, trilhaOnboarding, type EtapaTrilha } from "@/lib/metrics";
 import { thisMonth } from "@/lib/format";
 import { naCompetencia } from "@/lib/tasks";
-import type { Analise, Briefing, Cliente, Doc, ItemCriativo, Arquivo } from "@/lib/types";
+import type { Analise, Briefing, Cliente, DataEstrategica, Doc, ItemCriativo, Arquivo, KitVisual } from "@/lib/types";
 import ClientModal from "@/components/ClientModal";
 import { Avatar, Bar, Confirm, Modal, errMsg, useToast } from "@/components/ui";
 
-export interface ClientCtx { cliente: Doc<Cliente> }
+export interface ClientCtx { cliente: Doc<Cliente>; trilha: EtapaTrilha[]; /** Os dados da trilha ainda estão chegando: não mostrar nada como bloqueado. */ trilhaCarregando: boolean }
 export const useCliente = () => useOutletContext<ClientCtx>();
+/** Uma etapa da trilha. Enquanto carrega, conta como liberada, para não piscar um cadeado. */
+export function useEtapaDaTrilha(k: string) {
+  const { trilha, trilhaCarregando } = useCliente();
+  const e = trilha.find((x) => x.k === k)!;
+  return { ...e, liberada: trilhaCarregando || e.liberada, carregando: trilhaCarregando };
+}
 
 function PortalModal({ c, onClose }: { c: Doc<Cliente>; onClose: () => void }) {
   const toast = useToast();
@@ -61,10 +67,12 @@ export default function ClientLayout() {
   const nav = useNavigate();
   const toast = useToast();
   const { items, loading } = useClientes();
-  const { items: tarefas } = useTarefas(id);
-  const { items: posts } = usePosts(id);
-  const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", id]]);
-  const { items: analises } = useDocs<Analise>("analises", [["clienteId", id]]);
+  const { items: tarefas, loading: l1 } = useTarefas(id);
+  const { items: posts, loading: l2 } = usePosts(id);
+  const { items: briefings, loading: l3 } = useDocs<Briefing>("briefings", [["clienteId", id]]);
+  const { items: analises, loading: l4 } = useDocs<Analise>("analises", [["clienteId", id]]);
+  const { items: kits, loading: l5 } = useDocs<KitVisual>("kits_visuais", [["clienteId", id]]);
+  const { items: datas, loading: l6 } = useDocs<DataEstrategica>("datas_estrategicas", [["clienteId", id]]);
   const { me } = useAuth();
   const { rows: mem } = useMemoria(id);
   const [edit, setEdit] = useState(false);
@@ -74,10 +82,11 @@ export default function ClientLayout() {
   if (loading) return <main className="main"><div className="loading">Carregando…</div></main>;
   if (!c) return <main className="main"><p>Cliente não encontrado. <Link to="/clientes">Voltar para clientes</Link></p></main>;
   const e = energyOf(c, tarefas, posts, briefings[0], analises);
-  const obDone = [!!c.nome, tarefas.length > 0, !!briefings[0]?.respostas?.trim(), analises.some((a) => a.aprovada)].filter(Boolean).length;
+  const trilhaCarregando = l1 || l2 || l3 || l4 || l5 || l6;
+  const trilha = trilhaOnboarding(c, { tarefas, posts, briefing: briefings[0], analises, kit: kits[0], datas, semTarefas: !pode(me, "tarefas") });
   const abertas = tarefas.map((t) => naCompetencia(t, thisMonth())).filter((t) => t && t.status !== "Concluída").length;
   const tabs: [string, string, string | number | null][] = [
-    ["", "Onboarding", `${obDone}/4`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null],
+    ["", "Onboarding", `${trilha.filter((s) => s.ok).length}/${trilha.length}`], ["cerebro", "Cérebro da marca", mem.filter((m) => m.ativo).length || null],
     ["central", "Central criativa", null], ["conteudo", "Conteúdo", posts.length || null],
     ...(pode(me, "tarefas") ? [["tarefas", "Tarefas", abertas || null] as [string, string, number | null]] : []), ["entregas", "Entregas", null], ["redes", "Redes sociais", null],
   ];
@@ -105,7 +114,7 @@ export default function ClientLayout() {
         ))}
         <NavLink to={`/arquivos?cliente=${c.id}`} className="tab">Arquivos</NavLink>
       </nav>
-      <Outlet context={{ cliente: c } satisfies ClientCtx} />
+      <Outlet context={{ cliente: c, trilha, trilhaCarregando } satisfies ClientCtx} />
       {edit && <ClientModal cliente={c} onClose={() => setEdit(false)} />}
       {portal && <PortalModal c={c} onClose={() => setPortal(false)} />}
       {del && <Confirm danger text={`Mover ${c.nome} para a lixeira?`} yes="Excluir cliente" onNo={() => setDel(false)}

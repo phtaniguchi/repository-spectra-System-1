@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BadgeCheck, ChartNoAxesColumn, Check, Compass, Download, Eye, FileText, AtSign, Megaphone, NotebookText, PencilLine, Send, Upload } from "lucide-react";
-import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { BadgeCheck, ChartNoAxesColumn, Check, Compass, Download, Eye, FileText, AtSign, Lock, Megaphone, NotebookText, PencilLine, Send, Upload } from "lucide-react";
+import { patchDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useTarefas } from "@/lib/hooks";
-import { onboardingSteps } from "@/lib/metrics";
+import { useEtapa } from "@/lib/etapa";
+import { enderecoEtapa } from "@/lib/metrics";
 import { fmtDateTime } from "@/lib/format";
-import type { Analise, Briefing, Concorrencia, DataEstrategica, KitVisual, MidiaItem } from "@/lib/types";
+import type { Analise, Concorrencia, KitVisual, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
-import { EtapaTopo, QuadroTitulo } from "@/components/Etapa";
+import { EtapaBloqueada, EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
 import Concorrentes from "@/components/Concorrentes";
 import { arquivoHtml, estrategiaMd, mdHtml } from "@/lib/estrategia";
@@ -15,18 +16,19 @@ import { guardarEstrategia } from "@/lib/agents";
 import BriefingEtapa from "./Briefing";
 import Dates from "./Dates";
 import Visual from "./Visual";
-import { useCliente } from "./ClientLayout";
-
-/** Conta como preenchido o kit que já tem cores, fontes e logo. */
-const kitPreenchido = (k?: KitVisual) => !!(k?.cores?.length && k.fontes?.length && (k.logoId || k.conceitoLogo));
+import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
 
 type Situacao = "ok" | "agora" | "";
 const NumeroParte = ({ n, st }: { n: number; st: Situacao }) => <span className="parte-n" data-st={st} aria-hidden="true">{st === "ok" ? <Check size={18} strokeWidth={3} /> : n}</span>;
-/** Parte de uma etapa: número e linha que ligam uma parte à outra. */
-function Parte({ n, st, children }: { n: number; st: Situacao; children: React.ReactNode }) {
-  return <div className="parte" data-st={st} id={`parte-${n}`}><NumeroParte n={n} st={st} /><div className="parte-corpo">{children}</div></div>;
+/** Parte de uma etapa: número e linha que ligam uma parte à outra. A que já terminou pode ser recolhida (o que foi digitado continua lá). */
+function Parte({ n, st, titulo, resumo, fechada, alternar, children }: { n: number; st: Situacao; titulo: string; resumo: string; fechada: boolean; alternar: () => void; children: React.ReactNode }) {
+  const some = fechada && st === "ok";
+  return <div className="parte" data-st={st} id={`parte-${n}`}><NumeroParte n={n} st={st} /><div className="parte-corpo">
+    {st === "ok" && <div className="parte-feita"><span className="grow">{some ? <><b>{titulo}</b><small>{resumo}</small></> : <small>Parte concluída</small>}</span>
+      <button className="btn sm" aria-expanded={!some} aria-label={`${some ? "Abrir" : "Recolher"} parte ${n}: ${titulo}`} onClick={alternar}>{some ? "Abrir" : "Recolher"}</button></div>}
+    <div className="parte-corpo" style={some ? { display: "none" } : undefined}>{children}</div></div></div>;
 }
 /** Rola até uma parte, descontando a barra fixa do topo. */
 const irParaParte = (n: number) => {
@@ -37,13 +39,11 @@ const irParaParte = (n: number) => {
 };
 
 export default function Onboarding() {
-  const { cliente: c } = useCliente();
+  const { cliente: c, trilha, trilhaCarregando: carregando } = useCliente();
   const toast = useToast();
   const { items: tarefas } = useTarefas(c.id);
-  const { items: briefings } = useDocs<Briefing>("briefings", [["clienteId", c.id]]);
   const { items: kits } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
-  const { items: datas } = useDocs<DataEstrategica>("datas_estrategicas", [["clienteId", c.id]]);
-  const { items: docs } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
+  const { items: docs, loading: docsLoading } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
   const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
   const analises = docs.filter((d) => !d.materiais && !(d as { concorrencia?: boolean }).concorrencia && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
   const pesquisa = docs.find((d) => (d as { concorrencia?: boolean }).concorrencia) as unknown as Concorrencia | undefined;
@@ -71,8 +71,14 @@ export default function Onboarding() {
   const matJson = JSON.stringify(matDoc ?? null);
   useEffect(() => { if (matDoc && salvo) setM({ ...matDoc }); }, [matJson]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const steps = onboardingSteps(c, tarefas, briefings[0], analises);
-  const done = steps.filter((s) => s.ok).length;
+  const done = trilha.filter((s) => s.ok).length;
+  const etapa = useEtapaDaTrilha("04"), aprovada = analises.find((a) => a.aprovada);
+  const { ref, aberto, setAberto } = useEtapa("analise", docsLoading || carregando, etapa.agora, etapa.liberada);
+  /** Partes da etapa 04 recolhidas e cartões concluídos da trilha escondidos (este último fica lembrado neste aparelho). */
+  const [fechadas, setFechadas] = useState<number[]>([]);
+  const alternar = (n: number) => setFechadas((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]));
+  const [recolhidas, setRecolhidas] = useState(() => { try { return localStorage.getItem("trilha-recolhida") === "1"; } catch { return false; } });
+  const recolher = (v: boolean) => { setRecolhidas(v); try { localStorage.setItem("trilha-recolhida", v ? "1" : "0"); } catch { /* sem armazenamento: vale só agora */ } };
   const set = <K extends keyof Materiais>(k: K, v: Materiais[K]) => { setM((x) => ({ ...x, [k]: v })); setSalvo(false); };
   const salvar = async () => {
     try { await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true); toast("Materiais salvos."); } catch (e) { toast(errMsg(e)); }
@@ -96,7 +102,7 @@ export default function Onboarding() {
       for (const x of analises) if (x.aprovada && x.id !== a.id) await patchDoc("analises", x.id, { aprovada: false });
       await patchDoc("analises", a.id, { aprovada: true, desatualizada: false });
       await guardarEstrategia(c.id, a.promessa, a.oferta);
-      toast("Análise aprovada para os calendários.");
+      recarregar("analises"); toast("Análise aprovada para os calendários.");
     } catch (e) { toast(errMsg(e)); }
   };
   const baixar = (a: Analise) => {
@@ -107,32 +113,32 @@ export default function Onboarding() {
   const partes: [string, string, Situacao][] = [
     ["Pesquisa", "Concorrentes, mercado e nicho", pesquisa?.estudo ? "ok" : "agora"],
     ["Análise", "Público, mercado e tendências", analises.length ? "ok" : pesquisa?.estudo ? "agora" : ""],
-    ["Arquivo único", "A estratégia em um documento", steps[3].ok ? "ok" : analises.length ? "agora" : ""],
+    ["Arquivo único", "A estratégia em um documento", etapa.ok ? "ok" : analises.length ? "agora" : ""],
   ];
-  const kitOk = kitPreenchido(kits[0]);
-  const datasAno = datas.filter((d) => d.ano === new Date().getFullYear()).length;
+  const acoes: Record<string, string> = { "01": "Ver cadastro", "02": "Abrir tarefas", "03": "Abrir briefing", "04": "Abrir pesquisa e análise", "05": "Abrir Visual", "06": "Abrir datas", "07": "Abrir Conteúdo" };
   const trail = [
-    ...steps.map((s, i) => ({ ...s, st: s.ok ? "Concluída" : i === done ? "Agora" : "Pendente", a: ["Ver cadastro", "Abrir tarefas", "Abrir briefing", "Abrir pesquisa e análise"][i], to: [`/clientes/${c.id}`, `/clientes/${c.id}/tarefas`, `/clientes/${c.id}#briefing`, "#analise"][i] })),
-    { k: "05", n: "Identidade e padrão visual", d: kitOk ? "Cores, fontes e logo no kit de marca." : "O kit de marca que orienta as artes.", ok: kitOk, st: kitOk ? "Preenchida" : "Liberada", a: "Abrir Visual", to: `/clientes/${c.id}#visual` },
-    { k: "06", n: "Datas estratégicas", d: datasAno ? `${datasAno} data(s) salva(s) para este ano.` : "Feriados e datas do nicho para o calendário.", ok: datasAno > 0, st: datasAno ? "Preenchida" : "Liberada", a: "Abrir datas", to: `/clientes/${c.id}#datas` },
-    { k: "07", n: "Primeiro calendário de conteúdo", d: "O Estrategista monta assim que a análise for aprovada.", ok: false, st: steps[3].ok ? "Liberada" : "Bloqueada", a: steps[3].ok ? "Abrir Conteúdo" : "Bloqueada", to: `/clientes/${c.id}/conteudo` },
-    { k: "08", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "Em breve", to: "" },
+    ...trilha.map((s) => ({ ...s, st: carregando ? "…" : s.ok ? "Concluída" : s.agora ? "Agora" : s.liberada ? "Iniciada" : "Bloqueada", to: enderecoEtapa(c.id, s.k), a: acoes[s.k] })),
+    { k: "08", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "", to: "", depoisDe: undefined },
   ];
+  const atual = trilha.find((s) => s.agora);
 
   return (
     <>
       <section className="card">
-        <div className="row"><div className="grow"><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding — {done} de 4 etapas concluídas</h2><p className="small muted" style={{ margin: 0 }}>O avanço acompanha o cadastro, as tarefas, o briefing e a análise gerada.</p></div>
-          <Ring pct={(done / 4) * 100} /></div>
+        <div className="row"><div className="grow" style={{ flex: "1 1 260px" }}><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding: {done} de {trilha.length} etapas concluídas</h2>
+          <p className="small muted" style={{ margin: 0 }}>{atual ? `Agora: etapa ${atual.k}, ${atual.n}.${atual.k === "07" ? "" : " A próxima abre quando ela for concluída."}` : carregando ? "Carregando…" : "Tudo pronto. Você pode abrir qualquer etapa para consultar ou editar."}</p></div>
+          {done > 0 && <button className="btn" aria-expanded={!recolhidas} onClick={() => recolher(!recolhidas)}>{recolhidas ? "Mostrar concluídas" : "Recolher concluídas"}</button>}
+          <Ring pct={(done / trilha.length) * 100} /></div>
+        {recolhidas && done > 0 && <div className="row" style={{ gap: 8 }} aria-label="Etapas concluídas">{trail.filter((s) => s.ok).map((s) => <Link key={s.k} to={s.to} className="feita"><Check size={13} strokeWidth={3} aria-hidden="true" />{s.k} {s.n}</Link>)}</div>}
         <ol className="grid g4" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
-          {trail.map((s) => {
+          {trail.filter((s) => !(recolhidas && s.ok)).map((s) => {
             const now = s.st === "Agora", lock = s.st === "Bloqueada" || s.st === "Em breve";
             return (
               <li key={s.k} className="col" style={{ borderRadius: 16, padding: 12, minHeight: 150, gap: 6, background: s.ok ? "#eef7f2" : now ? "var(--ink)" : lock ? "#f2f0ec" : "var(--violet-soft)", color: s.ok ? "var(--ok-ink)" : now ? "#fff" : lock ? "#6e6a7a" : "var(--violet-dark)" }}>
-                <div className="row nowrap" style={{ justifyContent: "space-between" }}><span className="pill" style={{ background: s.ok ? "var(--ok)" : now ? "var(--amber)" : "#fff", color: s.ok ? "#fff" : undefined }}>{s.k}</span><span className="small" style={{ fontWeight: 700 }}>{s.st}</span></div>
+                <div className="row nowrap" style={{ justifyContent: "space-between" }}><span className="pill" style={{ background: s.ok ? "var(--ok)" : now ? "var(--amber)" : "#fff", color: s.ok ? "#fff" : undefined }}>{s.k}</span><span className="small row nowrap" style={{ fontWeight: 700, gap: 4 }}>{s.st === "Bloqueada" && <Lock size={12} aria-hidden="true" />}{s.st}</span></div>
                 <b className="small" style={{ fontSize: 13 }}>{s.n}</b><span className="small" style={{ opacity: .85 }}>{s.d}</span>
-                {s.to && !lock ? (s.to === "#analise" ? <a href="#analise" className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</a>
-                  : <Link to={s.to} className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</Link>) : <span className="small" style={{ marginTop: "auto" }}>{s.a}</span>}
+                {lock ? s.depoisDe && <span className="small" style={{ marginTop: "auto" }}>Abre depois da etapa {s.depoisDe}</span>
+                  : <Link to={s.to} className="small" style={{ marginTop: "auto", fontWeight: 700, color: now ? "var(--amber-light)" : "inherit" }}>{s.a}</Link>}
               </li>
             );
           })}
@@ -141,13 +147,19 @@ export default function Onboarding() {
 
       <BriefingEtapa key={c.id} />
 
-      <section className="card etapa-on" data-etapa="04" id="analise">
-        <EtapaTopo icone={Compass} n="04" ok={steps[3].ok} situacao={steps[3].ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Pesquisa e estratégia">Uma etapa em três partes: a pesquisa alimenta a análise, e as duas saem juntas em um arquivo só.</EtapaTopo>
-        <nav className="partes-mapa" aria-label="Partes da etapa">{partes.map(([t, d, st], i) => <button key={t} type="button" onClick={() => irParaParte(i + 1)}><NumeroParte n={i + 1} st={st} /><span><b>{t}</b><small>{d}</small></span></button>)}</nav>
+      {!etapa.liberada ? <EtapaBloqueada refEl={ref} id="analise" n="04" titulo="Pesquisa e estratégia" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} /> :
+      <section className="card etapa-on" data-etapa="04" id="analise" ref={ref}>
+        <EtapaTopo icone={Compass} n="04" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Pesquisa e estratégia" acoes={<>
+          {!salvo && <span className="pill warn">Alterações não salvas</span>}
+          {aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="analise-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}</>}>Uma etapa em três partes: a pesquisa alimenta a análise, e as duas saem juntas em um arquivo só.</EtapaTopo>
+        {aberto === false && aprovada && <div className="et-resumo"><span className="et-etiqueta"><b>Estratégia v{aprovada.versao ?? 1}</b> aprovada</span>
+          {aprovada.promessa && <p className="et-citacao">{aprovada.promessa}</p>}<button className="btn sm" onClick={() => setAberta(aprovada)}><Eye size={14} />Abrir arquivo</button></div>}
+        {aberto && <div id="analise-campos" className="et-corpo">
+        <nav className="partes-mapa" aria-label="Partes da etapa">{partes.map(([t, d, st], i) => <button key={t} type="button" onClick={() => { setFechadas(fechadas.filter((x) => x !== i + 1)); setTimeout(() => irParaParte(i + 1)); }}><NumeroParte n={i + 1} st={st} /><span><b>{t}</b><small>{d}</small></span></button>)}</nav>
 
-        <Parte n={1} st={partes[0][2]}><Concorrentes clienteId={c.id} /></Parte>
+        <Parte n={1} st={partes[0][2]} titulo={partes[0][0]} resumo={partes[0][1]} fechada={fechadas.includes(1)} alternar={() => alternar(1)}><Concorrentes clienteId={c.id} /></Parte>
 
-        <Parte n={2} st={partes[1][2]}>
+        <Parte n={2} st={partes[1][2]} titulo={partes[1][0]} resumo={partes[1][1]} fechada={fechadas.includes(2)} alternar={() => alternar(2)}>
           <div className="parte-tit"><h3>Análise de público, mercado e tendências</h3><p>Complete o cenário atual do cliente. O Estrategista junta isto com a pesquisa acima.</p></div>
           <div className="quadro claro">
             <div className="row"><b className="grow">Já vem do projeto</b><Link className="btn sm" to={`/clientes/${c.id}#briefing`}>Ver briefing e contexto</Link></div>
@@ -160,7 +172,7 @@ export default function Onboarding() {
               <div className="row" role="group" aria-label="O cliente tem logo?"><b className="small">O cliente tem logo?</b>
                 {kits[0]?.logoId ? <span className="pill ok">Logo já enviado</span> : <>
                   {(["sim", "nao"] as const).map((k) => <button key={k} className={`chip ${m.temLogo === k ? "on" : ""}`} aria-pressed={m.temLogo === k} onClick={() => responderLogo(k)}>{k === "sim" ? "Sim" : "Não"}</button>)}
-                  {m.temLogo === "sim" && <Link className="small" to={`/clientes/${c.id}#visual`}>Enviar o logo no Visual</Link>}</>}</div></div>
+                  {m.temLogo === "sim" && (trilha[4].liberada ? <Link className="small" to={`/clientes/${c.id}#visual`}>Enviar o logo no Visual</Link> : <span className="small muted">Você envia o arquivo na etapa 05, assim que ela abrir.</span>)}</>}</div></div>
             <div className="quadro"><QuadroTitulo icone={Megaphone} titulo="Campanhas de tráfego" />
               <Field label="Situação atual das campanhas" style={{ flex: 1 }}><textarea className="ta" style={{ minHeight: 150, flex: 1 }} value={m.campanhas ?? ""} onChange={(e) => set("campanhas", e.target.value)} placeholder="Objetivos, canais, ofertas, orçamento, destino e dificuldades. Sem campanhas? Informe aqui." /></Field></div>
             <div className="quadro"><QuadroTitulo icone={ChartNoAxesColumn} titulo="Resultados atuais">Opcional</QuadroTitulo>
@@ -183,7 +195,7 @@ export default function Onboarding() {
           </div>
         </Parte>
 
-        <Parte n={3} st={partes[2][2]}>
+        <Parte n={3} st={partes[2][2]} titulo={partes[2][0]} resumo={partes[2][1]} fechada={fechadas.includes(3)} alternar={() => alternar(3)}>
           <div className="parte-tit"><h3>Arquivo único de estratégia</h3><p>A pesquisa completa e a análise no mesmo documento. É interno: o cliente não vê.</p></div>
           <div className="col" style={{ gap: 12 }}>
             {analises.map((a) => (
@@ -199,7 +211,7 @@ export default function Onboarding() {
               </article>
             ))}
             {!analises.length && <Empty title="Nenhum arquivo ainda.">Gere o arquivo de estratégia; depois de aprovado na fila, ele aparece aqui.</Empty>}
-            <span className="small muted">Aprovar a análise libera o calendário com IA e a etapa 07.</span>
+            <span className="small muted">Aprovar a estratégia conclui esta etapa e libera a etapa 05.</span>
           </div>
           {analises.length > 0 && <div className="quadro claro">
             <QuadroTitulo icone={PencilLine} titulo="Pedir alterações">O agente recebe a versão escolhida, os materiais e os dados atuais e gera outra versão. A aprovada só muda quando você aprovar a nova.</QuadroTitulo>
@@ -208,7 +220,8 @@ export default function Onboarding() {
             <button className="btn" style={{ alignSelf: "flex-start", whiteSpace: "normal" }} disabled={pedindo || !ver || !alt.trim()} onClick={() => pedirAnalise("Nova versão da análise", alt, { versao_anterior: analises.find((a) => a.id === ver)?.documento, alteracoes: alt })}><Send size={16} />Gerar nova versão com alterações</button>
           </div>}
         </Parte>
-      </section>
+        </div>}
+      </section>}
 
       <Visual key={`v-${c.id}`} />
 

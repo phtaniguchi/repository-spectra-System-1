@@ -1,5 +1,5 @@
 import { today, thisMonth } from "./format";
-import { postStatus, type Analise, type Briefing, type Cliente, type Post, type Tarefa } from "./types";
+import { postStatus, type Analise, type Briefing, type Cliente, type DataEstrategica, type KitVisual, type Post, type Tarefa } from "./types";
 
 export const isLate = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada && !!t.data && t.data < today();
 export const isToday = (t: Tarefa) => t.status !== "Concluída" && !t.arquivada && t.data === today();
@@ -14,6 +14,41 @@ export function onboardingSteps(c: Cliente, tarefas: Tarefa[], briefing?: Briefi
     { k: "04", n: "Pesquisa e estratégia", d: aprovada ? "Arquivo de estratégia aprovado para os calendários." : "Concorrentes, público, mercado e tendências em um arquivo só.", ok: aprovada },
   ];
 }
+
+/** Conta como preenchido o kit que já tem cores, fontes e logo. */
+export const kitPreenchido = (k?: KitVisual) => !!(k?.cores?.length && k.fontes?.length && (k.logoId || k.conceitoLogo));
+
+export interface EtapaTrilha {
+  k: string; n: string; d: string; ok: boolean;
+  /** Pode ser aberta: as anteriores estão concluídas, ou ela já tem algo salvo. */
+  liberada: boolean;
+  /** É a próxima a fazer. */
+  agora: boolean;
+  /** A primeira etapa que falta concluir antes desta, e a última delas (é depois dessa que esta abre). */
+  falta?: { k: string; n: string }; depoisDe?: string;
+}
+export interface DadosTrilha { tarefas: Tarefa[]; briefing?: Briefing; analises: Analise[]; kit?: KitVisual; datas: DataEstrategica[]; posts: Post[]; /** Quem não vê Tarefas não fica preso na etapa 02. */ semTarefas?: boolean }
+
+/** As 7 etapas do Onboarding, em ordem: cada uma só abre quando as anteriores terminam. O que já foi salvo fora de ordem continua acessível. */
+export function trilhaOnboarding(c: Cliente, x: DadosTrilha): EtapaTrilha[] {
+  const base = onboardingSteps(c, x.tarefas, x.briefing, x.analises), ano = new Date().getFullYear(), doAno = x.datas.filter((d) => d.ano === ano).length;
+  const b = x.briefing, kitOk = kitPreenchido(x.kit);
+  const iniciada = [true, true, !!(b?.perguntas?.trim() || b?.contexto?.trim()), x.analises.length > 0, !!x.kit, false, false];
+  const todas = [
+    ...base.map((s, i) => (i === 1 && x.semTarefas ? { ...s, d: "Seu acesso não inclui as tarefas." } : s)),
+    { k: "05", n: "Identidade e padrão visual", d: kitOk ? "Cores, fontes e logo no kit de marca." : "Conclui com cores, fontes e logo no kit de marca.", ok: kitOk },
+    // Data de outro ano também vale: a virada do ano não pode travar de novo quem já terminou.
+    { k: "06", n: "Datas estratégicas", d: doAno ? `${doAno} data(s) salva(s) para este ano.` : x.datas.length ? "Nenhuma data para este ano ainda." : "Feriados e datas do nicho para o calendário.", ok: x.datas.length > 0 },
+    { k: "07", n: "Primeiro calendário de conteúdo", d: x.posts.length ? `${x.posts.length} conteúdo(s) no calendário.` : "O Estrategista monta com a estratégia, a identidade e as datas.", ok: x.posts.length > 0 },
+  ];
+  const falta = todas.filter((s, i) => !s.ok && !(i === 1 && x.semTarefas));
+  return todas.map((s, i) => {
+    const anteriores = falta.filter((f) => f.k < s.k), antes = anteriores[0];
+    return { ...s, liberada: s.ok || !antes || iniciada[i], agora: falta[0]?.k === s.k, falta: antes && { k: antes.k, n: antes.n }, depoisDe: anteriores[anteriores.length - 1]?.k };
+  });
+}
+/** Endereço de cada etapa dentro do cliente. */
+export const enderecoEtapa = (clienteId: string, k: string) => `/clientes/${clienteId}${({ "02": "/tarefas", "03": "#briefing", "04": "#analise", "05": "#visual", "06": "#datas", "07": "/conteudo" } as Record<string, string>)[k] ?? ""}`;
 
 /** Energia do cliente (0–100): 40% onboarding + 30% calendário do mês aprovado + 30% entregas no prazo. */
 export function energyOf(c: Cliente, tarefas: Tarefa[], posts: Post[], briefing?: Briefing, analises: Analise[] = []) {

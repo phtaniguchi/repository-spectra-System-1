@@ -165,6 +165,9 @@ button.nav-item { width: 100%; border: 0; background: transparent; text-align: l
 [data-etapa="05"] { --c: #a03871; --s: #fbebf4; }
 [data-etapa="06"] { --c: #245f9e; --s: #e9f1fb; }
 .etapa-on { padding: 26px; gap: 20px; border-radius: 26px; }
+.travada { background: var(--soft); border-style: dashed; box-shadow: none; } .travada .et-ic { background: #e9e6df; color: #6e6a7a; } .travada .eb { color: #6e6a7a; }
+.feita { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; text-decoration: none; background: #eef7f2; color: var(--ok-ink); }
+.parte-feita { display: flex; align-items: center; gap: 12px; } .parte-feita b, .parte-feita small { display: block; } .parte-feita small { color: var(--muted); font-size: 12px; }
 .et-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .et-ic { position: relative; width: 58px; height: 58px; border-radius: 19px; display: grid; place-items: center; background: var(--s); color: var(--c); flex: none; }
 .et-ic > i { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; border: 3px solid #fff; }

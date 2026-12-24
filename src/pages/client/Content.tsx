@@ -13,7 +13,7 @@ import PostEditor from "@/components/PostEditor";
 import { capaDoPost, Selo } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
 import { Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
-import { useCliente } from "./ClientLayout";
+import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 const SITS: Situacao[] = ["A fazer", "Em produção", "Em aprovação", "Em ajuste", "Aprovado"];
 const FUNDO: Record<Situacao, string> = { "A fazer": "#fff", "Em produção": "var(--violet-soft)", "Em aprovação": "#fff8e3", "Em ajuste": "var(--danger-soft)", Aprovado: "#2f7d5b" };
@@ -55,7 +55,9 @@ export default function Content() {
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
   const [g, setG] = useState({ inicio: `${addMonths(thisMonth(), 1)}-01`, fim: "", canal: "Feed", qtd: 12, dir: "" });
-  const aprovada = analises.some((a) => a.aprovada);
+  const aprovada = analises.some((a) => a.aprovada), calendario = useEtapaDaTrilha("07");
+  /** O que falta para gerar com IA; vazio quando está liberado. */
+  const falta = !calendario.liberada && calendario.falta ? `Conclua a etapa ${calendario.falta.k} do Onboarding (${calendario.falta.n}) para liberar o primeiro calendário.` : aprovada ? "" : "Aprove uma análise na aba Onboarding deste cliente para liberar a geração de feed e stories.";
 
   useEffect(() => { const pid = sp.get("post"); if (pid) { const p = posts.find((x) => x.id === pid); if (p) { setEdit(p); sp.delete("post"); setSp(sp, { replace: true }); } } }, [posts, sp, setSp]);
 
@@ -97,7 +99,7 @@ export default function Content() {
           <button className="btn icon" aria-label="Próximo mês" onClick={() => setMes(addMonths(mes, 1))}>›</button>
           <button className="btn" onClick={() => setMes(thisMonth())}>Hoje</button>
           <span className="grow" />
-          <button className="btn" onClick={() => setGerar(true)} title={aprovada ? undefined : "Aprove uma análise no Onboarding para liberar"}>Gerar calendário com IA</button>
+          <button className="btn" onClick={() => setGerar(true)} title={falta || undefined}>Gerar calendário com IA</button>
           <button className="btn primary" onClick={() => novo()}><Plus size={16} />Novo conteúdo</button>
         </div>
         <div className="row">
@@ -165,10 +167,10 @@ export default function Content() {
       {gerar && (
         <Modal eyebrow="IA + CONTEXTO DA MARCA" title="Dar vida ao próximo calendário." onClose={() => setGerar(false)}
           footer={<><span className="grow" /><button className="btn" onClick={() => setGerar(false)}>Cancelar</button>
-            <AgentButton agente="estrategista" acao="gerar_calendario" clienteId={c.id} disabled={!aprovada} onDone={() => setGerar(false)}
+            <AgentButton agente="estrategista" acao="gerar_calendario" clienteId={c.id} disabled={!!falta} onDone={() => setGerar(false)}
               entrada={() => ({ periodo: { inicio: g.inicio, fim: g.fim }, canal: g.canal, quantidade: g.qtd, direcionamento: g.dir, instrucao: "Devolva cada post em 'posts', com tema, roteiro, direção e legenda completos." })}>Gerar conteúdos</AgentButton></>}>
           <p className="muted" style={{ margin: 0 }}>Considera cadastro, briefing, cérebro da marca, escopos, tarefas, análise aprovada, ideias e datas. Cada post vem com tema, roteiro, direção e legenda, e passa pelo Revisor antes da fila.</p>
-          {!aprovada && <div className="small" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10 }}>Aprove uma análise na aba Onboarding deste cliente para liberar a geração de feed e stories.</div>}
+          {falta && <div className="small" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10 }}>{falta}</div>}
           <div className="grid g4">
             <Field label="Início do período"><input className="in" type="date" value={g.inicio} onChange={(e) => setG({ ...g, inicio: e.target.value })} /></Field>
             <Field label="Fim do período"><input className="in" type="date" value={g.fim} onChange={(e) => setG({ ...g, fim: e.target.value })} /></Field>

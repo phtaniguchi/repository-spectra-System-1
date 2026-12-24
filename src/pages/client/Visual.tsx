@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlignCenter, Check, Download, FileText, FolderOpen, Image, Images, LayoutGrid, Link2, MessageCircleHeart, Palette, Plus, Send, Shapes, ShieldCheck, Sparkles, Star, Trash2, Type, Upload, X } from "lucide-react";
-import { saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useEtapa } from "@/lib/etapa";
+import { enderecoEtapa } from "@/lib/metrics";
 import { blobUrl } from "@/lib/supabase";
 import { useAprovacoes } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 import { pedirKitVisual, useMacs } from "@/lib/especialistas";
 import type { AgentOutput } from "@/lib/agents";
 import type { Arquivo, KitVisual, MidiaItem } from "@/lib/types";
-import { EtapaTopo, QuadroTitulo } from "@/components/Etapa";
+import { EtapaBloqueada, EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Empty, Field, errMsg, useToast } from "@/components/ui";
-import { useCliente } from "./ClientLayout";
+import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 const USOS = ["Distorcer ou esticar o logo", "Aplicar o logo sobre fundo sem contraste", "Trocar as cores oficiais do logo", "Adicionar sombras, contornos ou efeitos",
   "Rotacionar ou inclinar o logo", "Usar fontes fora do sistema tipográfico", "Reduzir abaixo do tamanho mínimo", "Invadir a área de proteção"];
@@ -46,7 +47,8 @@ export default function Visual() {
   const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
   const { rows: aprov } = useAprovacoes();
   const doc = items[0];
-  const { ref, aberto, setAberto } = useEtapa("visual", loading);
+  const etapa = useEtapaDaTrilha("05");
+  const { ref, aberto, setAberto } = useEtapa("visual", loading || etapa.carregando, etapa.agora, etapa.liberada);
   const [k, setK] = useState<KitVisual>({ clienteId: c.id, usosIncorretos: USOS, cores: [], fontes: [] });
   const [sub, setSub] = useState<(typeof SUBS)[number]>("Direção");
   const [dirty, setDirty] = useState(false);
@@ -60,7 +62,7 @@ export default function Visual() {
 
   const secoes = [!!(k.essencia || k.tom), !!k.cores?.length, !!k.fontes?.length, !!(k.logoId || k.conceitoLogo), !!(k.grade || k.modelos), !!k.usosIncorretos?.length, propostas.some((p) => p.status === "aprovado")];
   const pronto = secoes.filter(Boolean).length;
-  const gravar = async (kk: KitVisual) => { await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); };
+  const gravar = async (kk: KitVisual) => { await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); recarregar("kits_visuais"); };
   const salvar = async () => { try { await gravar(k); toast("Kit salvo."); } catch (e) { toast(errMsg(e)); } };
   const avisoPedido = (novo: boolean) => novo ? (online.length ? "O Diretor repassou ao Designer. O kit chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.")
     : "Já existe um pedido de kit na fila: ele vai usar o que está salvo agora.";
@@ -108,12 +110,14 @@ export default function Visual() {
 
   const somaCores = (k.cores ?? []).reduce((s, x) => s + (x.proporcao ?? 0), 0);
 
+  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="visual" n="05" titulo="Identidade e padrão visual" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
+
   return (
     <section className="card etapa-on" data-etapa="05" id="visual" ref={ref}>
-      <EtapaTopo icone={Palette} n="05" ok={!!(doc?.cores?.length && doc.fontes?.length && (doc.logoId || doc.conceitoLogo))} situacao="IDENTIDADE" titulo="Identidade e padrão visual" acoes={<>
+      <EtapaTopo icone={Palette} n="05" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Identidade e padrão visual" acoes={<>
         {aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="visual-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}
         {aberto && <button className="btn dark" onClick={salvar}>Salvar kit</button>}</>}>
-        {loading ? "Carregando…" : doc ? `Kit de marca com ${pronto} de 7 seções preenchidas.` : "O kit de marca ainda não foi criado."}</EtapaTopo>
+        {loading ? "Carregando…" : doc ? `Kit de marca com ${pronto} de 7 seções preenchidas.${etapa.ok ? "" : " A etapa conclui com cores, fontes e logo."}` : "O kit de marca ainda não foi criado."}</EtapaTopo>
 
       {aberto === false && !!(k.cores?.length || k.fontes?.length || k.logoId) && <div className="et-resumo">
         {k.logoId && <img src={blobUrl(k.logoId)} alt="Logo atual" style={{ height: 36, maxWidth: 110, objectFit: "contain" }} />}
