@@ -1,36 +1,42 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Check, Download, Inbox, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Download, Grid3x3, Inbox, ListChecks, Lock, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { getDoc, patchDoc, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useFila } from "@/lib/hooks";
-import { podeEnviar, SITUACAO, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
-import { addMonths, fmtDay, MESES, thisMonth, today, weeksOfMonth } from "@/lib/format";
+import { podeEnviar, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
+import { addMonths, DIAS, fmtDay, MESES, parseDay, plural, thisMonth, today, weeksOfMonth } from "@/lib/format";
 import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Arquivo, type Doc, type EtapaKey, type Post } from "@/lib/types";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
 import ListaGravacao from "@/components/ListaGravacao";
 import PostEditor from "@/components/PostEditor";
-import { capaDoPost, Selo } from "@/components/PostVisual";
+import { capaDoPost, ICONE_ETAPA, Selo, SINAL } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
-import { Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
+import { Avatar, Bar, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
 import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 const SITS: Situacao[] = ["A fazer", "Em produção", "Em aprovação", "Em ajuste", "Aprovado"];
-const FUNDO: Record<Situacao, string> = { "A fazer": "#fff", "Em produção": "var(--violet-soft)", "Em aprovação": "#fff8e3", "Em ajuste": "var(--danger-soft)", Aprovado: "#2f7d5b" };
+const ROTULO: Record<Situacao, string> = { "A fazer": "A fazer", "Em produção": "Em produção", "Em aprovação": "Em aprovação", "Em ajuste": "Em ajuste", Aprovado: "Aprovados" };
+type Visao = "semanal" | "mensal" | "feed" | "gravacao" | "lote";
+const VISOES: [Visao, string, LucideIcon][] = [["semanal", "Semanal", Columns3], ["mensal", "Mensal", CalendarDays], ["feed", "Feed", Grid3x3], ["gravacao", "Gravação", Clapperboard], ["lote", "Em lote", ListChecks]];
+const diaSemana = (d: string) => DIAS[parseDay(d).getDay()].slice(0, 3).toLowerCase();
 
-/** Cartão do calendário: a cor é a situação do post; ao passar o mouse aparece a arte e cada etapa. */
-function PostCard({ p, sit, cli, onOpen, compact }: { p: Doc<Post>; cli: SituacaoCliente | null; sit: Record<EtapaKey, Situacao>; onOpen: () => void; compact?: boolean }) {
-  const st = situacaoGeral(sit), verde = st === "Aprovado";
+/** Cartão do calendário: a cor (`data-sit` no app.css) é a situação do post; ao passar o mouse aparece cada etapa pelo nome. */
+function PostCard({ p, sit, cli, onOpen, linha }: { p: Doc<Post>; cli: SituacaoCliente | null; sit: Record<EtapaKey, Situacao>; onOpen: () => void; /** Deitado, para a lista em lote. */ linha?: boolean }) {
+  const st = situacaoGeral(sit), Sinal = SINAL[st];
   const capa = capaDoPost(p);
   const pe = p.publicacao === "Publicado" ? "Publicado" : p.publicacao === "Programação automática" ? "A caminho das redes" : cli ? ROTULO_CLIENTE[cli][0] : st;
   return (
-    <button onClick={onOpen} className="semana-post" style={{ background: FUNDO[st], borderColor: verde ? "#1f5e43" : SITUACAO[st].cor, color: verde ? "#fff" : undefined }}>
-      <span className="row nowrap small" style={{ gap: 5, opacity: .85 }}>{verde && <Check size={13} aria-hidden="true" />}{fmtDay(p.data)} · {p.hora}</span>
-      <b style={{ overflowWrap: "anywhere" }}>{p.titulo || "Sem título"}</b>
-      <span className="small" style={{ opacity: .85 }}>{p.formato} · {p.redes[0]}{p.redes.length > 1 ? ` +${p.redes.length - 1}` : ""}</span>
-      <span className="small" style={{ fontWeight: 700 }}>{pe}{p.geradoPorAgente ? " · feito por agente" : ""}</span>
-      {!compact && <span className="espia">{capa && <img src={blobUrl(capa)} alt="" loading="lazy" />}
-        <span className="bolinhas">{ETAPAS_POST.map((e) => <span key={e.k}><i className="dot" style={{ background: SITUACAO[sit[e.k]].cor }} />{e.n}</span>)}</span></span>}
+    <button onClick={onOpen} className={`semana-post ${linha ? "linha" : ""}`} data-sit={st}>
+      {capa ? <img className="sp-capa" src={blobUrl(capa)} alt="" loading="lazy" /> : linha && <span className="sp-capa sp-sem"><ICONE_ETAPA.midia size={18} aria-hidden="true" /></span>}
+      <span className="sp-corpo">
+        <span className="sp-quando">{p.data ? <><b>{p.data.slice(8)}</b><span>{linha ? fmtDay(p.data).slice(6) : diaSemana(p.data)}</span></> : <span>Sem data</span>}<span className="sp-hora">{p.hora}</span></span>
+        <span className="sp-texto"><b className="sp-tit">{p.titulo || "Sem título"}</b>
+          <span className="sp-meta">{p.formato} · {p.redes[0]}{p.redes.length > 1 ? ` +${p.redes.length - 1}` : ""}{p.geradoPorAgente ? " · feito por agente" : ""}</span></span>
+        <span className="sp-etapas" aria-hidden="true">{ETAPAS_POST.map((e) => <i key={e.k} data-sit={sit[e.k]} />)}</span>
+      </span>
+      <span className="sp-pe"><Sinal size={13} aria-hidden="true" />{pe}</span>
+      {!linha && <span className="espia">{ETAPAS_POST.map((e) => { const I = ICONE_ETAPA[e.k]; return <span key={e.k} data-sit={sit[e.k]}><i><I size={13} aria-hidden="true" /></i><b>{e.n}</b><small>{sit[e.k]}</small></span>; })}</span>}
     </button>
   );
 }
@@ -50,7 +56,7 @@ export default function Content() {
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
   const [fmt, setFmt] = useState(""); const [rede, setRede] = useState(""); const [tag, setTag] = useState(""); const [q, setQ] = useState("");
-  const [view, setView] = useState<"semanal" | "mensal" | "feed" | "gravacao" | "lote">("semanal");
+  const [view, setView] = useState<Visao>("semanal");
   const [sel, setSel] = useState<string[]>([]);
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
@@ -89,79 +95,93 @@ export default function Content() {
   const diasMes = new Date(y, m, 0).getDate();
   const offset = new Date(y, m - 1, 1).getDay();
 
+  const doCanal = doMes.filter((p) => p.canal === canal);
+  const semanas = weeksOfMonth(mes), hoje = today();
+
   return (
     <>
-      <section className="card">
-        <div className="row">
-          <button className="btn icon" aria-label="Mês anterior" onClick={() => setMes(addMonths(mes, -1))}>‹</button>
-          <select className="sel" style={{ width: 150 }} aria-label="Mês do calendário" value={m} onChange={(e) => setMes(`${y}-${String(e.target.value).padStart(2, "0")}`)}>{MESES.map((n, i) => <option key={n} value={i + 1}>{n[0].toUpperCase() + n.slice(1)}</option>)}</select>
-          <select className="sel" style={{ width: 110 }} aria-label="Ano do calendário" value={y} onChange={(e) => setMes(`${e.target.value}-${String(m).padStart(2, "0")}`)}>{Array.from({ length: 19 }, (_, i) => 2024 + i).map((a) => <option key={a}>{a}</option>)}</select>
-          <button className="btn icon" aria-label="Próximo mês" onClick={() => setMes(addMonths(mes, 1))}>›</button>
-          <button className="btn" onClick={() => setMes(thisMonth())}>Hoje</button>
-          <span className="grow" />
-          <button className="btn" onClick={() => setGerar(true)} title={falta || undefined}>Gerar calendário com IA</button>
-          <button className="btn primary" onClick={() => novo()}><Plus size={16} />Novo conteúdo</button>
+      <div className="ct">
+      <section className="card ct-topo">
+        <div className="ct-linha">
+          <div className="ct-mes">
+            <button aria-label="Mês anterior" onClick={() => setMes(addMonths(mes, -1))}><ChevronLeft size={20} /></button>
+            <select aria-label="Mês do calendário" value={m} onChange={(e) => setMes(`${y}-${String(e.target.value).padStart(2, "0")}`)}>{MESES.map((n, i) => <option key={n} value={i + 1}>{n[0].toUpperCase() + n.slice(1)}</option>)}</select>
+            <select aria-label="Ano do calendário" value={y} onChange={(e) => setMes(`${e.target.value}-${String(m).padStart(2, "0")}`)}>{Array.from({ length: 19 }, (_, i) => 2024 + i).map((a) => <option key={a}>{a}</option>)}</select>
+            <button aria-label="Próximo mês" onClick={() => setMes(addMonths(mes, 1))}><ChevronRight size={20} /></button>
+          </div>
+          <button className="btn ct-hoje" onClick={() => setMes(thisMonth())}>Hoje</button>
+          <div className="ct-acoes">
+            <button className="btn suave" onClick={() => setGerar(true)} title={falta || undefined}><Sparkles size={16} />Gerar calendário com IA</button>
+            <button className="btn primary" onClick={() => novo()}><Plus size={17} />Novo conteúdo</button>
+          </div>
         </div>
-        <div className="row">
-          {SITS.map((s) => <button key={s} className={`btn ${status === s ? "dark" : ""}`} aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}><span className="dot" style={{ background: SITUACAO[s].cor }} />{doMes.filter((p) => p.canal === canal && sitDe(p) === s).length} {s}</button>)}
-          <Seg label="Canal" value={canal} onChange={setCanal} options={[{ k: "Feed", n: `Feed ${doMes.filter((p) => p.canal === "Feed").length}` }, { k: "Stories", n: `Stories ${doMes.filter((p) => p.canal === "Stories").length}` }]} />
-          <span className="grow" />
-          <div className="row nowrap card dark" style={{ padding: "6px 12px", borderRadius: 12, gap: 8 }}><span className="small">Mês aprovado</span><div className="bar" style={{ width: 90 }}><i style={{ width: `${doMes.length ? (aprovadosMes / doMes.length) * 100 : 0}%`, background: "var(--amber)" }} /></div><b className="small" style={{ color: "var(--amber-light)" }}>{aprovadosMes}/{doMes.length}</b></div>
+        <div className="ct-sits" role="group" aria-label="Filtrar por situação">
+          {SITS.map((s) => { const I = SINAL[s], n = doCanal.filter((p) => sitDe(p) === s).length; return (
+            <button key={s} data-sit={s} data-zero={!n} aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}><i><I size={17} aria-hidden="true" /></i><b>{n}</b><span>{ROTULO[s]}</span></button>); })}
         </div>
-        <div className="row">
-          <select className="sel" style={{ width: 170 }} aria-label="Filtrar formato" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="">Todos os formatos</option><option>Estático</option><option>Carrossel</option><option>Reels</option></select>
-          <select className="sel" style={{ width: 170 }} aria-label="Filtrar rede social" value={rede} onChange={(e) => setRede(e.target.value)}><option value="">Todas as redes</option>{REDES_POST.map((r) => <option key={r}>{r}</option>)}</select>
-          <select className="sel" style={{ width: 150 }} aria-label="Filtrar tag" value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Todas as tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
-          <input className="in" style={{ flex: "1 1 180px", width: "auto" }} aria-label="Buscar conteúdo" placeholder="Buscar tema ou roteiro…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="ct-progresso"><span>Mês aprovado</span><Bar pct={doMes.length ? (aprovadosMes / doMes.length) * 100 : 0} color="var(--ok)" /><b>{aprovadosMes} de {doMes.length}</b></div>
+      </section>
+
+      {!!cartoes.length && <div className="ct-aviso"><i><Inbox size={18} aria-hidden="true" /></i><span>{cartoes.length === 1 ? "1 post deste cliente espera" : `${cartoes.length} posts deste cliente esperam`} sua decisão{cartoes.some((x) => !x.postId) ? ", incluindo posts novos que ainda não estão no calendário" : ""}.</span><Link className="btn amber" to={`/aprovacoes?cliente=${c.id}`}>Abrir em Aprovações<ChevronRight size={16} /></Link></div>}
+
+      <section className="card ct-barra">
+        <div className="ct-linha">
+          <div className="ct-visoes"><Seg label="Visualização" value={view} onChange={setView} options={VISOES.map(([k, n, I]) => ({ k, n: <><I size={16} aria-hidden="true" />{n}</> }))} /></div>
+          <Seg label="Canal" value={canal} onChange={setCanal} options={(["Feed", "Stories"] as const).map((k) => ({ k, n: <>{k} <i>{doMes.filter((p) => p.canal === k).length}</i></> }))} />
+        </div>
+        <div className="ct-filtros">
+          <label className="ct-busca"><Search size={16} aria-hidden="true" /><input className="in" aria-label="Buscar conteúdo" placeholder="Buscar tema ou roteiro…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <select className={`sel ${fmt ? "on" : ""}`} aria-label="Filtrar formato" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="">Todos os formatos</option><option>Estático</option><option>Carrossel</option><option>Reels</option></select>
+          <select className={`sel ${rede ? "on" : ""}`} aria-label="Filtrar rede social" value={rede} onChange={(e) => setRede(e.target.value)}><option value="">Todas as redes</option>{REDES_POST.map((r) => <option key={r}>{r}</option>)}</select>
+          <select className={`sel ${tag ? "on" : ""}`} aria-label="Filtrar tag" value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Todas as tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
           <button className="btn" onClick={exportar}><Download size={16} />Exportar calendário</button>
-          <Seg label="Visualização" value={view} onChange={setView} options={[{ k: "semanal", n: "Semanal" }, { k: "mensal", n: "Mensal" }, { k: "feed", n: "Feed" }, { k: "gravacao", n: "Gravação" }, { k: "lote", n: "Em lote" }]} />
         </div>
       </section>
 
-      {!!cartoes.length && <div className="faixa warn" style={{ borderRadius: 14 }}><Inbox size={16} aria-hidden="true" /><span className="grow">{cartoes.length === 1 ? "1 post deste cliente espera" : `${cartoes.length} posts deste cliente esperam`} sua decisão{cartoes.some((x) => !x.postId) ? ", incluindo posts novos que ainda não estão no calendário" : ""}.</span><Link className="btn sm" to={`/aprovacoes?cliente=${c.id}`}>Abrir em Aprovações</Link></div>}
-
-      {view === "semanal" && <section className="grid g5" style={{ alignItems: "start" }}>
-        {weeksOfMonth(mes).map((w, i) => (
-          <div key={w.ini} className="card" style={{ padding: 12, minHeight: 300 }}>
-            <div className="row nowrap"><div className="grow"><b>Semana {i + 1}</b><div className="small muted">{fmtDay(w.ini)} – {fmtDay(w.fim)}</div></div><button className="btn sm icon" aria-label={`Adicionar conteúdo à semana ${i + 1}`} onClick={() => novo(w.ini)}><Plus size={14} /></button></div>
-            {list.filter((p) => (p.data ?? "") >= w.ini && (p.data ?? "") <= w.fim).map((p) => <PostCard key={p.id} p={p} sit={sits.get(p.id)!} cli={cliDe(p)} onOpen={() => setEdit(p)} />)}
-            <button onClick={() => novo(w.ini)} className="empty" style={{ cursor: "pointer", background: "transparent", minHeight: 80, padding: 10 }}>Uma ideia cabe aqui.<b style={{ color: "var(--violet-ink)", fontSize: 13 }}>Adicionar conteúdo</b></button>
-          </div>))}
+      {view === "semanal" && <section className="ct-semanas" style={{ "--min": semanas.length > 5 ? "172px" : "200px" } as React.CSSProperties}>
+        {semanas.map((w, i) => {
+          const daSemana = list.filter((p) => (p.data ?? "") >= w.ini && (p.data ?? "") <= w.fim), atual = hoje >= w.ini && hoje <= w.fim;
+          return <div key={w.ini} className="ct-semana" data-atual={atual}>
+            <header><div><h3>Semana {i + 1}</h3><span>{w.ini.slice(8)} a {fmtDay(w.fim)}</span></div>{atual && <span className="pill violet">Agora</span>}</header>
+            {daSemana.map((p) => <PostCard key={p.id} p={p} sit={sits.get(p.id)!} cli={cliDe(p)} onOpen={() => setEdit(p)} />)}
+            <button onClick={() => novo(w.ini)} className="ct-add" aria-label={`Adicionar conteúdo à semana ${i + 1}`}>{!daSemana.length && <span>Uma ideia cabe aqui.</span>}<b><Plus size={15} aria-hidden="true" />Adicionar conteúdo</b></button>
+          </div>; })}
       </section>}
 
-      {view === "mensal" && <section className="card">
-        <div className="grid g7" style={{ gap: 4 }}>
-          {["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((d) => <span key={d} className="eb" style={{ textAlign: "center" }}>{d}</span>)}
-          {Array.from({ length: offset }, (_, i) => <span key={`v${i}`} />)}
+      {view === "mensal" && <section className="card ct-mensal">
+          {DIAS.map((d) => <span key={d} className="ct-dow">{d.slice(0, 3)}</span>)}
+          {Array.from({ length: offset }, (_, i) => <span key={`v${i}`} className="ct-vago" />)}
           {Array.from({ length: diasMes }, (_, i) => {
             const d = `${mes}-${String(i + 1).padStart(2, "0")}`;
-            return <div key={d} style={{ border: d === today() ? "2px solid var(--violet)" : "1px solid var(--line-2)", borderRadius: 10, minHeight: 96, padding: 4 }} className="col">
-              <div className="row nowrap small"><b className="grow">{i + 1}</b><button className="btn sm icon" style={{ minHeight: 24, width: 24 }} aria-label={`Novo conteúdo em ${i + 1}`} onClick={() => novo(d)}>+</button></div>
-              {list.filter((p) => p.data === d).map((p) => <button key={p.id} onClick={() => setEdit(p)} className="small" style={{ border: 0, borderLeft: `3px solid ${SITUACAO[sitDe(p)].cor}`, background: "var(--soft-2)", textAlign: "left", padding: "2px 4px", borderRadius: 4, cursor: "pointer" }}>{p.hora} {p.titulo}</button>)}
+            return <div key={d} className="ct-dia" data-hoje={d === hoje}>
+              <header><b>{i + 1}</b><small>{diaSemana(d)}</small><button aria-label={`Novo conteúdo em ${i + 1}`} onClick={() => novo(d)}><Plus size={15} /></button></header>
+              {list.filter((p) => p.data === d).map((p) => <button key={p.id} data-sit={sitDe(p)} onClick={() => setEdit(p)} title={`${p.titulo || "Sem título"} · ${sitDe(p)}`}><small>{p.hora}</small><span>{p.titulo || "Sem título"}</span></button>)}
             </div>;
           })}
-        </div>
       </section>}
 
-      {view === "feed" && <section className="card" style={{ maxWidth: 520 }}>
-        <div className="grid g3" style={{ gap: 3 }}>{list.map((p) => {
+      {view === "feed" && <section className="card ct-feed">
+        <header><Avatar name={c.nome} color={c.cor} photo={c.fotoId} size={56} /><div><b>{c.handle || c.nome}</b><span>Prévia do perfil como o seguidor verá.</span></div></header>
+        <div className="ct-grade">{list.map((p) => {
           const capa = p.etapas.midia.capaId ?? p.etapas.midia.itens[0]?.id;
-          return <button key={p.id} onClick={() => setEdit(p)} aria-label={p.titulo} style={{ aspectRatio: "4/5", border: 0, borderRadius: 6, cursor: "pointer", background: capa ? `center/cover url(${blobUrl(capa)})` : "linear-gradient(135deg,#ede6fb,#f7f5f1)", position: "relative", padding: 6, display: "flex", alignItems: "flex-end" }}>
-            <Selo s={sitDe(p)} /></button>;
+          return <button key={p.id} onClick={() => setEdit(p)} aria-label={p.titulo} style={capa ? { backgroundImage: `url(${blobUrl(capa)})` } : undefined}>
+            {!capa && <span>{p.titulo || "Sem título"}</span>}<Selo s={sitDe(p)} /></button>;
         })}</div>
-        <span className="small muted">Prévia do perfil como o seguidor verá.</span>
+        {!list.length && <Empty title="Nenhum conteúdo por aqui.">Mude o mês ou os filtros, ou crie um conteúdo novo.</Empty>}
       </section>}
 
       {view === "gravacao" && <ListaGravacao posts={posts} arquivos={arquivos} onAbrir={setEdit} />}
 
-      {view === "lote" && <section className="card">
-        <div className="row"><label className="row"><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>
-          <b>{sel.length} selecionado(s)</b>
-          <button className="btn" disabled={!sel.length} onClick={enviarLote}><Inbox size={16} />Enviar para aprovação</button><span className="small muted">A decisão acontece na aba Aprovações.</span></div>
-        {list.map((p) => <label key={p.id} className="list-row"><input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /><div className="grow"><PostCard p={p} sit={sits.get(p.id)!} cli={cliDe(p)} compact onOpen={() => setEdit(p)} /></div></label>)}
+      {view === "lote" && <section className="card ct-lote">
+        <div className="ct-lote-topo" data-on={!!sel.length}><label><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>
+          <span><b>{plural(sel.length, "selecionado", "selecionados")}</b> · A decisão acontece na aba Aprovações.</span>
+          <button className="btn primary" disabled={!sel.length} onClick={enviarLote}><Inbox size={16} />Enviar para aprovação</button></div>
+        {list.map((p) => <div key={p.id} className="ct-lote-item"><label><input type="checkbox" aria-label={`Selecionar ${p.titulo || "conteúdo sem título"}`} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></label><PostCard p={p} sit={sits.get(p.id)!} cli={cliDe(p)} linha onOpen={() => setEdit(p)} /></div>)}
+        {!list.length && <Empty title="Nenhum conteúdo por aqui.">Mude o mês ou os filtros, ou crie um conteúdo novo.</Empty>}
       </section>}
 
-      <div className="row small muted" style={{ justifyContent: "space-between" }}><span><b style={{ color: "var(--text)" }}>{list.length} conteúdo(s)</b> · {canal} · {MESES[m - 1]} {y}</span><span>Horários em Brasília · GMT−3</span></div>
+      <div className="row small muted" style={{ justifyContent: "space-between" }}><span><b style={{ color: "var(--text)" }}>{plural(list.length, "conteúdo", "conteúdos")}</b> · {canal} · {MESES[m - 1]} de {y}</span><span>Horários em Brasília · GMT−3</span></div>
+      </div>
 
       {edit && <PostEditor key={(edit as Doc<Post>).id ?? "novo"} post={edit} onClose={() => setEdit(null)} onNext={() => { const i = list.findIndex((p) => p.id === (edit as Doc<Post>).id); setEdit(list[i + 1] ?? null); }} />}
       {gerar && (
@@ -170,7 +190,7 @@ export default function Content() {
             <AgentButton agente="estrategista" acao="gerar_calendario" clienteId={c.id} disabled={!!falta} onDone={() => setGerar(false)}
               entrada={() => ({ periodo: { inicio: g.inicio, fim: g.fim }, canal: g.canal, quantidade: g.qtd, direcionamento: g.dir, instrucao: "Devolva cada post em 'posts', com tema, roteiro, direção e legenda completos." })}>Gerar conteúdos</AgentButton></>}>
           <p className="muted" style={{ margin: 0 }}>Considera cadastro, briefing, cérebro da marca, escopos, tarefas, análise aprovada, ideias e datas. Cada post vem com tema, roteiro, direção e legenda, e passa pelo Revisor antes da fila.</p>
-          {falta && <div className="small" style={{ background: "#fff8e8", color: "var(--amber-ink)", borderRadius: 12, padding: 10 }}>{falta}</div>}
+          {falta && <div className="faixa warn" style={{ borderRadius: 14, padding: "12px 14px" }}><Lock size={16} aria-hidden="true" /><span className="grow">{falta}</span></div>}
           <div className="grid g4">
             <Field label="Início do período"><input className="in" type="date" value={g.inicio} onChange={(e) => setG({ ...g, inicio: e.target.value })} /></Field>
             <Field label="Fim do período"><input className="in" type="date" value={g.fim} onChange={(e) => setG({ ...g, fim: e.target.value })} /></Field>

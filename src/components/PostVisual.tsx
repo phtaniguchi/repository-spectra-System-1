@@ -6,7 +6,7 @@ import { SITUACAO, type Situacao } from "@/lib/fila";
 import { ETAPAS_POST, type EtapaKey, type Post } from "@/lib/types";
 
 export const ICONE_ETAPA: Record<EtapaKey, typeof Image> = { tema: Lightbulb, roteiro: FileText, direcao: Clapperboard, midia: Image, legenda: MessageSquareText };
-const SINAL: Record<Situacao, typeof Image> = { Aprovado: Check, "Em aprovação": Hourglass, "Em produção": Sparkles, "Em ajuste": Pencil, "A fazer": Circle };
+export const SINAL: Record<Situacao, typeof Image> = { Aprovado: Check, "Em aprovação": Hourglass, "Em produção": Sparkles, "Em ajuste": Pencil, "A fazer": Circle };
 
 export function Selo({ s, children }: { s: Situacao; children?: ReactNode }) {
   const I = SINAL[s];
