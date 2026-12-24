@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, ChevronDown, Clapperboard, Download, ExternalLink, File, Files as Files2, FileSignature, FileText, Folder, FolderCheck, FolderInput, FolderOpen, FolderPlus, HardDrive, Image, Inbox, Music, Palette, PencilLine, Rocket, Search, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Clapperboard, Download, ExternalLink, File, Files as Files2, FileSignature, FileText, Folder, FolderCheck, FolderInput, FolderOpen, FolderPlus, HardDrive, Image, Images, Inbox, Music, Palette, PencilLine, Rocket, Search, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
 import { ehImagem, ehVideo, LIMITES, passaDoLimite } from "@/lib/anexos";
 import { apagarVideo, espacoVideos, GRATIS_GB, videoUrl } from "@/lib/videos";
 import { fmtDateTime, fmtSize, plural } from "@/lib/format";
-import type { Arquivo, Doc, MidiaItem } from "@/lib/types";
+import { comPastaDoPost } from "@/lib/material";
+import type { Arquivo, Doc, MidiaItem, Post } from "@/lib/types";
 import { Avatar, Bar, Confirm, Empty, Field, Modal, Seg, errMsg, useToast } from "@/components/ui";
 
 const PADRAO = ["A usar", "Novos arquivos", "Usados", "Marca", "Contratos", "Onboarding"];
@@ -23,7 +24,7 @@ const tipoDe = (m: { nome?: string; tipo?: string }): keyof typeof TIPO_ICONE =>
 const extensao = (nome: string) => /\.([a-z0-9]{1,5})$/i.exec(nome)?.[1].toUpperCase() ?? "ARQUIVO";
 
 /** Um arquivo: prévia no topo, nome e pasta no meio, portal e ações no pé. */
-function Cartao({ a, cid, pastas, marcado, onMarcar, onRenomear, onExcluir }: { a: Doc<Arquivo>; cid: string; pastas: string[]; marcado: boolean; onMarcar: (on: boolean) => void; onRenomear: () => void; onExcluir: () => void }) {
+function Cartao({ a, cid, pastas, marcado, onMarcar, onMover, onRenomear, onExcluir }: { a: Doc<Arquivo>; cid: string; pastas: string[]; marcado: boolean; onMarcar: (on: boolean) => void; onMover: (pasta: string) => void; onRenomear: () => void; onExcluir: () => void }) {
   const tipo = tipoDe(a), Ic = TIPO_ICONE[tipo], abrir = a.assetId ? blobUrl(a.assetId) : a.url;
   const previa = !!a.assetId && /^image\/(png|jpe?g|webp|gif|svg|avif)/.test(a.tipo ?? "");
   const baixar = a.assetId ? blobUrl(a.assetId) : a.videoId ? `${videoUrl(a.videoId)}?baixar` : "";
@@ -35,7 +36,7 @@ function Cartao({ a, cid, pastas, marcado, onMarcar, onRenomear, onExcluir }: { 
       <div className="aq-corpo">
         <a href={abrir} title={a.nome} target="_blank" rel="noreferrer">{a.nome}</a>
         <small>{[fmtSize(a.tamanho), fmtDateTime(a.em)].filter(Boolean).join(" · ")}</small>
-        <label className="aq-mover"><FolderInput size={15} aria-hidden="true" /><select aria-label={`Mover ${a.nome} para outra pasta`} value={a.pasta} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { pasta: e.target.value })}>{pastas.map((p) => <option key={p}>{p}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></label>
+        <label className="aq-mover"><FolderInput size={15} aria-hidden="true" /><select aria-label={`Mover ${a.nome} para outra pasta`} value={a.pasta} onChange={(e) => onMover(e.target.value)}>{pastas.map((p) => <option key={p}>{p}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></label>
       </div>
       <footer>
         <label className="chave" title="Liberar no portal do cliente"><input type="checkbox" role="switch" aria-label={`Liberar ${a.nome} no portal do cliente`} checked={!!a.portal} onChange={(e) => patchDoc<Arquivo>("arquivos", a.id, { portal: e.target.checked })} /><i aria-hidden="true" />{a.portal ? "No portal" : "Fora do portal"}</label>
@@ -53,13 +54,22 @@ export default function Files() {
   const { ativos: clientes } = useClientes();
   const cid = sp.get("cliente") ?? "";
   const cliente = clientes.find((c) => c.id === cid);
-  const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", cid]], !!cid);
+  const { items: guardados } = useDocs<Arquivo>("arquivos", [["clienteId", cid]], !!cid);
+  const { items: posts } = useDocs<Post>("posts", [["clienteId", cid]], !!cid);
+  const arquivos = useMemo(() => comPastaDoPost(guardados, posts), [guardados, posts]);
+  /** Pastas dos posts já prontos, com o bruto de cada um. */
+  const dePost = new Map(arquivos.filter((a, i) => a.pasta !== guardados[i].pasta).map((a) => [a.pasta, a.postId!]));
   const { items: caps } = useDocs<Captacao>("captacoes", [["clienteId", cid]], !!cid);
   const { items: cfg } = useDocs<{ pastas?: string[]; clienteId?: string }>("config");
   const extras = cfg.find((c) => c.id === `pastas-${cid}`)?.pastas ?? [];
-  const pastas = [...PADRAO, ...extras];
+  /** As do post que sai mais tarde vêm primeiro. */
+  const quando = (x: string) => posts.find((p) => p.id === dePost.get(x))?.data ?? "";
+  const pastasDePost = [...dePost.keys()].filter((x) => !extras.includes(x)).sort((a, b) => quando(b).localeCompare(quando(a)) || a.localeCompare(b));
+  const pastas = [...PADRAO, ...extras, ...pastasDePost];
+  const [postsFechado, setPostsFechado] = useState(() => { try { return localStorage.getItem("arquivos-posts-recolhido") === "1"; } catch { return false; } });
+  const recolher = (v: boolean) => { setPostsFechado(v); try { localStorage.setItem("arquivos-posts-recolhido", v ? "1" : "0"); } catch { /* sem armazenamento: vale só agora */ } };
   const [aba, setAba] = useState<"captacoes" | "final">("final");
-  const [pasta, setPasta] = useState("");
+  const [pasta, setPasta] = useState(sp.get("pasta") ?? "");
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [novaPasta, setNovaPasta] = useState<null | "final" | "captacao">(null);
@@ -77,15 +87,18 @@ export default function Files() {
 
   const enviar = async (files: FileList | null, destino = "Novos arquivos") => {
     if (!files || !cid) return;
+    if (!pastas.includes(destino)) destino = "Novos arquivos";
     try {
       for (const f of Array.from(files)) {
         const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; }
         const u = await uploadFile(f);
-        await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: destino, assetId: u.id, em: new Date().toISOString() });
+        await saveDoc<Arquivo>("arquivos", { clienteId: cid, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: dePost.has(destino) ? "A usar" : destino, ...(dePost.has(destino) ? { postId: dePost.get(destino) } : {}), assetId: u.id, em: new Date().toISOString() });
       }
       toast("Arquivos enviados.");
     } catch (e) { toast(errMsg(e)); }
   };
+  /** Pasta de post não é gravada: o arquivo só fica ligado ao post. Tirar de lá à mão prende o arquivo na pasta escolhida. */
+  const mover = (a: Doc<Arquivo>, destino: string) => patchDoc<Arquivo>("arquivos", a.id, dePost.has(destino) ? { postId: dePost.get(destino), pastaFixa: false } : { pasta: destino, ...(a.postId ? { pastaFixa: true } : {}) }).catch((e) => toast(errMsg(e)));
   const excluir = async (ids: string[]) => {
     try {
       for (const id of ids) { const a = arquivos.find((x) => x.id === id); if (a?.assetId) await sb.storage.from("midias").remove([a.assetId]); if (a?.videoId) await apagarVideo(a.videoId); await deleteDoc("arquivos", id); }
@@ -136,6 +149,11 @@ export default function Files() {
   };
 
   const novos = arquivos.filter((a) => a.pasta === "Novos arquivos").length;
+  const cartaoPasta = (p: string) => { const n = arquivos.filter((a) => a.pasta === p).length, Ic = PASTA_ICONE[p] ?? Folder; return (
+                <div key={p} data-pasta={p} data-zero={!n}>
+                  <button aria-pressed={pasta === p} onClick={() => setPasta(p)}><Ic size={20} aria-hidden="true" /><b>{p}</b><small>{!n ? "Vazia" : p === "Novos arquivos" ? `${novos} esperando pasta` : plural(n, "arquivo", "arquivos")}</small></button>
+                  {extras.includes(p) && <button className="cerebro-lixo" aria-label={`Excluir a pasta ${p}`} title="Excluir pasta" onClick={() => setDelPasta(p)}><Trash2 size={15} /></button>}
+                </div>); };
   const passou = !!espaco && espaco.bytes > GRATIS_GB * 1e9;
 
   return (
@@ -165,13 +183,16 @@ export default function Files() {
             <div className="aq-abas"><Seg label="Seção" value={aba} onChange={setAba} options={[{ k: "final", n: <><FolderOpen size={16} aria-hidden="true" />Material finalizado <i>{arquivos.length}</i></> }, { k: "captacoes", n: <><Clapperboard size={16} aria-hidden="true" />Captações <i>{caps.length}</i></> }]} /></div>
             {aba === "final" && <div className="aq-pastas" role="group" aria-label="Pastas">
               <div data-pasta="Todos"><button aria-pressed={!pasta} onClick={() => setPasta("")}><Files2 size={20} aria-hidden="true" /><b>Todos</b><small>{plural(arquivos.length, "arquivo", "arquivos")}</small></button></div>
-              {pastas.map((p) => { const n = arquivos.filter((a) => a.pasta === p).length, Ic = PASTA_ICONE[p] ?? Folder; return (
-                <div key={p} data-pasta={p} data-zero={!n}>
-                  <button aria-pressed={pasta === p} onClick={() => setPasta(p)}><Ic size={20} aria-hidden="true" /><b>{p}</b><small>{!n ? "Vazia" : p === "Novos arquivos" ? `${novos} esperando pasta` : plural(n, "arquivo", "arquivos")}</small></button>
-                  {!PADRAO.includes(p) && <button className="cerebro-lixo" aria-label={`Excluir a pasta ${p}`} title="Excluir pasta" onClick={() => setDelPasta(p)}><Trash2 size={15} /></button>}
-                </div>); })}
+              {[...PADRAO, ...extras].map(cartaoPasta)}
               <button className="aq-nova" onClick={() => setNovaPasta("final")}><FolderPlus size={18} aria-hidden="true" />Nova pasta</button>
             </div>}
+            {aba === "final" && <section className="aq-posts" aria-label="Pastas dos posts">
+              <button type="button" className="aq-posts-topo" aria-expanded={!postsFechado} aria-controls="pastas-posts" onClick={() => recolher(!postsFechado)}><Images size={19} aria-hidden="true" />
+                <span><b>Pastas dos posts <i>{pastasDePost.length}</i></b><small>{postsFechado && pastasDePost.includes(pasta) ? `Aberta agora: ${pasta}` : "O material bruto de cada post que já foi aprovado."}</small></span>
+                <em>{postsFechado ? "Abrir" : "Recolher"}</em><ChevronDown size={18} aria-hidden="true" /></button>
+              {!postsFechado && <div id="pastas-posts">{pastasDePost.length ? <div className="aq-pastas" role="group" aria-label="Pastas de cada post">{pastasDePost.map(cartaoPasta)}</div>
+                : <p className="small muted" style={{ margin: 0 }}>Nenhuma por enquanto. Quando a arte ou o vídeo pronto de um post for aprovado, o material bruto dele aparece aqui.</p>}</div>}
+            </section>}
           </section>
 
           {aba === "final" ? <>
@@ -181,7 +202,7 @@ export default function Files() {
                 <label className="ct-busca"><Search size={16} aria-hidden="true" /><input className="in" aria-label="Buscar arquivos" placeholder="Buscar arquivo…" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
             </section>}
             {sel.length > 0 && <div className="bulkbar tk-lote"><span className="grow">{plural(sel.length, "item selecionado", "itens selecionados")}</span><button className="btn ghost" onClick={() => setDel(sel)}><Trash2 size={16} aria-hidden="true" />Excluir selecionados</button><button className="btn ghost" onClick={() => setSel([])}>Limpar seleção</button></div>}
-            {list.length ? <div className="aq-grade">{list.map((a) => <Cartao key={a.id} a={a} cid={cid} pastas={pastas} marcado={sel.includes(a.id)} onMarcar={(on) => setSel(on ? [...sel, a.id] : sel.filter((x) => x !== a.id))} onRenomear={() => { setRen(a); setNome(a.nome); }} onExcluir={() => setDel([a.id])} />)}</div>
+            {list.length ? <div className="aq-grade">{list.map((a) => <Cartao key={a.id} a={a} cid={cid} pastas={pastas} marcado={sel.includes(a.id)} onMarcar={(on) => setSel(on ? [...sel, a.id] : sel.filter((x) => x !== a.id))} onMover={(x) => mover(a, x)} onRenomear={() => { setRen(a); setNome(a.nome); }} onExcluir={() => setDel([a.id])} />)}</div>
               : <div className="mu-vazio">{q ? <Empty title="Nenhum arquivo com esse nome" action={<button className="btn" onClick={() => setQ("")}>Limpar busca</button>}>Tente outra palavra ou outra pasta.</Empty>
                 : <Empty title="Nenhum arquivo aqui ainda.">{pasta ? "Envie arquivos com esta pasta aberta ou mova para cá os que já existem." : "Envie fotos, vídeos e documentos da marca para começar."}</Empty>}</div>}
             <section className="aq-pe">

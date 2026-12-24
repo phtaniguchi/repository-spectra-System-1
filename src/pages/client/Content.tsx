@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Downlo
 import { getDoc, patchDoc, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useFila } from "@/lib/hooks";
-import { podeEnviar, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
+import { comEntregaDeMidia, podeEnviar, situacaoGeral, situacoes, type Situacao } from "@/lib/fila";
 import { addMonths, DIAS, fmtDay, MESES, parseDay, plural, thisMonth, today, weeksOfMonth } from "@/lib/format";
 import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Arquivo, type Doc, type EtapaKey, type Post } from "@/lib/types";
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
@@ -24,9 +24,8 @@ const VISOES: [Visao, string, LucideIcon][] = [["semanal", "Semanal", Columns3],
 const diaSemana = (d: string) => DIAS[parseDay(d).getDay()].slice(0, 3).toLowerCase();
 
 /** Cartão do calendário: a cor (`data-sit` no app.css) é a situação do post; ao passar o mouse aparece cada etapa pelo nome. */
-function PostCard({ p, sit, cli, onOpen, linha }: { p: Doc<Post>; cli: SituacaoCliente | null; sit: Record<EtapaKey, Situacao>; onOpen: () => void; /** Deitado, para a lista em lote. */ linha?: boolean }) {
+function PostCard({ p, capa, sit, cli, onOpen, linha }: { p: Doc<Post>; capa?: string; cli: SituacaoCliente | null; sit: Record<EtapaKey, Situacao>; onOpen: () => void; /** Deitado, para a lista em lote. */ linha?: boolean }) {
   const st = situacaoGeral(sit), Sinal = SINAL[st];
-  const capa = capaDoPost(p);
   const pe = p.publicacao === "Publicado" ? "Publicado" : p.publicacao === "Programação automática" ? "A caminho das redes" : cli ? ROTULO_CLIENTE[cli][0] : st;
   return (
     <button onClick={onOpen} className={`semana-post ${linha ? "linha" : ""}`} data-sit={st}>
@@ -54,6 +53,8 @@ export default function Content() {
   const sitDe = (p: Doc<Post>) => situacaoGeral(sits.get(p.id)!);
   const { items: analises } = useDocs<Analise>("analises", [["clienteId", c.id]]);
   const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
+  /** A arte entregue já aparece no calendário, antes da aprovação. */
+  const capaDe = (p: Doc<Post>) => capaDoPost(comEntregaDeMidia(p, p.id, cartoes).post);
   const semMaterial = posts.filter((p) => esperaMaterial(p) && sits.get(p.id)!.midia === "A fazer");
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
@@ -148,7 +149,7 @@ export default function Content() {
           const daSemana = list.filter((p) => (p.data ?? "") >= w.ini && (p.data ?? "") <= w.fim), atual = hoje >= w.ini && hoje <= w.fim;
           return <div key={w.ini} className="ct-semana" data-atual={atual}>
             <header><div><h3>Semana {i + 1}</h3><span>{w.ini.slice(8)} a {fmtDay(w.fim)}</span></div>{atual && <span className="pill violet">Agora</span>}</header>
-            {daSemana.map((p) => <PostCard key={p.id} p={p} sit={sits.get(p.id)!} cli={cliDe(p)} onOpen={() => setEdit(p)} />)}
+            {daSemana.map((p) => <PostCard key={p.id} p={p} capa={capaDe(p)} sit={sits.get(p.id)!} cli={cliDe(p)} onOpen={() => setEdit(p)} />)}
             <button onClick={() => novo(w.ini)} className="ct-add" aria-label={`Adicionar conteúdo à semana ${i + 1}`}>{!daSemana.length && <span>Uma ideia cabe aqui.</span>}<b><Plus size={15} aria-hidden="true" />Adicionar conteúdo</b></button>
           </div>; })}
       </section>}
@@ -183,7 +184,7 @@ export default function Content() {
         <div className="ct-lote-topo" data-on={!!sel.length}><label><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>
           <span><b>{plural(sel.length, "selecionado", "selecionados")}</b> · A decisão acontece na aba Aprovações.</span>
           <button className="btn primary" disabled={!sel.length} onClick={enviarLote}><Inbox size={16} />Enviar para aprovação</button></div>
-        {list.map((p) => <div key={p.id} className="ct-lote-item"><label><input type="checkbox" aria-label={`Selecionar ${p.titulo || "conteúdo sem título"}`} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></label><PostCard p={p} sit={sits.get(p.id)!} cli={cliDe(p)} linha onOpen={() => setEdit(p)} /></div>)}
+        {list.map((p) => <div key={p.id} className="ct-lote-item"><label><input type="checkbox" aria-label={`Selecionar ${p.titulo || "conteúdo sem título"}`} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></label><PostCard p={p} capa={capaDe(p)} sit={sits.get(p.id)!} cli={cliDe(p)} linha onOpen={() => setEdit(p)} /></div>)}
         {!list.length && <Empty title="Nenhum conteúdo por aqui.">Mude o mês ou os filtros, ou crie um conteúdo novo.</Empty>}
       </section>}
 
