@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Copy, ListChecks, Lock, MessageSquareQuote, NotebookPen } from "lucide-react";
-import { saveDoc, useDocs } from "@/lib/db";
+import { recarregar, saveDoc, useDocs } from "@/lib/db";
 import { useEtapa } from "@/lib/etapa";
+import { enderecoEtapa } from "@/lib/metrics";
 import type { Briefing as B } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
-import { EtapaTopo, QuadroTitulo } from "@/components/Etapa";
+import { EtapaBloqueada, EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Field, errMsg, useToast } from "@/components/ui";
-import { useCliente } from "./ClientLayout";
+import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
 /** Etapa 03 do Onboarding. Fica recolhido quando já há respostas; o link #briefing abre e rola até aqui. */
 export default function Briefing() {
@@ -18,11 +19,14 @@ export default function Briefing() {
   const [dirty, setDirty] = useState(false);
   useEffect(() => { if (doc && !dirty) setD({ ...doc }); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const respondido = !!doc?.respostas?.trim();
-  const { ref, aberto, setAberto } = useEtapa("briefing", loading, !respondido);
+  const etapa = useEtapaDaTrilha("03");
+  const { ref, aberto, setAberto } = useEtapa("briefing", loading || etapa.carregando, etapa.agora, etapa.liberada);
   const set = <K extends keyof B>(k: K, v: B[K]) => { setD((x) => ({ ...x, [k]: v })); setDirty(true); };
   const salvar = async () => {
-    try { await saveDoc<B>("briefings", { ...d, clienteId: c.id }, doc?.id ?? `${c.id}-briefing`); setDirty(false); toast("Briefing salvo."); } catch (e) { toast(errMsg(e)); }
+    try { await saveDoc<B>("briefings", { ...d, clienteId: c.id }, doc?.id ?? `${c.id}-briefing`); setDirty(false); recarregar("briefings"); toast("Briefing salvo."); } catch (e) { toast(errMsg(e)); }
   };
+
+  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="briefing" n="03" titulo="Briefing e contexto" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
 
   return (
     <section className="card etapa-on" data-etapa="03" id="briefing" ref={ref}>

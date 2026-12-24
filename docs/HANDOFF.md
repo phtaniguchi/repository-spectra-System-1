@@ -260,6 +260,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     - `extrairJson` lê do primeiro { ao último }: um bloco de código dentro de um texto da resposta derrubava a análise ("resposta fora do formato").
   - **Visual das etapas 03 a 06** (23/12/2026). Cabeçalho e títulos de quadro em `src/components/Etapa.tsx`; a cor de cada etapa vem de `data-etapa` no `app.css`. Recolhida, a etapa mostra um resumo do que está salvo. A pesquisa da etapa 04 ficou em abas (visão geral, posts, nicho, concorrentes). Só aparência: dados e pedidos não mudaram.
   - **Visual da aba Aprovações** (23/12/2026). Resumo no topo com atalhos para os três grupos; cor e ícone por tipo de entrega em `TIPO` (`Approvals.tsx`), com `data-tom` no `app.css`. O cartão do post mostra a data sobre a capa e as cinco etapas em trilho. Só aparência: decisões, filtros e dados não mudaram.
+  - **Onboarding em ordem** (23/12/2026): são 7 etapas e cada uma só abre quando as anteriores terminam (`trilhaOnboarding` em `src/lib/metrics.ts`). O que já foi salvo fora de ordem continua acessível.
+    Conclui com: 02 uma tarefa, 03 respostas do briefing, 04 estratégia aprovada, 05 cores, fontes e logo, 06 uma data, 07 um conteúdo no calendário. O botão "Gerar calendário com IA" segue a mesma ordem; pedidos ao Diretor e o "Novo conteúdo" manual não são bloqueados.
+    Etapas concluídas, partes prontas da etapa 04 e cartões da trilha podem ser recolhidos. A energia do cliente continua contando só as etapas 01 a 04. Teste: `scripts/teste-trilha.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

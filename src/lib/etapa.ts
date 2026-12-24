@@ -5,13 +5,13 @@ const SOLTA = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 
 /**
  * Etapa que abre e recolhe dentro do Onboarding. O link `#id` abre e rola até ela.
- * Enquanto os dados carregam `aberto` fica null; depois vale `abrirSozinha`, até a pessoa mexer.
+ * Enquanto os dados carregam ou a etapa está bloqueada, `aberto` fica null; depois vale `abrirSozinha`, até a pessoa mexer.
  */
-export function useEtapa(id: string, loading: boolean, abrirSozinha = false) {
+export function useEtapa(id: string, loading: boolean, abrirSozinha = false, liberada = true) {
   const [aberto, setAberto] = useState<boolean | null>(null);
   const ref = useRef<HTMLElement>(null);
   const { hash, key } = useLocation();
-  useEffect(() => { if (!loading) setAberto((x) => x ?? abrirSozinha); }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!loading && liberada) setAberto((x) => x ?? abrirSozinha); }, [loading, liberada]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (hash !== `#${id}` || loading) return;
     setAberto(true);
