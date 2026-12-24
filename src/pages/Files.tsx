@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, ChevronDown, Clapperboard, Download, ExternalLink, File, Files as Files2, FileSignature, FileText, Folder, FolderCheck, FolderInput, FolderOpen, FolderPlus, HardDrive, Image, Inbox, Music, Palette, PencilLine, Rocket, Search, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Clapperboard, Download, ExternalLink, File, Files as Files2, FileSignature, FileText, Folder, FolderCheck, FolderInput, FolderOpen, FolderPlus, HardDrive, Image, Images, Inbox, Music, Palette, PencilLine, Rocket, Search, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
 import { deleteDoc, getDoc, patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl, sb } from "@/lib/supabase";
 import { useClientes } from "@/lib/hooks";
@@ -62,7 +62,12 @@ export default function Files() {
   const { items: caps } = useDocs<Captacao>("captacoes", [["clienteId", cid]], !!cid);
   const { items: cfg } = useDocs<{ pastas?: string[]; clienteId?: string }>("config");
   const extras = cfg.find((c) => c.id === `pastas-${cid}`)?.pastas ?? [];
-  const pastas = [...PADRAO, ...extras, ...[...dePost.keys()].filter((x) => !extras.includes(x)).sort((a, b) => a.localeCompare(b))];
+  /** As do post que sai mais tarde vêm primeiro. */
+  const quando = (x: string) => posts.find((p) => p.id === dePost.get(x))?.data ?? "";
+  const pastasDePost = [...dePost.keys()].filter((x) => !extras.includes(x)).sort((a, b) => quando(b).localeCompare(quando(a)) || a.localeCompare(b));
+  const pastas = [...PADRAO, ...extras, ...pastasDePost];
+  const [postsFechado, setPostsFechado] = useState(() => { try { return localStorage.getItem("arquivos-posts-recolhido") === "1"; } catch { return false; } });
+  const recolher = (v: boolean) => { setPostsFechado(v); try { localStorage.setItem("arquivos-posts-recolhido", v ? "1" : "0"); } catch { /* sem armazenamento: vale só agora */ } };
   const [aba, setAba] = useState<"captacoes" | "final">("final");
   const [pasta, setPasta] = useState(sp.get("pasta") ?? "");
   const [q, setQ] = useState("");
@@ -144,6 +149,11 @@ export default function Files() {
   };
 
   const novos = arquivos.filter((a) => a.pasta === "Novos arquivos").length;
+  const cartaoPasta = (p: string) => { const n = arquivos.filter((a) => a.pasta === p).length, Ic = PASTA_ICONE[p] ?? Folder; return (
+                <div key={p} data-pasta={p} data-zero={!n}>
+                  <button aria-pressed={pasta === p} onClick={() => setPasta(p)}><Ic size={20} aria-hidden="true" /><b>{p}</b><small>{!n ? "Vazia" : p === "Novos arquivos" ? `${novos} esperando pasta` : plural(n, "arquivo", "arquivos")}</small></button>
+                  {extras.includes(p) && <button className="cerebro-lixo" aria-label={`Excluir a pasta ${p}`} title="Excluir pasta" onClick={() => setDelPasta(p)}><Trash2 size={15} /></button>}
+                </div>); };
   const passou = !!espaco && espaco.bytes > GRATIS_GB * 1e9;
 
   return (
@@ -173,13 +183,16 @@ export default function Files() {
             <div className="aq-abas"><Seg label="Seção" value={aba} onChange={setAba} options={[{ k: "final", n: <><FolderOpen size={16} aria-hidden="true" />Material finalizado <i>{arquivos.length}</i></> }, { k: "captacoes", n: <><Clapperboard size={16} aria-hidden="true" />Captações <i>{caps.length}</i></> }]} /></div>
             {aba === "final" && <div className="aq-pastas" role="group" aria-label="Pastas">
               <div data-pasta="Todos"><button aria-pressed={!pasta} onClick={() => setPasta("")}><Files2 size={20} aria-hidden="true" /><b>Todos</b><small>{plural(arquivos.length, "arquivo", "arquivos")}</small></button></div>
-              {pastas.map((p) => { const n = arquivos.filter((a) => a.pasta === p).length, Ic = PASTA_ICONE[p] ?? Folder; return (
-                <div key={p} data-pasta={p} data-zero={!n}>
-                  <button aria-pressed={pasta === p} onClick={() => setPasta(p)}><Ic size={20} aria-hidden="true" /><b>{p}</b><small>{!n ? "Vazia" : p === "Novos arquivos" ? `${novos} esperando pasta` : plural(n, "arquivo", "arquivos")}</small></button>
-                  {extras.includes(p) && <button className="cerebro-lixo" aria-label={`Excluir a pasta ${p}`} title="Excluir pasta" onClick={() => setDelPasta(p)}><Trash2 size={15} /></button>}
-                </div>); })}
+              {[...PADRAO, ...extras].map(cartaoPasta)}
               <button className="aq-nova" onClick={() => setNovaPasta("final")}><FolderPlus size={18} aria-hidden="true" />Nova pasta</button>
             </div>}
+            {aba === "final" && <section className="aq-posts" aria-label="Pastas dos posts">
+              <button type="button" className="aq-posts-topo" aria-expanded={!postsFechado} aria-controls="pastas-posts" onClick={() => recolher(!postsFechado)}><Images size={19} aria-hidden="true" />
+                <span><b>Pastas dos posts <i>{pastasDePost.length}</i></b><small>{postsFechado && pastasDePost.includes(pasta) ? `Aberta agora: ${pasta}` : "O material bruto de cada post que já foi aprovado."}</small></span>
+                <em>{postsFechado ? "Abrir" : "Recolher"}</em><ChevronDown size={18} aria-hidden="true" /></button>
+              {!postsFechado && <div id="pastas-posts">{pastasDePost.length ? <div className="aq-pastas" role="group" aria-label="Pastas de cada post">{pastasDePost.map(cartaoPasta)}</div>
+                : <p className="small muted" style={{ margin: 0 }}>Nenhuma por enquanto. Quando a arte ou o vídeo pronto de um post for aprovado, o material bruto dele aparece aqui.</p>}</div>}
+            </section>}
           </section>
 
           {aba === "final" ? <>

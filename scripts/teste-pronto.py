@@ -40,11 +40,14 @@ with sync_playwright() as p:
     grande="/tmp/grande.mp4"; f=open(grande,"wb"); f.truncate(301*1024*1024); f.close(); n=len(CHAMADAS); pronto(d).locator("input[type=file]").set_input_files(grande); pg.wait_for_timeout(500); assert "passa de 300 MB" in pg.inner_text("body")
     # aprovado: o bruto fica só em Arquivos, na pasta com o nome e a data
     d=abrir("s3"); t=d.inner_text(); assert "Material bruto" not in t and "2 arquivos" in t; d.get_by_role("link",name="Post aprovado · 30/01/2027").click(); pg.wait_for_timeout(900)
-    assert pg.locator(".aq-card").count()==2; pastas=pg.get_by_role("group",name="Pastas"); assert pastas.get_by_role("button",name="Excluir a pasta Post aprovado · 30/01/2027").count()==0; pg.screenshot(path="/tmp/shots/pronto-pasta.png")
+    assert pg.locator(".aq-card").count()==2; pastas=pg.get_by_role("region",name="Pastas dos posts"); assert "Post aprovado" not in pg.get_by_role("group",name="Pastas",exact=True).inner_text(); assert pastas.get_by_role("button",name="Excluir a pasta Post aprovado · 30/01/2027").count()==0; pg.screenshot(path="/tmp/shots/pronto-pasta.png")
+    topo=pastas.get_by_role("button",name="Pastas dos posts"); topo.click(); assert topo.get_attribute("aria-expanded")=="false" and pastas.get_by_role("group").count()==0 and "Aberta agora: Post aprovado" in pastas.inner_text() and pg.locator(".aq-card").count()==2; pg.screenshot(path="/tmp/shots/pronto-recolhida.png")
+    pg.reload(); pg.wait_for_timeout(900); assert topo.get_attribute("aria-expanded")=="false"; topo.click()
     n=len(CHAMADAS); pg.get_by_label("Mover bruta1.png para outra pasta").select_option("Marca"); pg.wait_for_timeout(300); assert any('"pastaFixa":true' in (c or "") for u,c in CHAMADAS[n:])
     # nome e data mudam: a pasta acompanha. Volta para ajuste: o bruto volta ao post
     feito["data"].update(titulo="Nome novo",data="2027-02-05"); pg.goto(BASE+"/arquivos?cliente=c1"); pg.wait_for_timeout(900); assert "Nome novo · 05/02/2027" in pastas.inner_text()
-    feito["data"]["etapas"]["midia"]["status"]="Ajuste"; pg.reload(); pg.wait_for_timeout(900); assert "Nome novo" not in pastas.inner_text(); d=abrir("s3"); assert "Material bruto" in d.inner_text()
+    feito["data"]["etapas"]["midia"]["status"]="Ajuste"; pg.reload(); pg.wait_for_timeout(900); assert "Nome novo" not in pastas.inner_text() and "Nenhuma por enquanto" in pastas.inner_text(); d=abrir("s3"); assert "Material bruto" in d.inner_text()
     pg.set_viewport_size({"width":390,"height":844}); d=abrir("s1"); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pronto(d).scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/pronto-cel.png")
+    feito["data"]["etapas"]["midia"]["status"]="Aprovado"; pg.goto(BASE+"/arquivos?cliente=c1"); pg.wait_for_timeout(900); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pastas.scroll_into_view_if_needed(); pg.screenshot(path="/tmp/shots/pronto-pasta-cel.png")
     print("ERRS",errs); assert not errs; print("Bruto e pronto: tudo certo"); b.close()
 for x in (arq,grande): os.remove(x)

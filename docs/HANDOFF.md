@@ -242,7 +242,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     `20261224070000_v2_video_pronto_grande.sql` e função `meta-publicar`. Teste: `scripts/teste-pronto.py`.
   - **Pasta do post em Arquivos** (24/12/2026, pedido do Pedro): com a mídia aprovada, o bruto sai do post e aparece em Arquivos na pasta "Título · dd/mm/aaaa".
     A pasta é calculada (`comPastaDoPost`), nada é copiado nem apagado: muda com o nome e a data do post, e o bruto volta ao post se a mídia voltar para ajuste.
-    Mover à mão grava `pastaFixa`.
+    Mover à mão grava `pastaFixa`. Essas pastas ficam numa seção própria, que recolhe, abaixo das pastas comuns.
   - **Dia de gravação**: Conteúdo → Gravação lista os Reels com roteiro aprovado e sem vídeo. O verificador (1.9.0) cria uma pasta por vídeo em
     `~/Spectra/Gravações/<cliente>/`, com `Roteiro.txt`, e conta os vídeos de cada uma no batimento (`info.gravacoes`). Nunca apaga nem move nada.
     A pasta do Mac só aparece na tela quando já tem vídeo dentro. Teste: `scripts/teste-material.py`.
