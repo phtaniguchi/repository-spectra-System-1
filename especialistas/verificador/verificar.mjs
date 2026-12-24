@@ -13,7 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSAO = "1.12.0";
+const VERSAO = "1.13.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -163,6 +163,7 @@ const ROTULOS = {
   preparar_cobranca: "Preparar as cobranças do mês (habilidade preparar-cobranca)",
   preparar_pedido: "Completar o pedido de edição de vídeo (habilidade pedido-de-edicao)",
   analisar_resultados: "Montar o relatório de resultados (habilidade relatorio-resultados)",
+  criar_logo: "Criar três opções de logo (habilidades logo e html-da-arte; formato de resposta da habilidade logo)",
   criar_kit_visual: "Analisar a identidade existente e criar o kit visual (habilidade kit-visual; formato de resposta dela)",
 };
 
@@ -343,6 +344,9 @@ async function processarRetornos(chave, bin, agentes) {
 
 // ---------- artes do Designer: HTML → PNG → Storage ----------
 const FORMATOS = { "4:5": [1080, 1350], "1:1": [1080, 1080], "9:16": [1080, 1920] };
+/** Opções de logo: fundo transparente e só estes dois tamanhos. */
+const FORMATOS_LOGO = { "2:1": [1600, 800], "1:1": [1080, 1080] };
+const OPCOES_LOGO = 3;
 
 /** Navegador sem janela: o Chromium do Playwright (já instalado) ou o Google Chrome. */
 export function acharChrome() {
@@ -385,22 +389,22 @@ function tamanhoPng(buf) {
 }
 
 /** Regra de segurança que o próprio navegador aplica: nenhum script e só os endereços permitidos. */
-export function comBloqueio(html) {
+export function comBloqueio(html, transparente = false) {
   const origem = new URL(SUPA_URL).origin;
   const csp = `default-src 'none'; script-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; ` +
     `font-src https://fonts.gstatic.com data:; img-src data: ${origem}; base-uri 'none'; form-action 'none'`;
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}">`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}">${transparente ? "<style>html,body{background:transparent!important}</style>" : ""}`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + meta) : meta + html;
 }
 
 /** Abre o HTML no navegador sem janela, com a regra de bloqueio, do tamanho do formato, e tira a foto. */
-function renderizar(chrome, html, [w, h]) {
+function renderizar(chrome, html, [w, h], transparente = false) {
   const pasta = mkdtempSync(join(tmpdir(), "spectra-arte-"));
   const arq = join(pasta, "arte.html"), png = join(pasta, "arte.png");
-  writeFileSync(arq, comBloqueio(html));
+  writeFileSync(arq, comBloqueio(html, transparente));
   const args = ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--mute-audio",
     `--user-data-dir=${join(pasta, "perfil")}`, `--window-size=${w},${h}`, "--force-device-scale-factor=1",
-    "--virtual-time-budget=8000", "--default-background-color=ffffffff",
+    "--virtual-time-budget=8000", `--default-background-color=${transparente ? "00000000" : "ffffffff"}`,
     `--screenshot=${png}`, `file://${arq}`];
   return new Promise((ok) => {
     const p = spawn(chrome, args, { stdio: "ignore" });
@@ -431,16 +435,18 @@ export function textoDaArte(html) {
 }
 
 /** Confere e renderiza todas as artes. Devolve { pngs, erro }. */
-async function prepararArtes(chrome, artes) {
+export async function prepararArtes(chrome, artes, logo = false) {
   if (!Array.isArray(artes) || !artes.length) return { erro: "O Designer não entregou nenhuma arte." };
   if (artes.length > 10) return { erro: "Mais de 10 artes num pedido." };
+  if (logo && artes.length !== OPCOES_LOGO) return { erro: `O Designer precisa entregar ${OPCOES_LOGO} opções de logo.` };
+  const formatos = logo ? FORMATOS_LOGO : FORMATOS;
   const pngs = [];
   for (const [i, a] of artes.entries()) {
-    const tam = FORMATOS[a?.formato];
-    if (!tam) return { erro: `Arte ${i + 1}: formato "${a?.formato}" não existe (use 4:5, 1:1 ou 9:16).` };
+    const tam = Object.hasOwn(formatos, a?.formato) ? formatos[a.formato] : null;
+    if (!tam) return { erro: `Arte ${i + 1}: formato "${a?.formato}" não existe (use ${Object.keys(formatos).join(", ")}).` };
     const motivo = htmlRecusado(a.html);
     if (motivo) return { erro: `Arte ${i + 1} recusada: ${motivo}.` };
-    const png = await renderizar(chrome, a.html, tam);
+    const png = await renderizar(chrome, a.html, tam, logo);
     if (!png) return { erro: `Arte ${i + 1}: o navegador não conseguiu gerar o PNG.` };
     pngs.push(png);
   }
@@ -509,7 +515,7 @@ async function prepararArquivos(d, chrome) {
   const itens = [];
   const add = (papel, id, nome) => { if (id && !itens.some((x) => x.id === id)) itens.push({ papel, id, nome }); };
   for (const a of anexos) add("ANEXO", a.id, a.nome);
-  if (!designer) { /* só os anexos */ } else if (d.tipo === "criar_kit_visual") {
+  if (!designer) { /* só os anexos */ } else if (["criar_kit_visual", "criar_logo"].includes(d.tipo)) {
     for (const a of (Array.isArray(kit.arquivosMarca) ? kit.arquivosMarca : []).slice(0, 8)) add("MARCA", a?.id, a?.nome);
     if (kit.logoId) add("MARCA", kit.logoId, "logo atual");
     for (const a of (Array.isArray(kit.refsArquivos) ? kit.refsArquivos : []).slice(0, 8)) add("REFERENCIA", a?.id, a?.nome);
@@ -984,11 +990,11 @@ async function atenderPedido(chave, bin, d, chrome, arquivos) {
   let pngs = null;
   if (d.agente_id === "designer" && (d.tipo !== "criar_kit_visual" || conteudo.artes)) {
     if (!chrome) { await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: "Navegador para gerar as artes não encontrado neste Mac." }); return "erro"; }
-    const pr = await prepararArtes(chrome, conteudo.artes);
+    const pr = await prepararArtes(chrome, conteudo.artes, d.tipo === "criar_logo");
     if (pr.erro) { await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: pr.erro }); log(`arte recusada em ${d.id}: ${pr.erro}`); return "erro"; }
     pngs = pr.pngs;
   }
-  const paraRevisar = pngs ? { ...conteudo, artes: conteudo.artes.map((a) => ({ nome: a.nome, formato: a.formato, texto_na_arte: textoDaArte(a.html) })) } : conteudo;
+  const paraRevisar = pngs ? { ...conteudo, artes: conteudo.artes.map((a) => ({ nome: a.nome, formato: a.formato, ...(a.conceito ? { conceito: a.conceito } : {}), texto_na_arte: textoDaArte(a.html) })) } : conteudo;
 
   // Revisor de compliance: toda entrega passa por ele antes da fila.
   let checagens = [{ regra: "Revisor de compliance", ok: false, nota: "O revisor não conseguiu rodar; confira com atenção." }];
@@ -1011,7 +1017,7 @@ async function atenderPedido(chave, bin, d, chrome, arquivos) {
       const token = await rpc("especialista_autorizar_envio", { p_chave: chave, p_demanda: d.id });
       const ids = [];
       for (const [i, png] of pngs.entries()) { const nome = `esp-${token}-${i + 1}.png`; await enviarPng(nome, png); ids.push(nome); }
-      conteudo.artes = conteudo.artes.map((a, i) => ({ id: ids[i], nome: String(a.nome ?? `Arte ${i + 1}`).slice(0, 80), formato: a.formato, html: a.html }));
+      conteudo.artes = conteudo.artes.map((a, i) => ({ id: ids[i], nome: String(a.nome ?? `Arte ${i + 1}`).slice(0, 80), formato: a.formato, html: a.html, ...(d.tipo === "criar_logo" && a.conceito ? { conceito: String(a.conceito).slice(0, 600) } : {}) }));
       if (d.entrada?.post_id) conteudo.post_id = d.entrada.post_id;
     } catch (e) {
       await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: String(e?.message ?? e).slice(0, 500) });

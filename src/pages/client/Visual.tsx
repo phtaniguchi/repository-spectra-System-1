@@ -39,15 +39,14 @@ function Miniatura({ m, children }: { m: MidiaItem; children?: React.ReactNode }
   );
 }
 
-/** Etapa 05 do Onboarding: o kit visual da marca (#visual). */
+/** Etapa 06 do Onboarding: o kit visual da marca (#visual). O arquivo da logo é escolhido na etapa 05. */
 export default function Visual() {
   const { cliente: c } = useCliente();
   const toast = useToast();
   const { items, loading } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
-  const { items: arquivos } = useDocs<Arquivo>("arquivos", [["clienteId", c.id]]);
   const { rows: aprov } = useAprovacoes();
   const doc = items[0];
-  const etapa = useEtapaDaTrilha("05");
+  const etapa = useEtapaDaTrilha("06");
   const { ref, aberto, setAberto } = useEtapa("visual", loading || etapa.carregando, etapa.agora, etapa.liberada);
   const [k, setK] = useState<KitVisual>({ clienteId: c.id, usosIncorretos: USOS, cores: [], fontes: [] });
   const [sub, setSub] = useState<(typeof SUBS)[number]>("Direção");
@@ -58,11 +57,12 @@ export default function Visual() {
   const designerPronto = prontos.has("designer");
   useEffect(() => { if (doc && !dirty) setK({ usosIncorretos: USOS, cores: [], fontes: [], ...doc }); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof KitVisual>(key: K, v: KitVisual[K]) => { setK((x) => ({ ...x, [key]: v })); setDirty(true); };
-  const propostas = aprov.filter((a) => a.cliente_id === c.id && a.agente_id === "designer" && a.tipo !== "criar_arte");
+  const propostas = aprov.filter((a) => a.cliente_id === c.id && a.agente_id === "designer" && !["criar_arte", "criar_logo"].includes(a.tipo));
 
   const secoes = [!!(k.essencia || k.tom), !!k.cores?.length, !!k.fontes?.length, !!(k.logoId || k.conceitoLogo), !!(k.grade || k.modelos), !!k.usosIncorretos?.length, propostas.some((p) => p.status === "aprovado")];
   const pronto = secoes.filter(Boolean).length;
-  const gravar = async (kk: KitVisual) => { await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); recarregar("kits_visuais"); };
+  /** A logo é da etapa 05: vale sempre a que está salva, para um formulário aberto aqui não desfazer a troca. */
+  const gravar = async (x: KitVisual) => { const kk = { ...x, logoId: doc?.logoId, logoOrigem: doc?.logoOrigem, logoConfirmada: doc?.logoConfirmada }; await saveDoc<KitVisual>("kits_visuais", { ...kk, clienteId: c.id }, doc?.id ?? `${c.id}-kit`); setK(kk); setDirty(false); recarregar("kits_visuais"); };
   const salvar = async () => { try { await gravar(k); toast("Kit salvo."); } catch (e) { toast(errMsg(e)); } };
   const avisoPedido = (novo: boolean) => novo ? (online.length ? "O Diretor repassou ao Designer. O kit chega na fila de aprovação em alguns minutos." : "Pedido na fila. O Designer começa quando o Mac do Pedro ligar.")
     : "Já existe um pedido de kit na fila: ele vai usar o que está salvo agora.";
@@ -99,7 +99,6 @@ export default function Visual() {
     if (!links.length) { toast("Cole um endereço completo, começando com https://"); return; }
     set("refsLinks", [...new Set([...(k.refsLinks ?? []), ...links])].slice(0, 12)); setNovoLink("");
   };
-  const imagensMarca = (k.arquivosMarca ?? []).filter((a) => /image/.test(a.tipo ?? ""));
   const baixar = (nome: string, conteudo: string, tipo: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo })); a.download = nome; a.click(); };
   const guia = () => baixar(`${c.nome} - Guia de marca.md`, [`# Guia de marca — ${c.nome}`, `## Direção\n${k.modo ?? ""}\n\nEssência: ${k.essencia ?? ""}\nPersonalidade: ${k.personalidade ?? ""}\nPosicionamento: ${k.posicionamento ?? ""}\nTom de voz: ${k.tom ?? ""}\nLinguagem: ${k.linguagem ?? ""}`,
     `## Cores\n${(k.cores ?? []).map((x) => `- ${x.nome ?? ""} ${x.hex} (${x.proporcao ?? 0}%)`).join("\n")}\n${k.hierarquiaCores ?? ""}`, `## Tipografia\n${(k.fontes ?? []).map((f) => `- ${f.familia} ${f.pesos ?? ""} — ${f.uso ?? ""}`).join("\n")}\n${k.escala ?? ""}`,
@@ -110,14 +109,14 @@ export default function Visual() {
 
   const somaCores = (k.cores ?? []).reduce((s, x) => s + (x.proporcao ?? 0), 0);
 
-  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="visual" n="05" titulo="Identidade e padrão visual" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
+  if (!etapa.liberada) return <EtapaBloqueada refEl={ref} id="visual" n="06" titulo="Identidade e padrão visual" falta={etapa.falta} depoisDe={etapa.depoisDe} to={enderecoEtapa(c.id, etapa.falta?.k ?? "")} />;
 
   return (
-    <section className="card etapa-on" data-etapa="05" id="visual" ref={ref}>
-      <EtapaTopo icone={Palette} n="05" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Identidade e padrão visual" acoes={<>
+    <section className="card etapa-on" data-etapa="06" id="visual" ref={ref}>
+      <EtapaTopo icone={Palette} n="06" ok={etapa.ok} situacao={etapa.ok ? "CONCLUÍDA" : "EM ANDAMENTO"} titulo="Identidade e padrão visual" acoes={<>
         {aberto !== null && <button className="btn" aria-expanded={aberto} aria-controls="visual-campos" onClick={() => setAberto(!aberto)}>{aberto ? "Recolher" : "Ver e editar"}</button>}
         {aberto && <button className="btn dark" onClick={salvar}>Salvar kit</button>}</>}>
-        {loading ? "Carregando…" : doc ? `Kit de marca com ${pronto} de 7 seções preenchidas.${etapa.ok ? "" : " A etapa conclui com cores, fontes e logo."}` : "O kit de marca ainda não foi criado."}</EtapaTopo>
+        {loading ? "Carregando…" : doc ? `Kit de marca com ${pronto} de 7 seções preenchidas.${etapa.ok ? "" : " A etapa conclui com cores e fontes."}` : "O kit de marca ainda não foi criado."}</EtapaTopo>
 
       {aberto === false && !!(k.cores?.length || k.fontes?.length || k.logoId) && <div className="et-resumo">
         {k.logoId && <img src={blobUrl(k.logoId)} alt="Logo atual" style={{ height: 36, maxWidth: 110, objectFit: "contain" }} />}
@@ -152,10 +151,10 @@ export default function Visual() {
         <div className="grid g2" style={{ alignItems: "start" }}>
         <div className="col" style={{ gap: 14 }}>
           <div className="quadro">
-            <QuadroTitulo icone={FolderOpen} titulo="Arquivos da marca existentes">Logo, manual ou kit de marca que o cliente já tem (imagem, SVG ou PDF). Ao enviar, o Designer analisa e preenche o kit; você aprova na fila.</QuadroTitulo>
+            <QuadroTitulo icone={FolderOpen} titulo="Arquivos da marca existentes">Manual, kit ou outras peças da marca que o cliente já tem (imagem, SVG ou PDF). Ao enviar, o Designer analisa e preenche o kit; você aprova na fila.</QuadroTitulo>
             {(k.arquivosMarca ?? []).length ? <div className="row" style={{ alignItems: "flex-start" }}>{(k.arquivosMarca ?? []).map((m) => (
               <Miniatura key={m.id} m={m}>
-                {/image/.test(m.tipo ?? "") && <button className={`btn sm ${k.logoId === m.id ? "amber" : ""}`} aria-pressed={k.logoId === m.id} onClick={() => set("logoId", k.logoId === m.id ? undefined : m.id)}><Star size={12} />{k.logoId === m.id ? "Logo" : "É o logo"}</button>}
+                {k.logoId === m.id && <span className="pill">Logo</span>}
                 <button className="btn sm icon" aria-label={`Tirar ${m.nome} do kit`} onClick={() => set("arquivosMarca", (k.arquivosMarca ?? []).filter((x) => x.id !== m.id))}><X size={12} /></button>
               </Miniatura>))}</div> : null}
             <label className="btn" style={{ cursor: "pointer", borderStyle: "dashed", alignSelf: "flex-start" }}><Upload size={16} />{enviando ? "Enviando…" : "Enviar arquivos da marca"}
@@ -215,12 +214,8 @@ export default function Visual() {
 
       {sub === "Logo e elementos" && <div className="grid g2">
         <div className="quadro"><QuadroTitulo icone={Star} titulo="Logo e suas versões" />
-          <div className="row">{k.logoId ? <img src={blobUrl(k.logoId)} alt="Logo atual" style={{ height: 72, maxWidth: 220, objectFit: "contain", background: "#fff", borderRadius: 8, padding: 6 }} />
-            : <span className="small muted">Nenhum logo marcado. Marque em Direção → Arquivos da marca ("É o logo") ou escolha abaixo.</span>}</div>
-          <Field label="Logo"><select className="sel" value={k.logoId ?? ""} onChange={(e) => set("logoId", e.target.value || undefined)}><option value="">Sem logo selecionado</option>
-            {imagensMarca.length ? <optgroup label="Arquivos da marca (Direção)">{imagensMarca.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</optgroup> : null}
-            <optgroup label="Arquivos do cliente">{arquivos.filter((a) => a.assetId && /image/.test(a.tipo ?? "") && !imagensMarca.some((m) => m.id === a.assetId)).map((a) => <option key={a.id} value={a.assetId}>{a.nome}</option>)}</optgroup></select></Field>
-          <label className="btn" style={{ cursor: "pointer", alignSelf: "flex-start" }}><Upload size={16} />Enviar outro arquivo de logo<input type="file" hidden accept="image/*,.svg" onChange={(e) => upload(e.target.files?.[0], (id) => set("logoId", id))} /></label>
+          <div className="row">{k.logoId ? <img src={blobUrl(k.logoId)} alt="Logo atual" style={{ height: 72, maxWidth: 220, objectFit: "contain", background: "#fff", borderRadius: 8, padding: 6 }} /> : <span className="small muted">Nenhuma logo definida.</span>}
+            <Link className="btn sm" to={enderecoEtapa(c.id, "05")}>{k.logoId ? "Trocar na etapa 05" : "Definir na etapa 05"}</Link></div>
           {ta("conceitoLogo", "Conceito do logo")}{ta("versoes", "Versões permitidas e contexto de uso")}{ta("protecao", "Área de proteção")}{ta("tamanhoMin", "Tamanho mínimo e teste de redução")}
           <button className="btn" onClick={() => pedirKit("Revisar o logo: versões, área de proteção, tamanho mínimo e conceito (sem desenhar símbolo novo).", "logo")}>Revisar logo com o Designer</button></div>
         <div className="quadro"><QuadroTitulo icone={Shapes} titulo="Elementos e direção de imagem" />{ta("elementos", "Elementos gráficos e padrões")}{ta("fotografia", "Fotografia, luz, cenários e tratamento")}
@@ -255,7 +250,7 @@ export default function Visual() {
             {o.resultado && <div className="md small">{o.resultado}</div>}
             {p.status === "pendente" && <Link className="small" to="/aprovacoes">Decidir na fila de aprovação</Link>}
           </div>); })}
-        {!propostas.length && <Empty title="As propostas de sistema visual, logo e elementos aparecerão aqui." />}
+        {!propostas.length && <Empty title="As propostas de sistema visual e elementos aparecerão aqui." />}
       </div>}
       </div>}
       {dirty && <div className="row" style={{ position: "sticky", bottom: 12, background: "var(--ink)", color: "#fff", borderRadius: 14, padding: "8px 8px 8px 16px" }}><span className="grow">Alterações no kit não salvas.</span><button className="btn amber" onClick={salvar}>Salvar kit</button></div>}

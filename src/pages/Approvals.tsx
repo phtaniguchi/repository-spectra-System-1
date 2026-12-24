@@ -2,7 +2,7 @@ import { mdHtml } from "@/lib/estrategia";
 import { useState, type ReactNode } from "react";
 import Anexos from "@/components/Anexos";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowRight, BarChart3, Brain, CalendarDays, CalendarRange, Check, ChevronDown, ChevronUp, Clapperboard, Compass, Images, Inbox, Layers, MessageCircle, NotebookPen, Palette, PenLine, Radar, RotateCcw, Send, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, Brain, CalendarDays, CalendarRange, Check, ChevronDown, ChevronUp, Clapperboard, Compass, Images, Inbox, Layers, MessageCircle, NotebookPen, Palette, PenLine, Radar, RotateCcw, Send, ShieldCheck, Sparkles, Star, X, type LucideIcon } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
@@ -15,6 +15,7 @@ import { addDays, fmtDateTime, fmtDay, MESES_CURTOS, plural, thisMonth, today, T
 import { ETAPAS_POST, type Aprovacao, type Concorrente, type Doc, type Memoria, type Post } from "@/lib/types";
 import AprovarPost, { CATS } from "@/components/AprovarPost";
 import { EscolherConcorrentes, EscolherPromessa } from "@/components/Concorrentes";
+import { EscolherLogo } from "@/components/LogoVer";
 import { capaDoPost, ICONE_ETAPA } from "@/components/PostVisual";
 import { PreviaPublicacao } from "@/components/PublicarPost";
 import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
@@ -23,7 +24,7 @@ import { Avatar, Empty, Field, Seg, errMsg, useToast } from "@/components/ui";
 const TIPO: Record<string, [LucideIcon, string]> = {
   revisar_publicacao: [Send, "ar"], sugerir_concorrentes: [Radar, "pesquisa"], estudar_concorrentes: [Radar, "pesquisa"], gerar_analise: [Compass, "pesquisa"],
   gerar_briefing: [NotebookPen, "briefing"], buscar_datas: [CalendarRange, "datas"], gerar_calendario: [CalendarDays, "datas"], planejar_semana: [CalendarDays, "datas"],
-  gerar_sistema_visual: [Palette, "marca"], criar_kit_visual: [Palette, "marca"], criar_arte: [Palette, "marca"], preparar_pedido: [Clapperboard, "marca"],
+  gerar_sistema_visual: [Palette, "marca"], criar_kit_visual: [Palette, "marca"], criar_logo: [Star, "marca"], criar_arte: [Palette, "marca"], preparar_pedido: [Clapperboard, "marca"],
   escrever_post: [PenLine, "posts"], reescrever_com_feedback: [PenLine, "posts"], responder_cliente: [MessageCircle, "posts"],
   relatorio_semanal: [BarChart3, "datas"], analisar_resultados: [BarChart3, "datas"], extrair_memoria: [Brain, "briefing"], registrar_observacao: [Brain, "briefing"],
 };
@@ -33,7 +34,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const toast = useToast();
   const { rows: agentes } = useAgentes();
   const { ativos: clientes } = useClientes();
-  const [open, setOpen] = useState(a.prioridade === "alta" || ["revisar_publicacao", "sugerir_concorrentes"].includes(a.tipo) || !!(a.conteudo as AgentOutput).promessas?.length);
+  const [open, setOpen] = useState(a.prioridade === "alta" || ["revisar_publicacao", "sugerir_concorrentes", "criar_logo"].includes(a.tipo) || !!(a.conteudo as AgentOutput).promessas?.length);
   const [mode, setMode] = useState<null | "ajuste" | "rejeitar">(null);
   const [fb, setFb] = useState("");
   const [vira, setVira] = useState(true);
@@ -43,10 +44,11 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
   const cli = clientes.find((c) => c.id === a.cliente_id);
   const out = a.conteudo as AgentOutput;
   const pend = a.status === "pendente";
-  // O que se escolhe aqui mesmo: até três concorrentes, ou uma das três promessas da análise.
+  // O que se escolhe aqui mesmo: até três concorrentes, uma das três promessas da análise ou uma das logos.
   const [concorrentes, setConcorrentes] = useState<Concorrente[]>([]);
   const [promessa, setPromessa] = useState("");
-  const falta = a.tipo === "sugerir_concorrentes" && !concorrentes.length ? "Marque os concorrentes para aprovar." : a.tipo === "gerar_analise" && out.promessas?.length && !promessa ? "Escolha uma das promessas para aprovar." : "";
+  const [logo, setLogo] = useState("");
+  const falta = a.tipo === "sugerir_concorrentes" && !concorrentes.length ? "Marque os concorrentes para aprovar." : a.tipo === "criar_logo" && !logo ? "Escolha uma das logos para aprovar." : a.tipo === "gerar_analise" && out.promessas?.length && !promessa ? "Escolha uma das promessas para aprovar." : "";
   const publica = a.tipo === "revisar_publicacao";
   const [Icone, tom] = TIPO[a.tipo] ?? [Sparkles, "posts"];
 
@@ -55,7 +57,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
     setBusy(true);
     try {
       let feito = "";
-      if (status === "aprovado") feito = await applyApproval(a, false, { concorrentes, promessa: promessa || undefined });
+      if (status === "aprovado") feito = await applyApproval(a, false, { concorrentes, promessa: promessa || undefined, logo: logo || undefined });
       const { error } = await sb.from("aprovacoes").update({ status, feedback: fb || null, decidido_por: me?.id, decidido_em: new Date().toISOString() }).eq("id", a.id);
       if (error) throw error;
       if (a.execucao_id) await sb.from("agente_execucoes").update({ status: status === "aprovado" ? "concluida" : "cancelada" }).eq("id", a.execucao_id);
@@ -101,7 +103,8 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
           {out.promessas?.length ? <EscolherPromessa id={a.id} lista={out.promessas} valor={promessa} onChange={setPromessa} pendente={pend} /> : null}
           {out.concorrentes?.length ? <EscolherConcorrentes lista={out.concorrentes} valor={concorrentes} onChange={setConcorrentes} pendente={pend} /> : null}
           {out.anexos?.length ? <Anexos itens={out.anexos} /> : null}
-          {out.artes?.length ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
+          {a.tipo === "criar_logo" && <EscolherLogo id={a.id} lista={out.artes ?? []} valor={logo} onChange={setLogo} pendente={pend} />}
+          {out.artes?.length && a.tipo !== "criar_logo" ? <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>{out.artes.map((x) => (
             <a key={x.id} href={blobUrl(x.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" style={{ display: "flex", flexDirection: "column", gap: 4, textDecoration: "none" }}>
               <img src={blobUrl(x.id)} alt={x.nome} loading="lazy" style={{ width: 180, aspectRatio: x.formato === "9:16" ? "9/16" : x.formato === "1:1" ? "1/1" : "4/5", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)", background: "#fff" }} />
               <span className="small muted">{x.nome}</span>
@@ -138,7 +141,7 @@ function Item({ a, onDone }: { a: Aprovacao; onDone: () => void }) {
 
       {pend && !mode && (
         <footer className="ap-pe">
-          <button className="btn ok" disabled={busy || !!falta} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : a.tipo === "sugerir_concorrentes" ? "Confirmar e estudar" : "Aprovar"}</button>
+          <button className="btn ok" disabled={busy || !!falta} onClick={() => decide("aprovado")}><Check size={16} />{publica ? "Aprovar e publicar" : a.tipo === "sugerir_concorrentes" ? "Confirmar e estudar" : a.tipo === "criar_logo" ? "Aprovar esta logo" : "Aprovar"}</button>
           {!publica && <button className="btn" disabled={busy} onClick={() => setMode("ajuste")}><RotateCcw size={16} />Pedir ajuste e refazer</button>}
           <button className="btn danger" disabled={busy} onClick={() => setMode("rejeitar")}><X size={16} />{publica ? "Não publicar" : "Rejeitar"}</button>
           {falta && <span className="ap-falta">{falta}</span>}

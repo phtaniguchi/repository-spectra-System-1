@@ -59,8 +59,6 @@ with sync_playwright() as p:
     assert dl.locator("script").count()==0 and "##" not in t and "**" not in t; pg.screenshot(path="/tmp/shots/estrategia-arquivo.png"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     with pg.expect_download() as baixou: et.get_by_role("button",name="Baixar").first.click()
     arq=open(baixou.value.path(),encoding="utf-8").read(); assert baixou.value.suggested_filename.endswith(".html") and "Bastidor da equipe 1" in arq and "<strong>" in arq and "<script" not in arq
-    pg.get_by_role("group",name="O cliente tem logo?").get_by_role("button",name="Sim").click(); pg.wait_for_timeout(400)
-    assert linha("analises","c1-materiais")["data"]["temLogo"]=="sim" and pg.get_by_role("link",name="Enviar o logo no Visual").is_visible()
     sec.get_by_role("button",name="Atualizar estudo").click(); pg.wait_for_timeout(500); u=TAB["demandas"][-1]; assert u["agente_id"]=="espiao" and u["tipo"]=="estudar_concorrentes",u
     TAB["demandas"].clear(); antes=d["confirmadosEm"]; ir("/clientes/c1#analise"); sec.get_by_role("button",name="Corrigir Instagram").click(); c=sec.get_by_label("Instagram de Conc A",exact=True); salvar=sec.get_by_role("button",name="Salvar e estudar de novo")
     c.fill("não sei qual é"); assert salvar.is_disabled(); c.fill("@novo.a"); sec.screenshot(path="/tmp/shots/espiao-corrigir.png"); salvar.click(); pg.wait_for_timeout(700)

@@ -6,7 +6,7 @@ import { useTarefas } from "@/lib/hooks";
 import { useEtapa } from "@/lib/etapa";
 import { enderecoEtapa } from "@/lib/metrics";
 import { fmtDateTime } from "@/lib/format";
-import type { Analise, Concorrencia, KitVisual, MidiaItem } from "@/lib/types";
+import type { Analise, Concorrencia, MidiaItem } from "@/lib/types";
 import { pedirAoEspecialista, useMacs } from "@/lib/especialistas";
 import { EtapaBloqueada, EtapaTopo, QuadroTitulo } from "@/components/Etapa";
 import { Empty, Field, Modal, Ring, errMsg, useToast } from "@/components/ui";
@@ -15,10 +15,11 @@ import { arquivoHtml, estrategiaMd, mdHtml } from "@/lib/estrategia";
 import { guardarEstrategia } from "@/lib/agents";
 import BriefingEtapa from "./Briefing";
 import Dates from "./Dates";
+import Logo from "./Logo";
 import Visual from "./Visual";
 import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
-interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; temLogo?: "sim" | "nao" }
+interface Materiais { clienteId: string; materiais: true; instagram?: string; perfil?: string; campanhas?: string; resultados?: string; complementos?: string; prints?: MidiaItem[]; /** Respondido na etapa 05; aqui só passa adiante. */ temLogo?: "sim" | "nao" }
 
 type Situacao = "ok" | "agora" | "";
 const NumeroParte = ({ n, st }: { n: number; st: Situacao }) => <span className="parte-n" data-st={st} aria-hidden="true">{st === "ok" ? <Check size={18} strokeWidth={3} /> : n}</span>;
@@ -42,7 +43,6 @@ export default function Onboarding() {
   const { cliente: c, trilha, trilhaCarregando: carregando } = useCliente();
   const toast = useToast();
   const { items: tarefas } = useTarefas(c.id);
-  const { items: kits } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
   const { items: docs, loading: docsLoading } = useDocs<Analise & { materiais?: boolean }>("analises", [["clienteId", c.id]]);
   const matDoc = docs.find((d) => d.materiais) as unknown as (Materiais & { id: string }) | undefined;
   const analises = docs.filter((d) => !d.materiais && !(d as { concorrencia?: boolean }).concorrencia && d.documento).sort((a, b) => (b.em ?? "").localeCompare(a.em ?? ""));
@@ -56,11 +56,13 @@ export default function Onboarding() {
   const [aberta, setAberta] = useState<Analise | null>(null);
   const [pedindo, setPedindo] = useState(false);
   const { online } = useMacs();
+  /** A resposta sobre a logo é da etapa 05: vale sempre a que está salva, não a deste formulário. */
+  const gravarMateriais = async () => { await saveDoc("analises", { ...m, clienteId: c.id, temLogo: matDoc?.temLogo }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true); recarregar("analises"); };
   /** Salva os materiais e pede a análise ao Estrategista do Mac (assinatura, sem crédito pago). */
   const pedirAnalise = async (titulo: string, instrucoes: string, entrada: Record<string, unknown>) => {
     setPedindo(true);
     try {
-      await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true);
+      await gravarMateriais();
       const { clienteId: _c, materiais: _m, prints: _p, ...campos } = m;
       await pedirAoEspecialista({ agente_id: "estrategista", cliente_id: c.id, tipo: "gerar_analise", prioridade: "normal", titulo: `${titulo}: ${c.nome}`, instrucoes,
         entrada: { ...entrada, materiais: campos, servicos: c.servicos } });
@@ -81,11 +83,7 @@ export default function Onboarding() {
   const recolher = (v: boolean) => { setRecolhidas(v); try { localStorage.setItem("trilha-recolhida", v ? "1" : "0"); } catch { /* sem armazenamento: vale só agora */ } };
   const set = <K extends keyof Materiais>(k: K, v: Materiais[K]) => { setM((x) => ({ ...x, [k]: v })); setSalvo(false); };
   const salvar = async () => {
-    try { await saveDoc("analises", { ...m, clienteId: c.id }, matDoc?.id ?? `${c.id}-materiais`); setSalvo(true); toast("Materiais salvos."); } catch (e) { toast(errMsg(e)); }
-  };
-  const responderLogo = async (temLogo: "sim" | "nao") => {
-    const novo = { ...m, clienteId: c.id, temLogo };
-    try { await saveDoc("analises", novo, matDoc?.id ?? `${c.id}-materiais`); setM(novo); setSalvo(true); } catch (e) { toast(errMsg(e)); }
+    try { await gravarMateriais(); toast("Materiais salvos."); } catch (e) { toast(errMsg(e)); }
   };
   const addPrints = async (files: FileList | null) => {
     if (!files) return;
@@ -115,10 +113,10 @@ export default function Onboarding() {
     ["Análise", "Público, mercado e tendências", analises.length ? "ok" : pesquisa?.estudo ? "agora" : ""],
     ["Arquivo único", "A estratégia em um documento", etapa.ok ? "ok" : analises.length ? "agora" : ""],
   ];
-  const acoes: Record<string, string> = { "01": "Ver cadastro", "02": "Abrir tarefas", "03": "Abrir briefing", "04": "Abrir pesquisa e análise", "05": "Abrir Visual", "06": "Abrir datas", "07": "Abrir Conteúdo" };
+  const acoes: Record<string, string> = { "01": "Ver cadastro", "02": "Abrir tarefas", "03": "Abrir briefing", "04": "Abrir pesquisa e análise", "05": "Abrir logo", "06": "Abrir Visual", "07": "Abrir datas", "08": "Abrir Conteúdo" };
   const trail = [
     ...trilha.map((s) => ({ ...s, st: carregando ? "…" : s.ok ? "Concluída" : s.agora ? "Agora" : s.liberada ? "Iniciada" : "Bloqueada", to: enderecoEtapa(c.id, s.k), a: acoes[s.k] })),
-    { k: "08", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "", to: "", depoisDe: undefined },
+    { k: "09", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "", to: "", depoisDe: undefined },
   ];
   const atual = trilha.find((s) => s.agora);
 
@@ -126,7 +124,7 @@ export default function Onboarding() {
     <>
       <section className="card">
         <div className="row"><div className="grow" style={{ flex: "1 1 260px" }}><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding: {done} de {trilha.length} etapas concluídas</h2>
-          <p className="small muted" style={{ margin: 0 }}>{atual ? `Agora: etapa ${atual.k}, ${atual.n}.${atual.k === "07" ? "" : " A próxima abre quando ela for concluída."}` : carregando ? "Carregando…" : "Tudo pronto. Você pode abrir qualquer etapa para consultar ou editar."}</p></div>
+          <p className="small muted" style={{ margin: 0 }}>{atual ? `Agora: etapa ${atual.k}, ${atual.n}.${atual.k === "08" ? "" : " A próxima abre quando ela for concluída."}` : carregando ? "Carregando…" : "Tudo pronto. Você pode abrir qualquer etapa para consultar ou editar."}</p></div>
           {done > 0 && <button className="btn" aria-expanded={!recolhidas} onClick={() => recolher(!recolhidas)}>{recolhidas ? "Mostrar concluídas" : "Recolher concluídas"}</button>}
           <Ring pct={(done / trilha.length) * 100} /></div>
         {recolhidas && done > 0 && <div className="row" style={{ gap: 8 }} aria-label="Etapas concluídas">{trail.filter((s) => s.ok).map((s) => <Link key={s.k} to={s.to} className="feita"><Check size={13} strokeWidth={3} aria-hidden="true" />{s.k} {s.n}</Link>)}</div>}
@@ -168,11 +166,7 @@ export default function Onboarding() {
           <div className="grid g2">
             <div className="quadro"><QuadroTitulo icone={AtSign} titulo="Perfil atual" />
               <Field label="Instagram do cliente"><input className="in" value={m.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} placeholder="@cliente ou https://instagram.com/cliente" /></Field>
-              <Field label="Situação do perfil"><textarea className="ta" value={m.perfil ?? ""} onChange={(e) => set("perfil", e.target.value)} placeholder="O que já funciona, dificuldades, frequência de publicação e referências…" /></Field>
-              <div className="row" role="group" aria-label="O cliente tem logo?"><b className="small">O cliente tem logo?</b>
-                {kits[0]?.logoId ? <span className="pill ok">Logo já enviado</span> : <>
-                  {(["sim", "nao"] as const).map((k) => <button key={k} className={`chip ${m.temLogo === k ? "on" : ""}`} aria-pressed={m.temLogo === k} onClick={() => responderLogo(k)}>{k === "sim" ? "Sim" : "Não"}</button>)}
-                  {m.temLogo === "sim" && (trilha[4].liberada ? <Link className="small" to={`/clientes/${c.id}#visual`}>Enviar o logo no Visual</Link> : <span className="small muted">Você envia o arquivo na etapa 05, assim que ela abrir.</span>)}</>}</div></div>
+              <Field label="Situação do perfil"><textarea className="ta" value={m.perfil ?? ""} onChange={(e) => set("perfil", e.target.value)} placeholder="O que já funciona, dificuldades, frequência de publicação e referências…" /></Field></div>
             <div className="quadro"><QuadroTitulo icone={Megaphone} titulo="Campanhas de tráfego" />
               <Field label="Situação atual das campanhas" style={{ flex: 1 }}><textarea className="ta" style={{ minHeight: 150, flex: 1 }} value={m.campanhas ?? ""} onChange={(e) => set("campanhas", e.target.value)} placeholder="Objetivos, canais, ofertas, orçamento, destino e dificuldades. Sem campanhas? Informe aqui." /></Field></div>
             <div className="quadro"><QuadroTitulo icone={ChartNoAxesColumn} titulo="Resultados atuais">Opcional</QuadroTitulo>
@@ -222,6 +216,8 @@ export default function Onboarding() {
         </Parte>
         </div>}
       </section>}
+
+      <Logo key={`l-${c.id}`} />
 
       <Visual key={`v-${c.id}`} />
 

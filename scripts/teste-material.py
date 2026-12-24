@@ -26,8 +26,10 @@ with sync_playwright() as p:
     m.locator("input[type=file]").first.set_input_files({**img,"name":"foto.png"}); pg.wait_for_timeout(600); a=corpos("/rest/v1/arquivos")[-1]; assert a["data"]["postId"]=="r1" and a["data"]["pasta"]=="A usar",a
     n=len(CHAMADAS); m.locator("input[type=file]").first.set_input_files({"name":"grande.png","mimeType":"image/png","buffer":b"0"*(26*1024*1024)}); pg.wait_for_timeout(500); assert len(CHAMADAS)==n and "passa de 25 MB" in pg.inner_text("body")
     ir("/arquivos?cliente=c1"); assert "material de post" in pg.inner_text("main").lower()
-    # logo novo no kit não mexe na foto de perfil
-    ir("/clientes/c1/visual"); pg.get_by_role("tab",name="Logo e elementos").or_(pg.get_by_role("button",name="Logo e elementos")).first.click(); pg.locator("label",has_text="Enviar outro arquivo de logo").locator("input").set_input_files(img); pg.wait_for_timeout(600)
-    n=len(corpos("merge_doc")); pg.get_by_role("button",name="Salvar kit").first.click(); pg.wait_for_timeout(600); assert corpos("/rest/v1/kits_visuais")[-1]["data"]["logoId"] and len(corpos("merge_doc"))==n; pg.screenshot(path="/tmp/shots/mat-logo.png")
+    # logo nova, na etapa 05, não mexe na foto de perfil
+    ir("/clientes/c1#logo"); l=pg.locator("#logo"); pg.wait_for_timeout(1200)
+    if l.get_by_role("button",name="Trocar logo").count(): l.get_by_role("button",name="Trocar logo").click()
+    l.get_by_label("Sim, vou enviar").check(); pg.wait_for_timeout(300); n=len(CHAMADAS); l.locator("input[type=file]").set_input_files(img); pg.wait_for_timeout(800)
+    novas=[(u,c) for u,c in CHAMADAS[n:] if c]; assert any("logoId" in str(c) for u,c in novas) and not any("fotoId" in str(c) for u,c in novas),novas; pg.screenshot(path="/tmp/shots/mat-logo.png")
     pg.set_viewport_size({"width":390,"height":844}); ir("/clientes/c1/conteudo"); pg.get_by_role("tab",name="Gravação").click(); pg.wait_for_timeout(300); assert pg.evaluate("document.documentElement.scrollWidth")<=391; pg.screenshot(path="/tmp/shots/mat-cel.png")
     print("ERRS",errs); assert not errs; print("Material, gravação e logo: tudo certo"); b.close()
