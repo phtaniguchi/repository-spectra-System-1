@@ -6,7 +6,7 @@ import type { Post } from "./types";
 export interface PastaGravacao { pasta: string; videos: number }
 
 /** Mesma regra do banco (especialista_gravacoes), sem os que já receberam vídeo. */
-export const paraGravar = (p: Post) => p.formato === "Reels" && p.etapas.roteiro.status === "Aprovado" && p.etapas.midia.status !== "Aprovado"
+export const paraGravar = (p: Post) => p.formato === "Reels" && p.etapas.roteiro.status === "Aprovado" && !!p.etapas.roteiro.texto.trim() && p.etapas.midia.status !== "Aprovado"
   && p.publicacao !== "Publicado" && !p.etapas.midia.itens.some((m) => /^video/.test(m.tipo ?? ""));
 
 /** Pasta de cada post e quantos vídeos o Mac encontrou nela na última verificação. */

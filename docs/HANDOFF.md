@@ -222,6 +222,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - `src/lib/fila.ts` junta as entregas dos agentes (`aprovacoes`) e as etapas enviadas pela equipe em um cartão por post.
     As decisões por etapa ficam em `aprovacoes.conteudo.decisoes`; a entrega fecha quando não sobra etapa aberta.
   - Post novo proposto por agente só entra no calendário na primeira decisão. Mudar uma etapa aprovada manda ela de volta para a fila.
+  - **Calendário chama o Redator** (migração `20261224040000_v2_calendario_chama_redator.sql`): o Estrategista entrega tema e direção; o roteiro e a
+    legenda vazios ficam "A fazer" e, quando o tema é aprovado, o banco pede os dois ao Redator (`_diretor_passa_post`), um pedido por post.
+    Reels sem roteiro escrito não entra na lista de gravação.
   - **Uma aprovação só** (decisão do Pedro em 22/12/2026, migração `20261222032750_v2_aprovacao_unica.sql`, que substitui as regras de `20261222031148`): vale a da
     equipe ou a do cliente, a que vier primeiro, e atualiza para os dois. O post completo e com mídia que a equipe mandou para aprovação aparece no
     portal; a aprovação do cliente aprova as 5 etapas do próprio post. Entrega de agente que ainda não entrou no post fica só com a equipe.
