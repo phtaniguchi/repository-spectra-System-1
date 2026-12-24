@@ -1,6 +1,6 @@
 import { sb, SUPA_KEY, SUPA_URL, uid } from "./supabase";
 import type { PublicacaoPedida } from "./publicar";
-import { getDoc, listDocs, patchDoc, saveDoc } from "./db";
+import { getDoc, listDocs, patchDoc, recarregar, saveDoc } from "./db";
 import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
 import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrencia, type Concorrente, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
@@ -270,6 +270,7 @@ type Playbook = { id: string; nome?: string; passos: { agente_id: string; acao: 
 export async function runPlaybook(pb: Playbook, clienteId: string | null) {
   const { data, error } = await sb.rpc("automacao_executar", { p_automacao: pb.id, p_cliente: clienteId });
   if (error) throw error;
+  recarregar("demandas");
   return Number(data ?? 0);
 }
 

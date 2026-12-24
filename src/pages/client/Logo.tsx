@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Download, FolderOpen, Send, Sparkles, Star, Upload, X } from "lucide-react";
+import { Check, Download, FolderOpen, Loader2, Send, Sparkles, Star, Upload, X } from "lucide-react";
 import { patchDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useEtapa } from "@/lib/etapa";
 import { enderecoEtapa } from "@/lib/metrics";
@@ -87,7 +87,7 @@ export default function Logo() {
           </div></div>}
 
         {escolher && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 12 }}><span className="grow small"><b>As opções de logo estão prontas.</b> Escolha uma para seguir.</span><Link className="btn sm primary" to={`/aprovacoes?cliente=${c.id}`}>Escolher em Aprovações</Link></div>}
-        {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}><b>O Designer está com o pedido da logo</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
+        {andando && <div className="row small" style={{ background: "var(--violet-soft)", borderRadius: 12, padding: 12, color: "var(--violet-dark)" }}>{online.length > 0 && andando.status !== "aguardando_cota" && <Loader2 size={16} className="spin" aria-hidden="true" />}<b>O Designer está com o pedido da logo</b><span className="pill">{STATUS_DEMANDA[andando.status][0]}</span></div>}
         {!andando && pedidos[0]?.status === "erro" && <div className="small" style={{ background: "var(--danger-soft)", borderRadius: 12, padding: 12 }}><b>A criação da logo não deu certo.</b> {pedidos[0].erro} Você pode pedir de novo.</div>}
 
         {(!k?.logoId || trocar) && <>

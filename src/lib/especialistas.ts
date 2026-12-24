@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useRows } from "./db";
+import { recarregar, useRows } from "./db";
 import { sb } from "./supabase";
 import type { Aprovacao, Batimento, Demanda, PropostaHabilidade, StatusDemanda } from "./types";
 
@@ -25,12 +25,19 @@ export const useDemandas = (clienteId?: string) =>
     return clienteId ? b.eq("cliente_id", clienteId) : b;
   }, [clienteId]);
 
+/** Trabalho em andamento há menos que isso (o banco devolve à fila depois de 45 min) = Mac ligado. */
+const TRABALHANDO_MS = 45 * 60 * 1000;
+
 /** Situação dos Macs: se algum está ligado e quais especialistas ele declara rodar. */
 export function useMacs() {
   const { rows, loading } = useRows<Batimento>("especialistas_batimento", (q) => q.select("*").order("visto_em", { ascending: false }));
+  // O sinal só sai no começo da rodada: num trabalho longo ele envelhece, mas o Mac está ligado e ocupado.
+  const { rows: fazendo } = useRows<Pick<Demanda, "pego_em">>("demandas", (q) => q.select("pego_em").eq("status", "em_producao").order("pego_em", { ascending: false }).limit(1));
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60_000); return () => clearInterval(t); }, []);
-  const online = rows.filter((r) => agora - new Date(r.visto_em).getTime() < ONLINE_MS);
+  const comSinal = rows.filter((r) => agora - new Date(r.visto_em).getTime() < ONLINE_MS);
+  const ocupado = !!fazendo[0]?.pego_em && agora - new Date(fazendo[0].pego_em).getTime() < TRABALHANDO_MS;
+  const online = comSinal.length || !ocupado ? comSinal : rows.slice(0, 1);
   const prontos = new Set(rows.flatMap((r) => (Array.isArray(r.info?.especialistas) ? r.info.especialistas : [])));
   const aprendizados: Record<string, { total: number; ultimos: string[] }> = {};
   for (const r of [...rows].reverse()) Object.assign(aprendizados, r.info?.aprendizados ?? {});
@@ -62,6 +69,7 @@ export async function pedirAoEspecialista(d: Pick<Demanda, "agente_id" | "client
   }
   const { error } = await sb.from("demandas").insert({ ...d, entrada });
   if (error) throw error;
+  recarregar("demandas"); // o andamento aparece na hora, de onde quer que o pedido tenha saído
 }
 
 export async function mudarDemanda(id: string, status: StatusDemanda) {

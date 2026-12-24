@@ -42,6 +42,7 @@ python3 scripts/teste-material.py                                  # material do
 python3 scripts/teste-videos.py                                    # vídeos brutos no R2 simulado (precisa do wrangler dev; veja o topo do arquivo)
 node scripts/teste-espiao.mjs && python3 scripts/teste-espiao.py    # Espião: regras das fontes, concorrentes, estudo e promessa
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
+python3 scripts/teste-andamento.py                                 # andamento dos pedidos: enviado, em produção, em Aprovações, falha, Mac desligado
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões
 python3 scripts/teste-crm-encerradas.py                            # CRM: ganhas e perdidas fora do funil, perder, reabrir, ganhar
 python3 scripts/teste-briefing.py && python3 scripts/teste-etapas.py # briefing, visual e datas como etapas do Onboarding
