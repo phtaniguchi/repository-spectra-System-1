@@ -10,7 +10,7 @@ import type { RespostaCliente } from "@/lib/cliente";
 import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
-import { CartoesEtapa, PilulaData, Previa } from "./PostVisual";
+import { CartoesEtapa, ICONE_ETAPA, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, errMsg, useToast } from "./ui";
 
 export const CATS: Memoria["categoria"][] = ["regra", "tom", "recusa", "compliance", "publico", "oferta", "posicionamento", "aprendizado"];
@@ -82,6 +82,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const cli = clientes.find((x) => x.id === c.clienteId);
   const sit = situacoes(c.post, c.postId ?? c.chave, [{ ...c, postId: c.postId ?? c.chave }], demandas);
   const espera = abertas.includes(etapa);
+  const IconeEtapa = ICONE_ETAPA[etapa];
   const origem = c.etapas[etapa] ?? null;
   const ag = origem && agentes.find((x) => x.id === origem.agente_id);
   const novaVersao = !!origem && c.postId !== null;
@@ -132,27 +133,31 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
         <Previa post={c.post} />
         <div className="col" style={{ gap: 18, minWidth: 0 }}>
           <CartoesEtapa valor={etapa} situacao={sit} onChange={mudarEtapa} />
-          <div className="row"><h3 className="grow" style={{ fontSize: 20 }}>{ETAPAS_POST.find((e) => e.k === etapa)!.t}</h3>
-            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : resposta?.status === "ajuste" && resposta.etapas?.includes(etapa) ? "Devolvida pelo cliente" : "Enviada pela equipe"}</span>}</div>
+          <section className="decisao" data-s={sit[etapa]}>
+          <header><span aria-hidden="true"><IconeEtapa size={20} /></span><div className="grow"><p className="eb">{nomeEtapa(etapa)}</p><h3>{ETAPAS_POST.find((e) => e.k === etapa)!.t}</h3></div>
+            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : resposta?.status === "ajuste" && resposta.etapas?.includes(etapa) ? "Devolvida pelo cliente" : "Enviada pela equipe"}</span>}</header>
+          <div className="decisao-corpo">
           {origem && novaVersao && <span className="small muted">Versão nova. O post só muda se você aprovar.</span>}
           <Conteudo c={c} k={etapa} />
           {!!origem?.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
             {origem.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}
           {origem?.resumo && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
-          {espera && !modo && <div className="row">
+          </div>
+          {espera && !modo && <footer className="ap-pe">
             <button className="btn ok" disabled={busy} onClick={() => aprovar([etapa])}><Check size={16} />Aprovar {nomeEtapa(etapa).toLowerCase()}</button>
             <button className="btn" disabled={busy} onClick={() => { setModo("ajuste"); if (!fb && resposta?.status === "ajuste" && resposta.etapas?.includes(etapa)) setFb(resposta.nota ?? ""); }}><RotateCcw size={16} />Pedir ajuste</button>
             {recusavel && <button className="btn ghost danger" disabled={busy} onClick={() => setModo("recusar")}>{c.proposta !== undefined ? "Recusar o post" : "Recusar esta versão"}</button>}
-          </div>}
-          {espera && modo && <div className="col" style={{ border: "1px solid var(--line)", borderRadius: 16, padding: 16 }}>
+          </footer>}
+          {espera && modo && <div className="ap-pe ap-motivo">
             <Field label={modo === "ajuste" ? `O que precisa mudar em ${nomeEtapa(etapa)}, e por quê?` : "Por que recusar?"} hint="Explicar o porquê ensina o agente para as próximas vezes.">
               <textarea className="ta" autoFocus value={fb} onChange={(e) => setFb(e.target.value)} placeholder="Ex.: não prometer resultado em números; o público é dono de empresa, não gerente." /></Field>
             <label className="row small"><input type="checkbox" checked={vira} onChange={(e) => setVira(e.target.checked)} />Transformar em regra do cérebro da marca
               <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <div className="row"><button className="btn" onClick={() => setModo(null)}>Cancelar</button><button className="btn primary" disabled={busy} onClick={devolver}>{modo === "ajuste" ? "Enviar ajuste" : "Recusar"}</button></div>
           </div>}
-          {!espera && <span className="small muted">{sit[etapa] === "Aprovado" ? "Esta etapa já está aprovada." : sit[etapa] === "Em produção" ? "O agente está trabalhando nesta etapa. Ela aparece aqui quando ficar pronta." : sit[etapa] === "Em ajuste" ? "Esta etapa está em ajuste e volta para cá quando ficar pronta." : "Esta etapa ainda não foi enviada para aprovação."}</span>}
+          {!espera && <footer className="ap-pe"><span className="small muted">{sit[etapa] === "Aprovado" ? "Esta etapa já está aprovada." : sit[etapa] === "Em produção" ? "O agente está trabalhando nesta etapa. Ela aparece aqui quando ficar pronta." : sit[etapa] === "Em ajuste" ? "Esta etapa está em ajuste e volta para cá quando ficar pronta." : "Esta etapa ainda não foi enviada para aprovação."}</span></footer>}
+          </section>
         </div>
       </div>
       <footer className="post-pe">

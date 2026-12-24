@@ -53,8 +53,8 @@ export function EscolherConcorrentes({ lista, valor, onChange, pendente }: { lis
     <div className="col" style={{ gap: 8 }}>
       {pendente && <b>Confirme até {MAX_CONCORRENTES} concorrentes para o estudo <span className="muted">({valor.length} de {MAX_CONCORRENTES})</span></b>}
       {[...lista, ...extras].map((c) => (
-        <div key={c.nome} className="row nowrap" style={{ background: "#fff", border: `1px solid ${pendente && marcado(c) ? "var(--violet)" : "var(--line)"}`, borderRadius: 12, padding: 12, alignItems: "flex-start" }}>
-          {pendente && <input type="checkbox" checked={marcado(c)} onChange={() => mudar(c)} aria-label={`Confirmar ${c.nome}`} style={{ marginTop: 4 }} />}
+        <div key={c.nome} className="escolha" data-on={pendente && marcado(c)}>
+          {pendente && <input type="checkbox" checked={marcado(c)} onChange={() => mudar(c)} aria-label={`Confirmar ${c.nome}`} />}
           <div className="grow col" style={{ gap: 4 }}>
             <div className="row" style={{ gap: 6 }}><b>{c.nome}</b>{c.cidade && <span className="small muted">{c.cidade}</span>}{c.citado && <span className="pill violet">Citado no briefing</span>}</div>
             {c.por_que && <span className="small">{c.por_que}</span>}
@@ -77,8 +77,8 @@ export function EscolherPromessa({ id, lista, valor, onChange, pendente }: { id:
     <fieldset className="col" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
       <legend style={{ fontWeight: 700, marginBottom: 8 }}>{pendente ? "Escolha a promessa que vai guiar os conteúdos" : "Promessas propostas"}</legend>
       {lista.map((p) => (
-        <label key={p.texto} className="row nowrap" style={{ background: "#fff", border: `1px solid ${valor === p.texto ? "var(--violet)" : "var(--line)"}`, borderRadius: 12, padding: 12, alignItems: "flex-start", cursor: pendente ? "pointer" : undefined }}>
-          {pendente && <input type="radio" name={`promessa-${id}`} checked={valor === p.texto} onChange={() => onChange(p.texto)} style={{ marginTop: 4 }} />}
+        <label key={p.texto} className="escolha" data-on={valor === p.texto} style={{ cursor: pendente ? "pointer" : undefined }}>
+          {pendente && <input type="radio" name={`promessa-${id}`} checked={valor === p.texto} onChange={() => onChange(p.texto)} />}
           <span className="col" style={{ gap: 4 }}><b>{p.texto}</b>{p.por_que && <span className="small muted">{p.por_que}</span>}</span>
         </label>))}
     </fieldset>

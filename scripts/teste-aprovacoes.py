@@ -68,7 +68,7 @@ with sync_playwright() as p:
     assert "6" in pg.locator(".nav-badge").first.inner_text()
     pg.get_by_label("Filtrar cliente").select_option("c2"); pg.wait_for_timeout(200); assert cards()==1 and "outro cliente" in pg.inner_text(".cartao-post")
     pg.get_by_label("Filtrar cliente").select_option(""); pg.get_by_label("Data do post, de").fill("2026-12-20"); pg.get_by_label("Data do post, até").fill("2026-12-28"); pg.wait_for_timeout(200); assert cards()==2,cards()
-    assert "Outras entregas" not in pg.inner_text("main"); clicar("Limpar filtros"); assert cards()==5
+    assert pg.locator("#entregas").count()==0 and pg.get_by_role("button",name="0 Outras entregas").is_disabled(); clicar("Limpar filtros"); assert cards()==5
     # etapa por etapa, com a versão do agente
     pg.locator(".cartao-post",has_text="versão nova").click(); pg.wait_for_timeout(500); d=pg.get_by_role("dialog"); pg.screenshot(path="/tmp/shots/ap-janela.png")
     assert d.get_by_role("tab",name="Legenda").get_attribute("data-s")==EA and d.get_by_role("tab",name="Roteiro").get_attribute("data-s")==AP
