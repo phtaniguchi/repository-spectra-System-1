@@ -257,6 +257,17 @@ export interface Analise {
 export interface Oferta { descricao: string; trava?: string }
 export interface Promessa { texto: string; por_que?: string }
 
+/** Etapa 09: o perfil do Instagram montado pelos agentes. Mora em analises, id `<cliente>-perfil`. */
+export interface PerfilMontado {
+  nome?: string; bio: string;
+  destaques: { nome: string; ideia?: string; capaId: string }[];
+  /** Fictícios: só existem na projeção. */
+  posts: { id: string; titulo: string; formato: string; ideia?: string }[];
+  /** Cor atrás da logo na foto de perfil. */
+  fundoLogo?: string; fotosDeBanco?: boolean; resumo?: string; checagens?: { regra: string; ok: boolean; nota?: string }[]; alerta?: boolean; em?: string; editado?: boolean;
+}
+export interface PerfilInstagram { clienteId: string; perfil?: boolean; atual?: PerfilMontado | null; anterior?: PerfilMontado | null }
+
 /** Concorrente sugerido pelo Espião ou escrito pela equipe. */
 export interface Concorrente { nome: string; instagram?: string; site?: string; cidade?: string; por_que?: string; citado?: boolean; fonte?: string }
 interface ComFonte { texto: string; fonte: string }

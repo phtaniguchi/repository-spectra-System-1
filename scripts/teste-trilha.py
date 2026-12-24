@@ -16,7 +16,7 @@ with sync_playwright() as p:
         t={i:sec(i).inner_text() for i in ids}
         for i in ids:
             assert ("BLOQUEADA" in t[i])==(i in presas),(i,t[i][:200]); assert (sec(i).locator(f"#{i}-campos").count()==1)==(i in abertas),("aberta",i)
-        assert f"{feitas} de 8 etapas" in pg.inner_text("main") and f"{feitas}/8" in pg.get_by_role("navigation",name="Abas do cliente").inner_text(),feitas
+        assert f"{feitas} de 9 etapas" in pg.inner_text("main") and f"{feitas}/9" in pg.get_by_role("navigation",name="Abas do cliente").inner_text(),feitas
     # cliente novo: só a etapa 02 está liberada
     ir(); confere(ids,(),1); assert "Abre quando a etapa 02" in sec("briefing").inner_text() and "Abre depois da etapa 05. Agora falta concluir a etapa 02" in sec("visual").inner_text(); pg.screenshot(path="/tmp/shots/trilha-nova.png",full_page=True)
     ir("/clientes/c1/visual"); assert pg.locator("#visual-campos").count()==0 # endereço direto não fura a ordem

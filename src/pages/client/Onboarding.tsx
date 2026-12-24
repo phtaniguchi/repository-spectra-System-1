@@ -16,6 +16,7 @@ import { guardarEstrategia } from "@/lib/agents";
 import BriefingEtapa from "./Briefing";
 import Dates from "./Dates";
 import Logo from "./Logo";
+import Perfil from "./Perfil";
 import Visual from "./Visual";
 import { useCliente, useEtapaDaTrilha } from "./ClientLayout";
 
@@ -113,10 +114,9 @@ export default function Onboarding() {
     ["Análise", "Público, mercado e tendências", analises.length ? "ok" : pesquisa?.estudo ? "agora" : ""],
     ["Arquivo único", "A estratégia em um documento", etapa.ok ? "ok" : analises.length ? "agora" : ""],
   ];
-  const acoes: Record<string, string> = { "01": "Ver cadastro", "02": "Abrir tarefas", "03": "Abrir briefing", "04": "Abrir pesquisa e análise", "05": "Abrir logo", "06": "Abrir Visual", "07": "Abrir datas", "08": "Abrir Conteúdo" };
+  const acoes: Record<string, string> = { "01": "Ver cadastro", "02": "Abrir tarefas", "03": "Abrir briefing", "04": "Abrir pesquisa e análise", "05": "Abrir logo", "06": "Abrir Visual", "07": "Abrir datas", "08": "Abrir Conteúdo", "09": "Abrir perfil" };
   const trail = [
     ...trilha.map((s) => ({ ...s, st: carregando ? "…" : s.ok ? "Concluída" : s.agora ? "Agora" : s.liberada ? "Iniciada" : "Bloqueada", to: enderecoEtapa(c.id, s.k), a: acoes[s.k] })),
-    { k: "09", n: "Estruturação de perfil", d: "Fluxo próprio na próxima etapa.", ok: false, st: "Em breve", a: "", to: "", depoisDe: undefined },
   ];
   const atual = trilha.find((s) => s.agora);
 
@@ -124,13 +124,13 @@ export default function Onboarding() {
     <>
       <section className="card">
         <div className="row"><div className="grow" style={{ flex: "1 1 260px" }}><p className="eb">ESTRATÉGIA ANTES DA EXECUÇÃO · PREPARAÇÃO E DIAGNÓSTICO</p><h2 className="h2">Trilha de onboarding: {done} de {trilha.length} etapas concluídas</h2>
-          <p className="small muted" style={{ margin: 0 }}>{atual ? `Agora: etapa ${atual.k}, ${atual.n}.${atual.k === "08" ? "" : " A próxima abre quando ela for concluída."}` : carregando ? "Carregando…" : "Tudo pronto. Você pode abrir qualquer etapa para consultar ou editar."}</p></div>
+          <p className="small muted" style={{ margin: 0 }}>{atual ? `Agora: etapa ${atual.k}, ${atual.n}.${atual.k === "09" ? "" : " A próxima abre quando ela for concluída."}` : carregando ? "Carregando…" : "Tudo pronto. Você pode abrir qualquer etapa para consultar ou editar."}</p></div>
           {done > 0 && <button className="btn" aria-expanded={!recolhidas} onClick={() => recolher(!recolhidas)}>{recolhidas ? "Mostrar concluídas" : "Recolher concluídas"}</button>}
           <Ring pct={(done / trilha.length) * 100} /></div>
         {recolhidas && done > 0 && <div className="row" style={{ gap: 8 }} aria-label="Etapas concluídas">{trail.filter((s) => s.ok).map((s) => <Link key={s.k} to={s.to} className="feita"><Check size={13} strokeWidth={3} aria-hidden="true" />{s.k} {s.n}</Link>)}</div>}
         <ol className="grid g4" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
           {trail.filter((s) => !(recolhidas && s.ok)).map((s) => {
-            const now = s.st === "Agora", lock = s.st === "Bloqueada" || s.st === "Em breve";
+            const now = s.st === "Agora", lock = s.st === "Bloqueada";
             return (
               <li key={s.k} className="col" style={{ borderRadius: 16, padding: 12, minHeight: 150, gap: 6, background: s.ok ? "#eef7f2" : now ? "var(--ink)" : lock ? "#f2f0ec" : "var(--violet-soft)", color: s.ok ? "var(--ok-ink)" : now ? "#fff" : lock ? "#6e6a7a" : "var(--violet-dark)" }}>
                 <div className="row nowrap" style={{ justifyContent: "space-between" }}><span className="pill" style={{ background: s.ok ? "var(--ok)" : now ? "var(--amber)" : "#fff", color: s.ok ? "#fff" : undefined }}>{s.k}</span><span className="small row nowrap" style={{ fontWeight: 700, gap: 4 }}>{s.st === "Bloqueada" && <Lock size={12} aria-hidden="true" />}{s.st}</span></div>
@@ -222,6 +222,8 @@ export default function Onboarding() {
       <Visual key={`v-${c.id}`} />
 
       <Dates key={`d-${c.id}`} />
+
+      <Perfil key={`p-${c.id}`} />
 
       {aberta && <Modal size="mid" title={`Estratégia v${aberta.versao ?? 1}`} onClose={() => setAberta(null)}><div className="doc" dangerouslySetInnerHTML={{ __html: mdHtml(estrategiaMd(c.nome, aberta, pesquisa).replace(/^# .*\n+/, "")) }} /></Modal>}
     </>
