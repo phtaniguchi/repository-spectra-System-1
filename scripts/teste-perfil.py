@@ -6,7 +6,8 @@ for t in ("demandas","aprovacoes","marca_memoria"): TAB[t]=[]
 D=lambda i,**k:{"id":i,"data":{"clienteId":"c1",**k}}
 POSTS=TAB["posts"]
 TAB["tarefas"]=[D("t1",titulo="Kickoff",status="A fazer")]; TAB["briefings"]=[D("b1",respostas="Café")]
-TAB["analises"]=[D("v1",versao=1,aprovada=True,em="2026-12-10T12:00:00Z",documento="## Resumo")]
+TAB["analises"]=[D("v1",versao=1,aprovada=True,em="2026-12-10T12:00:00Z",documento="## Resumo"),
+  D("c1-materiais",materiais=True,perfil="Inicial, só um post")]  # "Situação do perfil" é texto e vem antes: não pode ser confundido com o perfil montado
 TAB["kits_visuais"]=[D("k",cores=[{"hex":"#112233"}],fontes=[{"familia":"Inter"}],logoId="logo.png")]; TAB["datas_estrategicas"]=[D("d",ano=2026,data="2026-10-01",nome="Dia do Café")]
 perfil=lambda bio:{"nome":"Spectra | Café","bio":bio,"fundoLogo":"#ffffff","fotosDeBanco":True,"em":"2026-12-24T12:00:00Z","alerta":False,"checagens":[{"regra":"Sem promessa","ok":True},{"regra":"Registro","ok":False,"nota":"Falta o CRM"}],
   "destaques":[{"nome":n,"ideia":"Ideia "+n,"capaId":f"capa{i}.png"} for i,n in enumerate(("Cardápio","Horários","Dúvidas","Onde fica"))],

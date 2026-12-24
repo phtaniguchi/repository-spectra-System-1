@@ -41,7 +41,8 @@ export default function Perfil() {
   const { items: kits, loading: l2 } = useDocs<KitVisual>("kits_visuais", [["clienteId", c.id]]);
   const { rows: demandas } = useDemandas(c.id);
   const { online, prontos } = useMacs();
-  const doc = docs.find((d) => d.perfil), p = doc?.atual, kit = kits[0];
+  // Nos materiais da etapa 04, `perfil` é o texto da "Situação do perfil": só o documento com `true` é o perfil montado.
+  const doc = docs.find((d) => d.perfil === true), p = doc?.atual, kit = kits[0];
   const etapa = useEtapaDaTrilha("09");
   // Abre sempre: aqui o que importa é o resultado, e recolhido parecia que o perfil não tinha chegado.
   const { ref, aberto, setAberto } = useEtapa("perfil", l1 || l2 || etapa.carregando, true, etapa.liberada);

@@ -38,7 +38,7 @@ export function trilhaOnboarding(c: Cliente, x: DadosTrilha): EtapaTrilha[] {
   const base = onboardingSteps(c, x.tarefas, x.briefing, x.analises), ano = new Date().getFullYear(), doAno = x.datas.filter((d) => d.ano === ano).length;
   const b = x.briefing, kitOk = kitPreenchido(x.kit), logoOk = logoPronta(x.kit);
   const perfil = x.analises.some((a) => !!(a as PerfilInstagram).atual?.posts?.length);
-  const iniciada = [true, true, !!(b?.perguntas?.trim() || b?.contexto?.trim()), x.analises.some((a) => !(a as PerfilInstagram).perfil), !!x.kit?.logoId, kitIniciado(x.kit), false, false, false];
+  const iniciada = [true, true, !!(b?.perguntas?.trim() || b?.contexto?.trim()), x.analises.some((a) => (a as PerfilInstagram).perfil !== true), !!x.kit?.logoId, kitIniciado(x.kit), false, false, false];
   const todas = [
     ...base.map((s, i) => (i === 1 && x.semTarefas ? { ...s, d: "Seu acesso não inclui as tarefas." } : s)),
     { k: "05", n: "Logo do cliente", d: logoOk ? "Logo oficial definida." : x.kit?.logoId ? "Logo escolhida. Falta o ok do cliente." : "Envie a logo que o cliente já tem ou peça a criação de uma.", ok: logoOk },
