@@ -99,6 +99,10 @@ export default function Content() {
   const diasMes = new Date(y, m, 0).getDate();
   const offset = new Date(y, m - 1, 1).getDay();
 
+  // Sem próximo, o botão não aparece: salvar já fecha a janela.
+  const noCalendario = edit ? list.findIndex((p) => p.id === (edit as Doc<Post>).id) : -1;
+  const proximo = noCalendario >= 0 ? list[noCalendario + 1] : undefined;
+
   const doCanal = doMes.filter((p) => p.canal === canal);
   const semanas = weeksOfMonth(mes), hoje = today();
 
@@ -191,7 +195,7 @@ export default function Content() {
       <div className="row small muted" style={{ justifyContent: "space-between" }}><span><b style={{ color: "var(--text)" }}>{plural(list.length, "conteúdo", "conteúdos")}</b> · {canal} · {MESES[m - 1]} de {y}</span><span>Horários em Brasília · GMT−3</span></div>
       </div>
 
-      {edit && <PostEditor key={(edit as Doc<Post>).id ?? "novo"} post={edit} onClose={() => setEdit(null)} onNext={() => { const i = list.findIndex((p) => p.id === (edit as Doc<Post>).id); setEdit(list[i + 1] ?? null); }} />}
+      {edit && <PostEditor key={(edit as Doc<Post>).id ?? "novo"} post={edit} onClose={() => setEdit(null)} onNext={proximo && (() => setEdit(proximo))} />}
       {gerar && (
         <Modal eyebrow="IA + CONTEXTO DA MARCA" title="Dar vida ao próximo calendário." onClose={() => setGerar(false)}
           footer={<><span className="grow" /><button className="btn" onClick={() => setGerar(false)}>Cancelar</button>

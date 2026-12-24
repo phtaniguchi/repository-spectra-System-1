@@ -11,7 +11,10 @@ with sync_playwright() as p:
     pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     def abrir(post):
-        pg.goto(BASE+"/clientes/c1/conteudo?post="+post); pg.get_by_role("button", name="Publicar nas redes").click(); pg.wait_for_timeout(900)
+        pg.goto(BASE+"/clientes/c1/conteudo?post="+post); pg.wait_for_timeout(900)
+        if post=="p3": pg.get_by_role("button", name="Ver publicações").click()
+        else: pg.get_by_role("button", name="Publicação do conteúdo").click(); pg.locator(".pb-opcao", has_text="Programação automática").click()
+        pg.wait_for_timeout(900)
         return pg.get_by_role("dialog", name="Publicar nas redes.")
     # rascunho: não deixa publicar e diz o que falta
     d=abrir("p1"); assert "Aprovar: Tema" in d.inner_text(); assert d.get_by_role("button", name="Enviar para revisão").is_disabled(); pg.screenshot(path="/tmp/shots/publicar-rascunho.png")
@@ -25,12 +28,12 @@ with sync_playwright() as p:
     # pelo menu do post: programar com data que já passou pede outra, e a data nova vai para o post e para o pedido
     x=[r for r in TAB["posts"] if r["id"]=="p2"][0]["data"]; x["data"]="2026-12-07"
     def menu(op):
-        pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.get_by_label("Publicação do conteúdo").select_option(op); pg.wait_for_timeout(900); return pg.get_by_role("dialog", name="Publicar nas redes.")
+        pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.get_by_role("button", name="Publicação do conteúdo").click(); pg.locator(".pb-opcao", has_text=op).click(); pg.wait_for_timeout(900); return pg.get_by_role("dialog", name="Publicar nas redes.")
     d=menu("Programação automática"); assert "já passou" in d.inner_text(); ev=d.get_by_role("button", name="Enviar para revisão"); assert ev.is_disabled(); pg.screenshot(path="/tmp/shots/publicar-menu.png")
     d.get_by_label("Dia da publicação").fill(_amanha); d.get_by_label("Horário da publicação").fill("18:30"); assert ev.is_enabled(); CHAMADAS.clear(); ev.click(); pg.wait_for_timeout(2500)
     c=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_quando"]==_amanha+"T21:30:00.000Z", c
     m=[json.loads(c)["p_patch"] for u,c in CHAMADAS if "merge_doc" in u]; assert {"data":_amanha,"hora":"18:30","mes":_amanha[:7]} in m, m
-    d=menu("Publicar agora"); assert d.get_by_label("Publicar agora, assim que você aprovar na fila").is_checked(); CHAMADAS.clear(); d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
+    d=menu("Publicar agora"); assert "Publicar agora, assim que você aprovar na fila" in d.inner_text() and d.locator("input[type=radio]").count()==0; CHAMADAS.clear(); d.get_by_role("button", name="Enviar para revisão").click(); pg.wait_for_timeout(2500)
     c=[json.loads(c) for u,c in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_quando"] is None, c
     pg.goto(BASE+"/clientes/c1/conteudo?post=p2"); pg.wait_for_timeout(900); pg.screenshot(path="/tmp/shots/publicar-post.png"); x["data"]=_amanha
     # já publicado / com erro

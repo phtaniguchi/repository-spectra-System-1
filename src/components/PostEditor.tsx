@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bold, CalendarDays, ChevronLeft, ChevronRight, Copy, CopyPlus, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { Bold, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { useClientes, useFila } from "@/lib/hooks";
 import { comEntregaDeMidia, podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
-import { ETAPAS_POST, FORMATOS, PUBLICACAO, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type MidiaItem, type Post } from "@/lib/types";
+import { ETAPAS_POST, FORMATOS, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type MidiaItem, type Post } from "@/lib/types";
 import { clienteDecide, ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/lib/cliente";
-import { passaDoLimite } from "@/lib/anexos";
+import { ehImagem, passaDoLimite } from "@/lib/anexos";
+import { useEnvios } from "@/lib/publicar";
 import { ehArquivoDeVideo, enviarVideo, MAX_PRONTO_MB, useEnviosVideo } from "@/lib/videos";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
 import DirectorRequest from "./DirectorRequest";
+import PublicacaoPost from "./PublicacaoPost";
 import PublicarPost from "./PublicarPost";
 import { CartoesEtapa, Previa, Selo } from "./PostVisual";
 import { EnviosVideo } from "./VideosBrutos";
@@ -69,6 +71,12 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const [diretor, setDiretor] = useState<string | null>(null);
   // Estável entre as teclas digitadas: a janela devolve o foco ao primeiro campo quando esta função muda.
   const fechar = useCallback(() => { if (!publicar && !diretor) onClose(); }, [publicar, diretor, onClose]);
+  // Esc e clique fora fecham primeiro o painel de publicação, se estiver aberto.
+  const [quando, setQuando] = useState(false);
+  const recuar = useCallback(() => { if (quando) setQuando(false); else fechar(); }, [quando, fechar]);
+  const { rows: envios } = useEnvios(id ?? "");
+  const temEnvio = envios.some((e) => e.status !== "cancelado");
+  const [arrastando, setArrastando] = useState(false);
   const { items: notas } = useDocs<Mensagem>("mensagens", [["clienteId", p.clienteId]]);
   const { items: biblioteca } = useDocs<Arquivo>("arquivos", [["clienteId", p.clienteId]]);
   const subindo = useEnviosVideo(id, true);
@@ -153,31 +161,35 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     } catch (e) { toast(errMsg(e)); }
   };
 
-  const irEtapa = (n: number) => setEtapa(ETAPAS_POST[Math.max(0, Math.min(4, ETAPAS_POST.findIndex((e) => e.k === etapa) + n))].k);
+  // Há etapa pronta que ainda não foi para Aprovações? (mesma regra do salvar)
+  const naFila = cartoes.find((c) => c.postId === id && !!id)?.etapas ?? {};
+  const paraEnviar = !!(id || p.etapas.tema.texto.trim()) && ETAPAS_POST.some(({ k }) => !["Aprovado", "Em aprovação"].includes((vivo ?? p).etapas[k].status) && !(k in naFila) && podeEnviar(p, k));
+  const alternar = (x: NonNullable<typeof painel>) => setPainel(painel === x ? null : x);
+  const daBiblioteca = biblioteca.filter((a) => a.assetId && (!a.postId || a.postId !== id) && !p.etapas.midia.itens.some((m) => m.id === a.assetId)).slice(0, 12);
 
   // A janela de publicar abre por cima, fora desta (Esc fecha só a de cima).
   const janelaPublicar = publicar && <PublicarPost id={publicar.id} post={p} modoInicial={publicar.modo} onClose={() => setPublicar(null)} onPedido={() => setP((x) => ({ ...x, publicacao: "Programação automática" }))}
     onData={(d) => { base.current = { ...base.current, ...d }; setP((x) => ({ ...x, ...d })); }} />;
-  const abrirPublicar = async (modo?: "horario" | "ja") => { const salvo = await salvar(false); if (salvo) setPublicar({ id: salvo, modo }); };
+  const abrirPublicar = async (modo: "horario" | "ja") => { const salvo = await salvar(false); if (salvo) setPublicar({ id: salvo, modo }); };
 
   // O Diretor lê o post que está salvo.
   const falarComDiretor = async () => { const salvo = await salvar(false); if (salvo) setDiretor(salvo); };
 
   return (<>
-    <Modal size="post" solto title={`${p.titulo || "Novo conteúdo"}.`} onClose={fechar}>
+    <Modal size="post" solto title={`${p.titulo || "Novo conteúdo"}.`} onClose={recuar}>
       <header className="post-topo">
         <Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={40} />
         <div className="grow" style={{ flexBasis: 220 }}><span className="small muted">{cli?.nome} · {p.canal} · {p.formato}</span><h2>{p.titulo || "Novo conteúdo"}</h2></div>
         <Selo s={geral} />{doCliente && <span className={`pill ${ROTULO_CLIENTE[doCliente][1]}`}>{ROTULO_CLIENTE[doCliente][0]}</span>}
-        <span className="pilula-data" title={programado ? "Cancele em Publicar nas redes para mudar a data" : undefined}>{programado ? <Lock size={14} aria-hidden="true" /> : <CalendarDays size={14} aria-hidden="true" />}
-          <input type="date" aria-label="Data do conteúdo" disabled={programado} value={p.data ?? ""} onChange={(e) => setP({ ...p, data: e.target.value, mes: e.target.value.slice(0, 7) })} />
-          <input type="time" aria-label="Horário do conteúdo" disabled={programado} value={p.hora ?? ""} onChange={(e) => setP({ ...p, hora: e.target.value })} /></span>
+        <PublicacaoPost post={p} programado={programado} chamar={geral === "Aprovado" && (p.publicacao ?? "Não programado") === "Não programado"} aberto={quando} setAberto={setQuando} onChange={(d) => setP((x) => ({ ...x, ...d }))} onPublicar={abrirPublicar} />
+        {onNext && id && <button className="btn" aria-label="Salvar e abrir o próximo conteúdo" title="Salva este e abre o próximo do calendário" onClick={async () => { if (await salvar(false)) onNext(); }}>Próximo post<ChevronRight size={16} /></button>}
         <button className="btn icon" aria-label="Fechar janela" onClick={fechar}><X size={18} /></button>
       </header>
       {programado && <div className="faixa"><Lock size={14} aria-hidden="true" /><span className="grow">A caminho das redes. Para mudar a data, cancele antes esta programação.</span><button className="btn sm" onClick={() => id && setPublicar({ id })}>Ver ou cancelar</button></div>}
       {!programado && geral === "Em aprovação" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">{noPortal ? "Este post espera aprovação: a de vocês, na aba Aprovações, ou a do cliente, no portal. Vale a primeira." : "Este post tem etapas esperando decisão. Aprovar e pedir ajuste acontece na aba Aprovações."}</span>{noPortal && <LinkPortal clienteId={p.clienteId} />}<Link className="btn sm" to={`/aprovacoes?post=${id}`}>Abrir em Aprovações</Link></div>}
       {!programado && doCliente === "ajuste" && resposta?.nota && <div className="faixa warn"><MessageCircle size={14} aria-hidden="true" /><span>O cliente pediu: “{resposta.nota}”</span></div>}
-      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && <div className="faixa ok">{doCliente === "aprovou" ? "Aprovado pelo cliente." : "Post aprovado."} <span className="grow">Agora é só escolher quando ele vai para as redes.</span><button className="btn sm" onClick={() => abrirPublicar("horario")}>Programar</button><button className="btn sm" onClick={() => abrirPublicar("ja")}>Publicar agora</button></div>}
+      {!programado && geral === "Aprovado" && p.publicacao !== "Publicado" && !temEnvio && <div className="faixa ok">{doCliente === "aprovou" ? "Aprovado pelo cliente." : "Post aprovado."} <span className="grow">Agora escolha, no botão de publicação aqui em cima, quando ele vai para as redes.</span></div>}
+      {!programado && temEnvio && <div className="faixa"><Send size={14} aria-hidden="true" /><span className="grow">Este post já tem publicação nas redes.</span><button className="btn sm" onClick={() => id && setPublicar({ id })}>Ver publicações</button></div>}
 
       <div className={`post-corpo ${painel ? "com-painel" : ""}`}>
         <div className="col" style={{ gap: 14 }}>
@@ -215,10 +227,13 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
                   <button className="btn sm icon" aria-label="Usar como capa" onClick={() => setE("midia", { capaId: m.id })}>★</button>
                   <button className="btn sm icon" aria-label="Remover mídia" onClick={() => setE("midia", { itens: p.etapas.midia.itens.filter((_, j) => j !== i) })}><X size={12} /></button></div>
               </div>))}</div>
-            <label className="empty" style={{ cursor: "pointer" }}><Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{`Imagens até 25 MB e vídeos MP4 ou MOV até ${MAX_PRONTO_MB[p.canal]} MB.`}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void addMidia(l); }} /></label>
+            <label className={`empty solta ${arrastando ? "on" : ""}`} onDragOver={(e) => { e.preventDefault(); setArrastando(true); }} onDragLeave={() => setArrastando(false)}
+              onDrop={(e) => { e.preventDefault(); setArrastando(false); void addMidia(Array.from(e.dataTransfer.files).filter((f) => /^(image|video)\//.test(f.type) || ehArquivoDeVideo(f))); }}>
+              <Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{`Imagens até 25 MB e vídeos MP4 ou MOV até ${MAX_PRONTO_MB[p.canal]} MB.`}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void addMidia(l); }} /></label>
             {!!subindo.length && <><EnviosVideo envios={subindo} /><span className="small muted">O vídeo entra no post quando terminar. Pode continuar usando a plataforma, mas não feche esta página.</span></>}
-            {!!biblioteca.length && <div className="col"><b className="small">Ou escolha da biblioteca do cliente</b><div className="row">{biblioteca.filter((a) => a.assetId && (!a.postId || a.postId !== id)).slice(0, 12).map((a) => (
-              <button key={a.id} className="btn sm" onClick={() => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })}>{a.nome}</button>))}</div></div>}
+            {!!daBiblioteca.length && <div className="col"><b className="small">Ou escolha da biblioteca do cliente</b><div className="pb-biblio">{daBiblioteca.map((a) => (
+              <button key={a.id} type="button" title={a.nome} aria-label={`Usar ${a.nome} na mídia`} onClick={() => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })}>
+                {ehImagem(a as never) ? <img src={blobUrl(a.assetId!)} alt="" loading="lazy" /> : <i><FileVideo size={20} aria-hidden="true" /></i>}<span>{a.nome}</span></button>))}</div></div>}
             </section>
           </>}
           {etapa === "legenda" && <Editor label="Legenda" value={p.etapas.legenda.texto} onChange={(v) => setE("legenda", { texto: v })} ph="Escreva a legenda completa, mensagem principal e chamada para ação…" />}
@@ -231,7 +246,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
               <Field label="Canal do conteúdo"><select className="sel" value={p.canal} onChange={(e) => setP({ ...p, canal: e.target.value as Post["canal"] })}><option>Feed</option><option>Stories</option></select></Field>
               <div className="field">Formato do conteúdo{FORMATOS.map((f) => <label key={f} className="row small"><input type="radio" name="fmt" checked={p.formato === f} onChange={() => setP({ ...p, formato: f })} />{f} <span className="muted">{f === "Estático" ? "Mídia única" : f === "Carrossel" ? "Múltiplos slides" : "Vídeo vertical"}</span></label>)}</div>
               <div className="field">Redes sociais{REDES_POST.map((r) => <label key={r} className="row small"><input type="checkbox" checked={p.redes.includes(r)} onChange={(e) => setP({ ...p, redes: e.target.checked ? [...p.redes, r] : p.redes.filter((x) => x !== r) })} />{r}</label>)}</div>
-              <span className="small muted">Esta seleção define os canais do planejamento. Para publicar no Instagram e no Facebook, use o botão "Publicar nas redes"; as outras redes continuam manuais.</span>
+              <span className="small muted">Esta seleção define os canais do planejamento. Para publicar no Instagram e no Facebook, use o botão de publicação, no topo do post; as outras redes continuam manuais.</span>
             </>}
             {painel === "notas" && <>
               <span className="small muted">Alinhamentos da equipe. Não aparecem no portal do cliente.</span>
@@ -249,23 +264,15 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
         )}
       </div>
       <footer className="post-pe">
-        <button className="btn icon" aria-label="Etapa anterior" title="Etapa anterior" disabled={ETAPAS_POST[0].k === etapa} onClick={() => irEtapa(-1)}><ChevronLeft size={16} /></button>
-        <button className="btn ghost" disabled={ETAPAS_POST[4].k === etapa} onClick={() => irEtapa(1)}>Próxima etapa<ChevronRight size={16} /></button>
+        <div className="pe-ferramentas" role="group" aria-label="Ferramentas do post">
+          <button className="btn ghost" aria-pressed={painel === "formato"} onClick={() => alternar("formato")}><SlidersHorizontal size={17} />Formato e redes</button>
+          <button className="btn ghost" title="Mensagens da equipe. O cliente não vê." aria-pressed={painel === "notas"} onClick={() => alternar("notas")}><MessageCircle size={17} />Notas internas</button>
+          <button className="btn ghost" title="Copia este post para outros clientes" aria-pressed={painel === "replicar"} onClick={() => alternar("replicar")}><CopyPlus size={17} />Replicar</button>
+          {id && <button className="btn ghost danger" aria-label="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} />Excluir</button>}
+        </div>
         <span className="grow" />
-        <select className="sel" style={{ width: 180 }} aria-label="Publicação do conteúdo" disabled={programado} value={programado ? "Programação automática" : p.publicacao} onChange={(e) => {
-          const v = e.target.value as Post["publicacao"];
-          // Estas duas passam pela janela: escolher contas, revisão e aprovação final.
-          if (v === "Programação automática") abrirPublicar("horario"); else if (v === "Publicar agora") abrirPublicar("ja"); else setP({ ...p, publicacao: v });
-        }}>{PUBLICACAO.map((s) => <option key={s}>{s}</option>)}</select>
-        <button className="btn icon" aria-label="Formato e redes" title="Formato e redes" aria-pressed={painel === "formato"} onClick={() => setPainel(painel === "formato" ? null : "formato")}><SlidersHorizontal size={17} /></button>
-        <button className="btn icon" aria-label="Mensagens internas do post" title="Mensagens internas" aria-pressed={painel === "notas"} onClick={() => setPainel(painel === "notas" ? null : "notas")}><MessageCircle size={17} /></button>
-        <button className="btn icon" aria-label="Replicar conteúdo" title="Replicar para outros clientes" aria-pressed={painel === "replicar"} onClick={() => setPainel(painel === "replicar" ? null : "replicar")}><CopyPlus size={17} /></button>
-        {id && <button className="btn icon danger" aria-label="Excluir conteúdo" title="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} /></button>}
-        <span className="grow" />
-        <button className="btn" onClick={() => salvar(false, true)} disabled={!id && !p.etapas.tema.texto.trim()} title="Manda para a aba Aprovações as etapas prontas que ainda não foram">Enviar para aprovação</button>
-        <button className="btn" onClick={() => abrirPublicar()} disabled={!id} title={id ? "Instagram e Facebook, depois da revisão e da sua aprovação" : "Salve o post antes de publicar"}><Send size={16} />Publicar nas redes</button>
-        <button className="btn primary" onClick={() => salvar()}>Salvar conteúdo</button>
-        {onNext && id && <button className="btn icon" aria-label="Salvar e abrir o próximo conteúdo" title="Salvar e abrir o próximo conteúdo" onClick={async () => { if (await salvar(false)) onNext(); }}><ChevronRight size={18} /></button>}
+        <button className={`btn ${paraEnviar ? "" : "primary"}`} title="Guarda o que você mudou e fecha" onClick={() => salvar()}>Salvar conteúdo</button>
+        <button className={`btn ${paraEnviar ? "primary" : ""}`} onClick={() => salvar(false, true)} disabled={!paraEnviar} title={paraEnviar ? "Salva e manda para a aba Aprovações as etapas prontas que ainda não foram" : "Nenhuma etapa nova para enviar"}><Inbox size={16} />Enviar para aprovação</button>
       </footer>
       {del && id && <Confirm danger text="Excluir este conteúdo?" yes="Excluir conteúdo" onNo={() => setDel(false)} onYes={async () => { await deleteDoc("posts", id); toast("Conteúdo excluído."); onClose(); }} />}
     </Modal>
