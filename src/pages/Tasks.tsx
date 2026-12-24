@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Bell, CheckCheck, Download, Plus } from "lucide-react";
+import { AlarmClock, ArrowLeft, Bell, CalendarClock, CalendarOff, CalendarPlus, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Download, FolderPlus, Inbox, ListChecks, Paperclip, Plus, Repeat, Search, Sun, UserPlus, Users } from "lucide-react";
 import { patchDoc, saveDoc, useDocs } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useClientes, useTarefas } from "@/lib/hooks";
-import { addDays, addMonths, fmtDateTime, fmtDay, fmtMonth, thisMonth, today } from "@/lib/format";
+import { MESES, MESES_CURTOS, addDays, addMonths, fmtDateTime, fmtMonth, parseDay, plural, thisMonth, today } from "@/lib/format";
 import { baixarIcs, icsFrom, naCompetencia, setStatus, type TarefaMensal } from "@/lib/tasks";
 import { STATUS_TAREFA, type Cliente, type Doc, type GrupoTarefa } from "@/lib/types";
 import { GroupModal, PeopleModal, RemindersModal, TaskModal, usePeople } from "@/components/TaskModals";
@@ -12,6 +12,24 @@ import AgentButton from "@/components/AgentButton";
 import { Avatar, Bar, Confirm, Empty, Seg, errMsg, useToast } from "@/components/ui";
 
 interface Notif { tipo: string; texto: string; em: string; agente?: string; clienteId?: string; lidaPor?: string[] }
+
+/** Quando a tarefa vence, em palavras. A cor de cada tom vem de `data-prazo` no app.css. */
+function prazoDe(t: TarefaMensal, hoje: string): { tom: string; texto: string } | null {
+  if (t.status === "Concluída") return { tom: "ok", texto: "Entregue" };
+  if (!t.data) return null;
+  const n = Math.round((parseDay(t.data).getTime() - parseDay(hoje).getTime()) / 864e5);
+  if (n < 0) return { tom: "atrasadas", texto: `Atrasada há ${plural(-n, "dia", "dias")}` };
+  if (n === 0) return { tom: "hoje", texto: "Para hoje" };
+  return n <= 7 ? { tom: "7", texto: n === 1 ? "Amanhã" : `Em ${n} dias` } : null;
+}
+
+/** O dia da entrega. Nas pontuais, tocar nele abre o calendário para trocar a data. */
+function Dia({ t, tom, onData }: { t: Doc<TarefaMensal>; tom?: string; onData: (d: string) => void }) {
+  const dentro = t.data ? <><b>{Number(t.data.slice(8))}</b><small>{MESES_CURTOS[Number(t.data.slice(5, 7)) - 1].replace(".", "")}</small></> : <><CalendarPlus size={18} aria-hidden="true" /><small>Data</small></>;
+  if (t.recorrencia) return <span className="tk-dia" data-prazo={tom}>{dentro}</span>;
+  return <label className="tk-dia troca" data-prazo={tom} data-vazio={!t.data} title="Trocar a data">{dentro}
+    <input type="date" aria-label={`Data de ${t.titulo}`} value={t.data ?? ""} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* o navegador abre do jeito dele */ } }} onChange={(e) => onData(e.target.value)} /></label>;
+}
 
 /** Página "Tarefas & rotina". Com `clienteId`, vira o conteúdo da aba Tarefas dentro do cliente. */
 export default function Tasks({ clienteId }: { clienteId?: string }) {
@@ -50,14 +68,21 @@ export default function Tasks({ clienteId }: { clienteId?: string }) {
   const atrasadas = doMes.filter((t) => t.status !== "Concluída" && t.data && t.data < hoje);
   const paraHoje = doMes.filter((t) => t.status !== "Concluída" && t.data === hoje);
   const prox7 = doMes.filter((t) => t.status !== "Concluída" && t.data && t.data > hoje && t.data <= addDays(hoje, 7));
+  const semData = doMes.filter((t) => t.status !== "Concluída" && !t.data);
+  const feitas = doMes.filter((t) => t.status === "Concluída").length;
+  const [ano, nMes] = mes.split("-").map(Number);
+  const filtrando = !!(q || fs || fp || fd);
   const list = useMemo(() => doMes
     .filter((t) => !q || `${t.titulo} ${t.entrega?.resumo ?? ""} ${t.pessoas.map((p) => pessoas.find((x) => x.id === p)?.nome).join(" ")}`.toLowerCase().includes(q.toLowerCase()))
     .filter((t) => !fs || t.status === fs).filter((t) => !fp || t.pessoas.includes(fp))
-    .filter((t) => !fd || (fd === "atrasadas" ? atrasadas.includes(t) : fd === "hoje" ? paraHoje.includes(t) : fd === "7" ? prox7.includes(t) : !t.data))
+    .filter((t) => !fd || (fd === "atrasadas" ? atrasadas.includes(t) : fd === "hoje" ? paraHoje.includes(t) : fd === "7" ? prox7.includes(t) : semData.includes(t)))
     .sort((a, b) => (a.data ?? "9").localeCompare(b.data ?? "9")), [doMes, q, fs, fp, fd, pessoas]); // eslint-disable-line react-hooks/exhaustive-deps
   const gruposVis = grupos.filter((g) => !clientId || !g.clienteId || g.clienteId === clientId).sort((a, b) => (a.frequencia === "pontual" ? -1 : 1) - (b.frequencia === "pontual" ? -1 : 1));
   const minhasNotifs = notifs.filter((n) => !clientId || n.clienteId === clientId).sort((a, b) => b.em.localeCompare(a.em)).slice(0, 300);
   const naoLidas = minhasNotifs.filter((n) => !n.lidaPor?.includes(me?.id ?? ""));
+
+  const avisos = caixa === "nao" ? naoLidas : minhasNotifs;
+  const limpar = () => { setQ(""); setFs(""); setFp(""); setFd(""); };
 
   const marcarLidas = async (ns: Doc<Notif>[]) => { for (const n of ns) await patchDoc<Notif>("notificacoes", n.id, { lidaPor: [...(n.lidaPor ?? []), me?.id ?? ""] }); };
   const concluirSel = async () => {
@@ -84,11 +109,23 @@ export default function Tasks({ clienteId }: { clienteId?: string }) {
         </section>
       )}
 
-      <section className="grid g4">
-        {([["atrasadas", atrasadas.length, "Atrasadas", "Resgate: a energia do cliente volta", "bad"], ["hoje", paraHoje.length, "Para hoje", "Entregas do dia", ""], ["7", prox7.length, "Próximos 7 dias", "No radar", ""]] as const).map(([k, n, t, d, tone]) => (
-          <button key={k} className="card" aria-pressed={fd === k} onClick={() => setFd(fd === k ? "" : k)} style={{ textAlign: "left", cursor: "pointer", gap: 4, borderColor: fd === k ? "var(--violet)" : tone ? "#f1c9c4" : undefined, background: tone && n ? "#fdf3f1" : undefined }}>
-            <span style={{ fontSize: 30, fontWeight: 700, color: tone && n ? "var(--danger)" : undefined }}>{n}</span><b>{t}</b><span className="small muted">{d}</span></button>))}
-        <div className="card dark" style={{ gap: 4 }}><span className="eb">ENTREGAS DO MÊS</span><span style={{ fontSize: 30, fontWeight: 700, color: "var(--amber-light)" }}>{doMes.filter((t) => t.status === "Concluída").length}/{doMes.length}</span><Bar pct={doMes.length ? (doMes.filter((t) => t.status === "Concluída").length / doMes.length) * 100 : 0} color="var(--amber)" /></div>
+      <div className="ct">
+      <section className="card ct-topo">
+        <div className="ct-linha">
+          <div className="ct-mes">
+            <button aria-label="Mês anterior" onClick={() => setMes(addMonths(mes, -1))}><ChevronLeft size={20} /></button>
+            <select aria-label="Mês das tarefas" value={nMes} onChange={(e) => setMes(`${ano}-${e.target.value.padStart(2, "0")}`)}>{MESES.map((n, i) => <option key={n} value={i + 1}>{n[0].toUpperCase() + n.slice(1)}</option>)}</select>
+            <select aria-label="Ano das tarefas" value={ano} onChange={(e) => setMes(`${e.target.value}-${String(nMes).padStart(2, "0")}`)}>{Array.from({ length: 19 }, (_, i) => 2024 + i).map((x) => <option key={x}>{x}</option>)}</select>
+            <button aria-label="Próximo mês" onClick={() => setMes(addMonths(mes, 1))}><ChevronRight size={20} /></button>
+          </div>
+          <button className="btn ct-hoje" onClick={() => setMes(thisMonth())}>Hoje</button>
+          <div className="ct-acoes"><button className="btn primary" onClick={() => setModal({})}><Plus size={17} />Nova tarefa</button></div>
+        </div>
+        <div className="ct-sits tk-prazos" role="group" aria-label="Filtrar por prazo">
+          {([["atrasadas", atrasadas.length, "Atrasadas", AlarmClock], ["hoje", paraHoje.length, "Para hoje", Sun], ["7", prox7.length, "Próximos 7 dias", CalendarClock], ["sem", semData.length, "Sem data", CalendarOff]] as const).map(([k, n, t, I]) => (
+            <button key={k} data-prazo={k} data-zero={!n} aria-pressed={fd === k} onClick={() => setFd(fd === k ? "" : k)}><i><I size={17} aria-hidden="true" /></i><b>{n}</b><span>{t}</span></button>))}
+        </div>
+        <div className="ct-progresso"><span>Entregas do mês</span><Bar pct={doMes.length ? (feitas / doMes.length) * 100 : 0} color="var(--ok)" /><b>{feitas} de {doMes.length}</b></div>
       </section>
 
       {!clientId && (
@@ -110,81 +147,67 @@ export default function Tasks({ clienteId }: { clienteId?: string }) {
         </section>
       )}
 
-      <section className="card">
-        <div className="row">
-          <div className="grow"><p className="eb">{clientId ? "SEU ESCOPO, DO SEU JEITO" : "O QUE MOVE SEUS PROJETOS"}</p><h2 className="h2">{clientId ? "Entregas & rotina" : "Entregas em tabela"}</h2></div>
-          <button className="btn" onClick={() => setMPessoas(true)}>Pessoas</button><button className="btn" onClick={() => setMLemb(true)}>Lembretes</button><button className="btn" onClick={() => setMGrupo(true)}>Novo grupo</button>
-          <button className="btn primary" onClick={() => setModal({})}><Plus size={16} />Nova tarefa</button>
+      <section className="card ct-barra tk-barra">
+        <div className="ct-linha"><h3>{clientId ? "Entregas & rotina" : "Entregas de todos os clientes"}</h3>
+          <div className="tk-ferramentas"><button className="btn" onClick={() => setMPessoas(true)}><Users size={16} />Pessoas</button><button className="btn" onClick={() => setMLemb(true)}><Bell size={16} />Lembretes</button>
+            <button className="btn" onClick={() => baixarIcs(icsFrom(base, grupos), `lembretes-${cliente ? cliente.nome : "spectra"}.ics`)}><Download size={16} />Exportar lembretes</button></div></div>
+        <div className="ct-filtros">
+          <label className="ct-busca"><Search size={16} aria-hidden="true" /><input className="in" aria-label="Buscar tarefas" placeholder="Buscar tarefa, resumo ou pessoa…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <select className={`sel ${fs ? "on" : ""}`} aria-label="Filtrar status" value={fs} onChange={(e) => setFs(e.target.value)}><option value="">Todos os status</option>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select>
+          <select className={`sel ${fp ? "on" : ""}`} aria-label="Filtrar pessoa" value={fp} onChange={(e) => setFp(e.target.value)}><option value="">Todas as pessoas</option>{pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>
+          {filtrando && <button className="btn" onClick={limpar}>Limpar</button>}
         </div>
-        <div className="row">
-          <button className="btn icon" aria-label="Mês anterior" onClick={() => setMes(addMonths(mes, -1))}>‹</button>
-          <input className="in" type="month" aria-label="Competência das tarefas" style={{ width: 170 }} value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
-          <button className="btn icon" aria-label="Próximo mês" onClick={() => setMes(addMonths(mes, 1))}>›</button>
-          <button className="btn" onClick={() => setMes(thisMonth())}>Mês atual</button>
-          <button className="btn" onClick={() => baixarIcs(icsFrom(base, grupos), `lembretes-${cliente ? cliente.nome : "spectra"}.ics`)}><Download size={16} />Exportar lembretes</button>
-        </div>
-        <div className="row">
-          <input className="in" style={{ flex: "1 1 240px", width: "auto" }} aria-label="Buscar tarefas" placeholder="Buscar tarefa, resumo ou pessoa…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select className="sel" style={{ width: 170 }} aria-label="Filtrar status" value={fs} onChange={(e) => setFs(e.target.value)}><option value="">Todos os status</option>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select>
-          <select className="sel" style={{ width: 180 }} aria-label="Filtrar pessoa" value={fp} onChange={(e) => setFp(e.target.value)}><option value="">Todas as pessoas</option>{pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>
-          <select className="sel" style={{ width: 170 }} aria-label="Filtrar data" value={fd} onChange={(e) => setFd(e.target.value)}><option value="">Todos os prazos</option><option value="atrasadas">Atrasadas</option><option value="hoje">Para hoje</option><option value="7">Próximos 7 dias</option><option value="sem">Sem data</option></select>
-          {(q || fs || fp || fd) && <button className="btn" onClick={() => { setQ(""); setFs(""); setFp(""); setFd(""); }}>Limpar</button>}
-        </div>
-        {sel.length > 0 && <div className="bulkbar"><span className="grow">{sel.length} entrega(s) selecionada(s)</span><button className="btn amber" onClick={concluirSel}>Marcar como concluídas</button><button className="btn ghost" style={{ color: "#fff", borderColor: "#4a4460" }} onClick={() => setSel([])}>Limpar seleção</button></div>}
-
-        {loading ? <div className="loading">Carregando…</div> : gruposVis.map((g) => {
-          const doGrupo = list.filter((t) => t.grupoId === g.id || (!grupos.some((x) => x.id === t.grupoId) && g.frequencia === "pontual" && g.id === gruposVis[0]?.id));
-          const fechado = fechados.includes(g.id);
-          const ok = doGrupo.filter((t) => t.status === "Concluída").length;
-          return (
-            <div key={g.id} style={{ border: "1px solid var(--line)", borderRadius: 16, overflow: "hidden" }}>
-              <div className="row" style={{ padding: "10px 14px", background: "var(--soft)" }}>
-                <input type="checkbox" aria-label={`Selecionar tarefas de ${g.nome}`} checked={!!doGrupo.length && doGrupo.every((t) => sel.includes(t.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...doGrupo.map((t) => t.id)])] : sel.filter((x) => !doGrupo.some((t) => t.id === x)))} />
-                <button aria-expanded={!fechado} onClick={() => setFechados(fechado ? fechados.filter((x) => x !== g.id) : [...fechados, g.id])} className="row nowrap" style={{ border: 0, background: "none", cursor: "pointer", fontWeight: 700, letterSpacing: ".1em", fontSize: 13 }}><span className="dot" style={{ background: g.cor, borderRadius: 3 }} />{g.nome.toUpperCase()} <span className="muted">{doGrupo.length}</span></button>
-                <span className="small muted">{g.frequencia === "mensal" ? "Uma entrega por mês" : "Tarefas pontuais"}</span>
-                <Bar pct={doGrupo.length ? (ok / doGrupo.length) * 100 : 0} style={{ flex: "1 1 80px" }} />
-                <button className="btn sm" onClick={() => setModal({ grupoId: g.id })}><Plus size={14} />Adicionar tarefa</button>
-              </div>
-              {!fechado && (doGrupo.length ? (
-                <div style={{ overflowX: "auto" }}><table className="tbl" style={{ minWidth: 880 }}>
-                  <thead><tr><th scope="col" style={{ width: "4%" }}><br /></th><th scope="col" style={{ width: "30%" }}>Título</th><th scope="col" style={{ width: "15%" }}>Status</th><th scope="col" style={{ width: "15%" }}>Pessoas</th><th scope="col" style={{ width: "13%" }}>Data</th>{!naAba && <th scope="col" style={{ width: "14%" }}>Cliente</th>}<th scope="col" style={{ width: "9%" }}>Entrega</th></tr></thead>
-                  <tbody>{doGrupo.map((t) => {
-                    const late = t.status !== "Concluída" && t.data && t.data < hoje;
-                    return (
-                      <tr key={t.id}>
-                        <td><input type="checkbox" aria-label={`Selecionar ${t.titulo}`} checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /></td>
-                        <th scope="row" style={{ textAlign: "left" }}><button onClick={() => setModal({ t })} style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textAlign: "left", fontWeight: 600 }}>{t.titulo}</button>
-                          {late && t.data!.slice(0, 7) < mes && <div className="small" style={{ color: "var(--danger)" }}>Pendência de {fmtMonth(t.data!.slice(0, 7))}</div>}</th>
-                        <td><select className="sel" style={{ minHeight: 34, background: t.status === "Concluída" ? "var(--ok-soft)" : undefined }} aria-label={`Status de ${t.titulo}`} value={t.status} onChange={(e) => setStatus(t, e.target.value as TarefaMensal["status"], mes)}>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select></td>
-                        <td><div className="row nowrap" style={{ gap: 0 }}>{t.pessoas.map((p) => <span key={p} title={pessoas.find((x) => x.id === p)?.nome} style={{ marginLeft: -6, border: "2px solid #fff", borderRadius: "50%", display: "inline-flex" }}><Avatar name={pessoas.find((x) => x.id === p)?.nome} size={26} /></span>)}</div></td>
-                        <td>{t.recorrencia ? <span className="small">{fmtDay(t.data)}</span> : <input className="in" type="date" aria-label={`Data de ${t.titulo}`} style={{ minHeight: 34, color: late ? "var(--danger)" : undefined }} value={t.data ?? ""} onChange={(e) => inline(t, { data: e.target.value })} />}</td>
-                        {!naAba && <td><select className="sel" style={{ minHeight: 34 }} aria-label={`Cliente de ${t.titulo}`} value={t.clienteId} onChange={(e) => inline(t, { clienteId: e.target.value })}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></td>}
-                        <td><button className="btn sm" onClick={() => setModal({ t })}>{t.entrega?.arquivos.length ? `${t.entrega.arquivos.length} arquivo(s)` : "Anexar"}</button></td>
-                      </tr>);
-                  })}</tbody></table></div>
-              ) : <div className="row" style={{ padding: 18 }}><span className="grow muted">Sua base está pronta. Adicione a primeira tarefa.</span><button className="btn dark" onClick={() => setModal({ grupoId: g.id })}>Criar tarefa</button></div>)}
-            </div>);
-        })}
-        <div className="row"><button className="btn" onClick={() => setModal({})}><Plus size={16} />Nova tarefa</button><button className="btn" onClick={() => setMGrupo(true)}><Plus size={16} />Adicionar grupo</button>
-          <span className="grow small muted" style={{ textAlign: "right" }}>Recorrentes têm status e materiais independentes a cada mês · Horários em Brasília · {fmtMonth(mes)}</span></div>
       </section>
 
-      <section className="card" id="caixa">
-        <div className="row"><div className="grow"><p className="eb">CAIXA DE ENTRADA</p><h2 className="h2">Lembretes e atualizações dos projetos</h2></div>
+      {sel.length > 0 && <div className="bulkbar tk-lote"><span className="grow">{plural(sel.length, "entrega selecionada", "entregas selecionadas")}</span><button className="btn amber" onClick={concluirSel}>Marcar como concluídas</button><button className="btn ghost" onClick={() => setSel([])}>Limpar seleção</button></div>}
+
+      {loading ? <div className="loading">Carregando…</div> : filtrando && !list.length ? <Empty title="Nenhuma tarefa com esses filtros." action={<button className="btn" onClick={limpar}>Ver todas</button>}>Tente outra palavra, pessoa ou prazo.</Empty> : gruposVis.map((g) => {
+        const doGrupo = list.filter((t) => t.grupoId === g.id || (!grupos.some((x) => x.id === t.grupoId) && g.frequencia === "pontual" && g.id === gruposVis[0]?.id));
+        if (filtrando && !doGrupo.length) return null;
+        const fechado = fechados.includes(g.id), mensal = g.frequencia === "mensal", Ic = mensal ? Repeat : ListChecks;
+        const ok = doGrupo.filter((t) => t.status === "Concluída").length;
+        return (
+          <section key={g.id} className="card tk-grupo" aria-label={g.nome} style={{ "--g": g.cor } as React.CSSProperties}>
+            <header>
+              {!!doGrupo.length && <label className="tk-check"><input type="checkbox" aria-label={`Selecionar tarefas de ${g.nome}`} checked={doGrupo.every((t) => sel.includes(t.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...doGrupo.map((t) => t.id)])] : sel.filter((x) => !doGrupo.some((t) => t.id === x)))} /></label>}
+              <button className="tk-abrir" aria-expanded={!fechado} onClick={() => setFechados(fechado ? fechados.filter((x) => x !== g.id) : [...fechados, g.id])}>
+                <i><Ic size={20} aria-hidden="true" /></i><span><b>{g.nome}<ChevronDown size={17} aria-hidden="true" /></b><small>{mensal ? "Uma entrega por mês" : "Tarefas pontuais"}</small></span></button>
+              {!!doGrupo.length && <div className="tk-andamento"><Bar pct={(ok / doGrupo.length) * 100} color="var(--ok)" /><span>{ok} de {plural(doGrupo.length, "entregue", "entregues")}</span></div>}
+              <button className="btn suave" onClick={() => setModal({ grupoId: g.id })}><Plus size={16} />Adicionar tarefa</button>
+            </header>
+            {!fechado && !!doGrupo.length && <ul>{doGrupo.map((t) => {
+              const prazo = prazoDe(t, hoje), anexos = t.entrega?.arquivos.length ?? 0;
+              return (
+                <li key={t.id} data-feita={t.status === "Concluída"} data-sel={sel.includes(t.id)}>
+                  <label className="tk-check"><input type="checkbox" aria-label={`Selecionar ${t.titulo}`} checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /></label>
+                  <Dia t={t} tom={prazo?.tom} onData={(data) => inline(t, { data })} />
+                  <div className="tk-tit"><button onClick={() => setModal({ t })}>{t.titulo}</button>
+                    <div>{prazo && <span data-prazo={prazo.tom}>{prazo.texto}</span>}{t.hora && <span>{t.hora}</span>}{t.recorrencia && <span><Repeat size={12} aria-hidden="true" />Todo mês</span>}{!prazo && !t.data && <span>Sem data</span>}
+                      {!naAba && <select aria-label={`Cliente de ${t.titulo}`} value={t.clienteId} onChange={(e) => inline(t, { clienteId: e.target.value })}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</div></div>
+                  <div className="tk-pessoas">{t.pessoas.length ? t.pessoas.map((p) => { const nome = pessoas.find((x) => x.id === p)?.nome; return <span key={p} title={nome} role="img" aria-label={nome ?? "Pessoa removida"}><Avatar name={nome} size={30} /></span>; })
+                    : <button aria-label={`Escolher responsável de ${t.titulo}`} title="Escolher responsável" onClick={() => setModal({ t })}><UserPlus size={15} aria-hidden="true" /></button>}</div>
+                  <span className="tk-status" data-st={t.status}><select aria-label={`Status de ${t.titulo}`} value={t.status} onChange={(e) => setStatus(t, e.target.value as TarefaMensal["status"], mes)}>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select><ChevronDown size={15} aria-hidden="true" /></span>
+                  <button className={`btn sm tk-anexo ${anexos ? "suave" : ""}`} onClick={() => setModal({ t })}><Paperclip size={14} aria-hidden="true" />{anexos ? plural(anexos, "arquivo", "arquivos") : "Anexar"}</button>
+                </li>);
+            })}</ul>}
+            {!fechado && !doGrupo.length && <button className="ct-add" onClick={() => setModal({ grupoId: g.id })}><span>{mensal ? "O que se repete todo mês entra aqui." : "Nada por aqui neste mês."}</span><b><Plus size={15} aria-hidden="true" />Criar tarefa</b></button>}
+          </section>);
+      })}
+      <button className="ct-add" onClick={() => setMGrupo(true)}><b><FolderPlus size={16} aria-hidden="true" />Novo grupo</b></button>
+      <span className="small muted">Recorrentes têm status e materiais independentes a cada mês · Horários em Brasília · {fmtMonth(mes)}</span>
+
+      <section className="card tk-caixa" id="caixa">
+        <header><i><Inbox size={20} aria-hidden="true" /></i><div><h3>Caixa de entrada</h3><p>Lembretes e o que os agentes fizeram sozinhos.</p></div>
           <Seg label="Filtro da caixa" value={caixa} onChange={setCaixa} options={[{ k: "tudo", n: "Tudo" }, { k: "nao", n: `Não lidos ${naoLidas.length}` }]} />
-          <button className="btn" onClick={() => marcarLidas(naoLidas)} disabled={!naoLidas.length}><CheckCheck size={16} />Marcar todas como lidas</button></div>
-        <div className="row small" style={{ background: "var(--violet-soft)", color: "var(--violet-dark)", borderRadius: 12, padding: "10px 14px" }}><Bell size={16} /><span className="grow">Agentes avisam aqui o que fizeram sozinhos. A caixa atualiza enquanto você usa a plataforma; para alertas fora dela, importe as tarefas no seu calendário.</span><button className="btn sm" onClick={() => setMLemb(true)}>Como receber</button></div>
-        {(caixa === "nao" ? naoLidas : minhasNotifs).slice(0, 50).map((n) => {
-          const lida = n.lidaPor?.includes(me?.id ?? "");
-          return (
-            <button key={n.id} className="list-row" onClick={() => !lida && marcarLidas([n])} style={{ border: 0, borderTop: "1px solid var(--line-2)", background: "none", textAlign: "left", cursor: "pointer" }}>
-              <div className="grow"><b>{n.texto}</b><div className="small muted">{clientes.find((c) => c.id === n.clienteId)?.nome ?? "Geral"} · {n.agente ?? "Spectra"} · {fmtDateTime(n.em)}</div></div>
-              {!lida && <span className="dot" style={{ background: "var(--violet)" }} aria-label="Não lida" />}
-            </button>);
-        })}
-        {!minhasNotifs.length && <Empty title="Caixa vazia.">Avisos dos agentes e lembretes aparecem aqui.</Empty>}
-        <span className="small muted">Últimas 300 atualizações. Leituras individuais para cada conta.</span>
+          {!!naoLidas.length && <button className="btn" onClick={() => marcarLidas(naoLidas)}><CheckCheck size={16} />Marcar todas como lidas</button>}</header>
+        {!!avisos.length && <ul>{avisos.slice(0, 50).map((n) => {
+          const lida = !!n.lidaPor?.includes(me?.id ?? "");
+          return <li key={n.id}><button data-lida={lida} onClick={() => !lida && marcarLidas([n])}><i aria-hidden="true" /><span><b>{n.texto}</b><small>{naAba ? "" : `${clientes.find((c) => c.id === n.clienteId)?.nome ?? "Geral"} · `}{n.agente ?? "Spectra"} · {fmtDateTime(n.em)}</small></span>{!lida && <em>Marcar como lida</em>}</button></li>;
+        })}</ul>}
+        {!avisos.length && <Empty title={minhasNotifs.length ? "Tudo lido." : "Caixa vazia."}>{minhasNotifs.length ? "Nenhum aviso novo por aqui." : "Avisos dos agentes e lembretes aparecem aqui."}</Empty>}
+        <p className="tk-dica"><Bell size={15} aria-hidden="true" /><span>A caixa atualiza enquanto você usa a plataforma e guarda as últimas 300 atualizações. Para alertas fora dela, leve as tarefas para o seu calendário.</span><button onClick={() => setMLemb(true)}>Como receber</button></p>
       </section>
+      </div>
 
       {modal && <TaskModal tarefa={modal.t} grupos={gruposVis.length ? gruposVis : grupos} mes={mes} clienteFixo={clientId} onClose={() => setModal(null)} key={modal.t?.id ?? modal.grupoId ?? "novo"} />}
       {mPessoas && <PeopleModal onClose={() => setMPessoas(false)} />}
