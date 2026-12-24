@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Copy, ExternalLink, RefreshCw, Unplug } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesColumn, ChevronDown, ChevronRight, FileText, Heart, History, Image, Link2, MessageCircle, RefreshCw, Share2, TriangleAlert, Unplug } from "lucide-react";
 import { patchDoc } from "@/lib/db";
 import { sb } from "@/lib/supabase";
 import { atualizarNumeros, conectarMeta, desconectarMeta, EVENTO_META, useMetaConexoes, useMetaNumeros, type MetaConexao, type MetaDia, type ViaMeta } from "@/lib/meta";
 import MetaEscolha from "@/components/MetaEscolha";
-import { Facebook, Instagram } from "@/components/RedeIcone";
+import { Facebook, Instagram, REDE_ICONE } from "@/components/RedeIcone";
 import { useExecucoes } from "@/lib/hooks";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import type { Cliente, Rede } from "@/lib/types";
 import AgentButton from "@/components/AgentButton";
-import { Avatar, Confirm, Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
+import { Avatar, Confirm, Empty, Modal, errMsg, useToast } from "@/components/ui";
 import { useCliente } from "./ClientLayout";
 
+/** A cor de cada rede vem de `data-rede` no app.css. */
 const REDES: [Rede, string, string][] = [["instagram", "Instagram", "@nomedamarca"], ["facebook", "Facebook", "https://…"], ["tiktok", "TikTok", "@nomedamarca"], ["youtube", "YouTube", "https://…"], ["linkedin", "LinkedIn", "https://…"]];
 
 export default function Social() {
@@ -27,26 +28,28 @@ export default function Social() {
   const relatorios = rows.filter((e) => e.cliente_id === c.id && e.acao === "analisar_resultados" && e.saida);
   const salvar = async () => { try { await patchDoc<Cliente>("clientes", c.id, { redes: r }); toast("Perfis salvos."); } catch (e) { toast(errMsg(e)); } };
   return (
-    <>
-      <div className="grid g2">
-        <ContasMeta clienteId={c.id} />
-        <section className="card">
-          <p className="eb">META INSIGHTS · MÉTRICAS E RELATÓRIOS</p><h2 className="h2">Relatórios do Analista</h2>
-          <span className="small muted">O Analista compara períodos completos com a meta do contrato e recomenda ajustes. {temConta ? "Ele recebe os números das contas conectadas (alcance, interações, seguidores e os posts do período)." : "Sem contas conectadas, ele trabalha com o que estiver registrado no projeto."}</span>
-          <div className="row nowrap"><select className="sel" aria-label="Período" value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="7">Últimos 7 dias completos</option><option value="14">Últimos 14 dias completos</option><option value="28">Últimos 28 dias completos</option></select>
-            <AgentButton agente="analista" acao="analisar_resultados" clienteId={c.id} entrada={() => ({ periodo_dias: Number(periodo), meta_leads_mes: c.meta?.metaLeadsMes, ...(temConta ? {} : { aviso: "Sem métricas conectadas: diga claramente o que falta medir." }) })}>Gerar relatório</AgentButton></div>
-          {relatorios.map((e) => <button key={e.id} className="list-row" style={{ border: 0, borderTop: "1px solid var(--line-2)", background: "none", textAlign: "left", cursor: "pointer" }} onClick={() => setAberto(String((e.saida as { resultado?: string }).resultado ?? ""))}><b className="grow">{String((e.saida as { titulo?: string }).titulo ?? "Relatório")}</b><span className="small muted">{fmtDateTime(e.criado_em)}</span></button>)}
-          {!relatorios.length && <Empty title="Os relatórios gerados para este cliente aparecem aqui." />}
-        </section>
-      </div>
+    <div className="ct">
+      <ContasMeta clienteId={c.id} nome={c.nome} />
       {temConta && <NumerosMeta clienteId={c.id} conexoes={conexoes.filter((m) => m.status !== "desconectada")} />}
-      <section className="card">
-        <div className="row"><div className="grow"><p className="eb">ONDE A MARCA ENCONTRA O MUNDO</p><h2 className="h2">Redes sociais.</h2><span className="small muted">Mantenha os links de perfil usados pela equipe e pelos agentes.</span></div><button className="btn dark" onClick={salvar}>Salvar perfis</button></div>
-        <div className="grid g5">{REDES.map(([k, n, ph]) => <Field key={k} label={n} hint="Perfil cadastrado manualmente"><input className="in" value={r[k] ?? ""} onChange={(e) => setR({ ...r, [k]: e.target.value })} placeholder={ph} /></Field>)}</div>
-        <span className="small muted">Estes links são só referência. Conta conectada é a de cima; a publicação automática chega numa próxima etapa, por enquanto organize as datas com programação manual.</span>
+      <section className="card tk-caixa rs-caixa">
+        <header><i><FileText size={22} aria-hidden="true" /></i>
+          <div><h3>Relatórios do Analista</h3><p>Compara períodos completos com a meta do contrato e recomenda ajustes. {temConta ? "Usa os números das contas conectadas: alcance, interações, seguidores e posts." : "Sem contas conectadas, ele trabalha com o que estiver registrado no projeto."}</p></div></header>
+        <div className="rs-pedir">
+          <div className="seg" role="group" aria-label="Período do relatório">{["7", "14", "28"].map((d) => <button key={d} aria-pressed={periodo === d} onClick={() => setPeriodo(d)}>{d} dias</button>)}</div>
+          <span>Últimos {periodo} dias completos</span>
+          <AgentButton agente="analista" acao="analisar_resultados" clienteId={c.id} entrada={() => ({ periodo_dias: Number(periodo), meta_leads_mes: c.meta?.metaLeadsMes, ...(temConta ? {} : { aviso: "Sem métricas conectadas: diga claramente o que falta medir." }) })}>Gerar relatório</AgentButton></div>
+        {relatorios.length ? <ul>{relatorios.map((e) => <li key={e.id}><button onClick={() => setAberto(String((e.saida as { resultado?: string }).resultado ?? ""))}><FileText size={18} aria-hidden="true" /><span><b>{String((e.saida as { titulo?: string }).titulo ?? "Relatório")}</b><small>{fmtDateTime(e.criado_em)}</small></span><ChevronRight size={18} aria-hidden="true" /></button></li>)}</ul>
+          : <Empty title="Nenhum relatório ainda">Os relatórios gerados para este cliente aparecem aqui.</Empty>}
+      </section>
+      <section className="card tk-caixa rs-caixa">
+        <header><i><Link2 size={22} aria-hidden="true" /></i>
+          <div><h3>Perfis da marca</h3><p>Links de referência para a equipe e os agentes. Os números e a publicação vêm das contas conectadas.</p></div>
+          <button className="btn primary" onClick={salvar}>Salvar perfis</button></header>
+        <div className="rs-perfis">{REDES.map(([k, n, ph]) => { const Ic = REDE_ICONE[k]; return (
+          <label key={k} data-rede={k}><i><Ic size={20} /></i><span>{n}<input className="in" value={r[k] ?? ""} onChange={(e) => setR({ ...r, [k]: e.target.value })} placeholder={ph} /></span></label>); })}</div>
       </section>
       {aberto !== null && <Modal size="mid" title="Relatório do Analista" onClose={() => setAberto(null)}><div className="md">{aberto}</div></Modal>}
-    </>
+    </div>
   );
 }
 
@@ -56,11 +59,11 @@ const fmtVence = (iso?: string) => {
   return dias <= 0 ? " · venceu" : dias <= 10 ? ` · vence em ${dias} dia${dias === 1 ? "" : "s"}` : "";
 };
 
-function ContasMeta({ clienteId }: { clienteId: string }) {
+function ContasMeta({ clienteId, nome }: { clienteId: string; nome: string }) {
   const toast = useToast();
   const [params] = useSearchParams();
   const [estado, setEstado] = useState<string | null>(params.get("meta"));
-  const { conexoes, historico, load } = useMetaConexoes(clienteId);
+  const { conexoes, historico, carregando, load } = useMetaConexoes(clienteId);
   const [indo, setIndo] = useState<ViaMeta | null>(null);
   const [sair, setSair] = useState<MetaConexao | null>(null);
   const [portal, setPortal] = useState<string | null | undefined>(undefined);
@@ -78,31 +81,30 @@ function ContasMeta({ clienteId }: { clienteId: string }) {
     try { await navigator.clipboard.writeText(link); toast("Link copiado. Envie ao cliente para ele conectar as contas."); } catch { toast(link); }
   };
   return (
-    <section className="card">
-      <p className="eb">META · INTEGRAÇÕES</p><h2 className="h2">Contas conectadas</h2>
-      <span className="small muted">Conecte a página do Facebook e o Instagram deste cliente. É o que libera métricas reais para o Analista e, depois, a publicação dos posts aprovados.</span>
-      {ativas.map((m) => (
-        <div key={m.id} className="row nowrap" style={{ background: m.status === "ativa" ? "var(--soft)" : "#fff8e8", borderRadius: 12, padding: 10 }}>
-          <Avatar name={m.usuario || m.nome} photo={m.foto_url} size={32} />
-          <div className="grow"><b>{m.rede === "instagram" ? <Instagram size={14} /> : <Facebook size={14} />} {m.usuario ? `@${m.usuario}` : m.nome}</b>
-            <div className="small muted">{m.status === "ativa" ? "Conectada" : m.status === "expirada" ? "Conexão venceu: conecte de novo" : "Com erro: conecte de novo"} · via {m.via === "facebook" ? "Facebook" : "Instagram"}{m.pelo_cliente ? " pelo cliente" : ""}{m.status === "ativa" ? fmtVence(m.token_expira_em) : ""}</div></div>
-          <button className="btn sm" title="Desconectar" onClick={() => setSair(m)}><Unplug size={14} /></button>
-        </div>
-      ))}
-      {!ativas.length && <div className="row" style={{ background: "#fff8e8", borderRadius: 12, padding: 10 }}><b className="grow">Nenhuma conta conectada <span className="small" style={{ fontWeight: 400, color: "var(--amber-ink)" }}>· publicação manual e relatórios sem números reais</span></b></div>}
-      <div className="row">
-        <button className="btn sm" disabled={!!indo} onClick={() => ir("facebook")}><Facebook size={14} />{indo === "facebook" ? "Abrindo…" : "Via Facebook"}</button>
-        <button className="btn sm" disabled title="A Meta mudou o login só pelo Instagram para apps novos; estamos adaptando."><Instagram size={14} />Via Instagram · em breve</button>
-        <span className="grow" />
-        <button className="btn sm" disabled={portal === undefined} onClick={copiarLink}><Copy size={14} />Link para o cliente conectar</button>
+    <section className="card ct-topo">
+      <div className="mu-hero"><span className="et-ic"><Share2 size={28} aria-hidden="true" /></span>
+        <div><p className="eb">ONDE A MARCA ENCONTRA O MUNDO</p><h2>Redes sociais de {nome}</h2><p>As contas conectadas trazem os números reais para o Analista e publicam os posts aprovados.</p></div></div>
+      {!!ativas.length && <div className="rs-contas">{ativas.map((m) => {
+        const Ic = REDE_ICONE[m.rede], ok = m.status === "ativa", vence = ok ? fmtVence(m.token_expira_em) : "";
+        return (
+          <article key={m.id} data-rede={m.rede} data-ok={ok}>
+            <span className="rs-foto"><Avatar name={m.usuario || m.nome} photo={m.foto_url} size={52} color="var(--c)" /><i><Ic size={14} /></i></span>
+            <div><b>{m.usuario ? `@${m.usuario}` : m.nome}</b>
+              <span className="rs-sit">{ok ? <i /> : <TriangleAlert size={14} aria-hidden="true" />}{ok ? `Conectada${vence}` : m.status === "expirada" ? "Conexão venceu: conecte de novo" : "Com erro: conecte de novo"}</span>
+              <small>via {m.via === "facebook" ? "Facebook" : "Instagram"}{m.pelo_cliente ? ", pelo cliente" : ""}</small></div>
+            <button className="cerebro-lixo" title="Desconectar" aria-label={`Desconectar ${m.usuario ? "@" + m.usuario : m.nome}`} onClick={() => setSair(m)}><Unplug size={17} /></button>
+          </article>);
+      })}</div>}
+      {!ativas.length && (carregando ? <span className="small muted">Carregando as contas…</span> : <div className="ct-aviso"><i><TriangleAlert size={20} aria-hidden="true" /></i><span>Nenhuma conta conectada. Por enquanto a publicação é manual e os relatórios saem sem números reais.</span></div>)}
+      <div className="mu-criar rs-ligar" role="group" aria-label="Conectar contas">
+        <button data-rede="facebook" disabled={!!indo} onClick={() => ir("facebook")}><i><Facebook size={20} /></i><span><b>{indo === "facebook" ? "Abrindo…" : "Conectar pelo Facebook"}</b><small>Traz a página e o Instagram ligado a ela</small></span></button>
+        <button data-rede="link" disabled={portal === undefined} onClick={copiarLink}><i><Link2 size={20} aria-hidden="true" /></i><span><b>Copiar link para o cliente</b><small>Ele mesmo conecta as contas dele</small></span></button>
+        <button data-rede="breve" disabled title="A Meta mudou o login só pelo Instagram para apps novos; estamos adaptando."><i><Instagram size={20} /></i><span><b>Conectar pelo Instagram</b><small>Em breve, para perfis sem página</small></span></button>
       </div>
-      <span className="small muted"><b>Via Facebook</b>: entra quem administra a página (traz a página e o Instagram ligado a ela). <b>Via Instagram</b> (em breve): para contas profissionais sem página. Enquanto a Meta não aprova o app, só funciona com contas de quem tem papel no app da Spectra.</span>
-      <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setVerHist((v) => !v)}>{verHist ? "Esconder histórico" : `Histórico de conexões (${historico.length})`}</button>
-      {verHist && (historico.length ? historico.map((h) => (
-        <div key={h.id} className="row small" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
-          <b>{EVENTO_META[h.evento] ?? h.evento}</b><span className="grow">{h.rede === "instagram" ? "Instagram" : h.rede === "facebook" ? "Facebook" : ""} {h.conta ? `· ${h.rede === "instagram" ? "@" : ""}${h.conta}` : ""}{h.detalhe ? ` · ${h.detalhe}` : ""}{h.pelo_cliente ? " · pelo cliente" : ""}</span>
-          <span className="muted">{fmtDateTime(h.em)}</span>
-        </div>)) : <Empty title="Nenhum registro ainda." />)}
+      <div className="rs-pe"><span>Pelo Facebook, entra quem administra a página. Enquanto a Meta não aprova o app, só funciona com contas de quem tem papel no app da Spectra.</span>
+        <button className="btn sm" aria-expanded={verHist} onClick={() => setVerHist((v) => !v)}><History size={15} aria-hidden="true" />Histórico de conexões ({historico.length})<ChevronDown size={15} aria-hidden="true" /></button></div>
+      {verHist && (historico.length ? <ul className="rs-hist">{historico.map((h) => (
+        <li key={h.id}><b>{EVENTO_META[h.evento] ?? h.evento}</b><span>{[h.rede === "instagram" ? "Instagram" : h.rede === "facebook" ? "Facebook" : "", h.conta ? `${h.rede === "instagram" ? "@" : ""}${h.conta}` : "", h.detalhe, h.pelo_cliente ? "pelo cliente" : ""].filter(Boolean).join(" · ")}</span><time>{fmtDateTime(h.em)}</time></li>))}</ul> : <Empty title="Nenhum registro ainda." />)}
       {estado && <MetaEscolha estado={estado} onFim={() => { setEstado(null); setIndo(null); load(); }} />}
       {sair && <Confirm danger yes="Desconectar" text={`Desconectar ${sair.usuario ? "@" + sair.usuario : sair.nome}? A chave de acesso é apagada na hora; para voltar, conecte de novo.`}
         onNo={() => setSair(null)} onYes={async () => { try { await desconectarMeta(sair.id); toast("Conta desconectada."); } catch (e) { toast(errMsg(e)); } setSair(null); }} />}
@@ -117,12 +119,29 @@ const variacao = (agora: number | null, antes: number | null) => agora == null |
 const fmtN = (v: number | null | undefined) => v == null ? "—" : fmtNum(v);
 
 function Numero({ titulo, valor, delta, nota }: { titulo: string; valor: number | null; delta?: number | null; nota?: string }) {
+  const Seta = (delta ?? 0) >= 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <div style={{ background: "var(--soft)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
-      <span className="eb" style={{ fontSize: 10 }}>{titulo}</span>
-      <b style={{ fontSize: 22 }}>{fmtN(valor)}</b>
-      <span className="small" style={{ color: delta == null ? "var(--muted)" : delta >= 0 ? "var(--ok, #2f7d5b)" : "var(--danger, #b4382f)" }}>
-        {delta == null ? (nota ?? "sem comparação ainda") : `${delta >= 0 ? "+" : ""}${delta}% ${nota ?? "vs. 7 dias antes"}`}</span>
+    <div className="rs-num"><span>{titulo}</span><b>{fmtN(valor)}</b>
+      {delta == null ? <small>{nota ?? "sem comparação ainda"}</small>
+        : <small><em data-sobe={delta >= 0}><Seta size={14} aria-hidden="true" />{delta >= 0 ? "+" : ""}{delta}%</em> vs. 7 dias antes</small>}
+    </div>
+  );
+}
+
+const diaMes = (d: string) => d.slice(5).split("-").reverse().join("/");
+
+/** Alcance por dia. O título mostra o melhor dia e, ao passar o mouse ou tocar numa barra, o número daquele dia. */
+function Alcance({ dias, ontem }: { dias: MetaDia[]; ontem: string }) {
+  const [foco, setFoco] = useState<string | null>(null);
+  const melhor = dias.reduce((a, d) => (d.alcance ?? 0) > (a.alcance ?? 0) ? d : a, dias[0]);
+  const max = Math.max(1, melhor.alcance ?? 0), d = dias.find((x) => x.dia === foco);
+  return (
+    <div className="rs-quadro">
+      <header><h4>Alcance por dia</h4><span aria-hidden="true">{d ? <>{diaMes(d.dia)}: <b>{fmtN(d.alcance)}</b>{d.dia === ontem && " (pode mudar)"}</> : <>Melhor dia, {diaMes(melhor.dia)}: <b>{fmtN(melhor.alcance)}</b></>}</span></header>
+      <div className="rs-barras" role="img" aria-label={`Alcance por dia nos últimos 30 dias. Melhor dia: ${diaMes(melhor.dia)}, com ${fmtN(melhor.alcance)}.`} onMouseLeave={() => setFoco(null)}>
+        {dias.map((x) => <div key={x.dia} data-foco={foco === x.dia} data-ontem={x.dia === ontem} onMouseEnter={() => setFoco(x.dia)} onClick={() => setFoco(x.dia)}><i style={{ height: `${Math.max(2, ((x.alcance ?? 0) / max) * 100)}%` }} /></div>)}
+      </div>
+      <footer><span>{diaMes(dias[0].dia)}</span><span>{diaMes(dias[dias.length - 1].dia)}</span></footer>
     </div>
   );
 }
@@ -144,51 +163,47 @@ function NumerosMeta({ clienteId, conexoes }: { clienteId: string; conexoes: Met
   const ultima = conexoes.map((m) => m.metricas_em).filter(Boolean).sort().pop();
   const ontem = dataISO(1), d7 = dataISO(7), d14 = dataISO(14);
   return (
-    <section className="card">
-      <div className="row"><div className="grow"><p className="eb">META · NÚMEROS DAS CONTAS</p><h2 className="h2">Como as redes estão indo</h2>
-        <span className="small muted">Lidos da Meta todo dia às 6h. {ultima ? `Última leitura: ${fmtDateTime(ultima)}.` : "Ainda não houve leitura: clique em Atualizar."} Os números de ontem podem mudar um pouco até a Meta fechar o dia.</span></div>
-        <button className="btn sm" disabled={lendo} onClick={atualizar}><RefreshCw size={14} />{lendo ? "Lendo…" : "Atualizar números"}</button></div>
+    <>
+      <div className="rs-tit"><i><ChartNoAxesColumn size={22} aria-hidden="true" /></i>
+        <div><h3>Como as redes estão indo</h3><p>Lidos da Meta todo dia às 6h. {ultima ? `Última leitura: ${fmtDateTime(ultima)}.` : "Ainda não houve leitura: clique em Atualizar."} Os números de ontem podem mudar um pouco até a Meta fechar o dia.</p></div>
+        <button className="btn" disabled={lendo} onClick={atualizar}><RefreshCw size={16} className={lendo ? "spin" : undefined} aria-hidden="true" />{lendo ? "Lendo…" : "Atualizar números"}</button></div>
       {conexoes.map((m) => {
         const meus = dias.filter((d) => d.conexao_id === m.id);
         const sem7 = meus.filter((d) => d.dia > d7 && d.dia <= ontem), ant7 = meus.filter((d) => d.dia > d14 && d.dia <= d7);
         const seg = [...meus].reverse().find((d) => d.seguidores != null)?.seguidores ?? null;
         const ult30 = meus.filter((d) => d.dia > dataISO(31));
-        const maxAlc = Math.max(1, ...ult30.map((d) => d.alcance ?? 0));
         const minhas = pubs.filter((p) => p.conexao_id === m.id).sort((a, b) => (b.alcance ?? b.curtidas ?? 0) - (a.alcance ?? a.curtidas ?? 0)).slice(0, 5);
+        const Ic = REDE_ICONE[m.rede];
         return (
-          <div key={m.id} className="col" style={{ gap: 10, borderTop: "1px solid var(--line-2)", paddingTop: 12 }}>
-            <div className="row nowrap"><Avatar name={m.usuario || m.nome} photo={m.foto_url} size={28} />
-              <b className="grow">{m.rede === "instagram" ? <Instagram size={14} /> : <Facebook size={14} />} {m.usuario ? `@${m.usuario}` : m.nome}</b>
+          <section key={m.id} className="card rs-conta" data-rede={m.rede}>
+            <header><i><Ic size={20} /></i><div><h3>{m.usuario ? `@${m.usuario}` : m.nome}</h3>{!meus.length && <p>Sem números ainda para esta conta.</p>}</div>
               {m.metricas_erro && (m.metricas_erro.startsWith("Posts não lidos")
-                ? <span className="small" style={{ color: "var(--amber-ink)" }} title={m.metricas_erro}>números ok · posts ainda não liberados pela Meta</span>
-                : <span className="small" style={{ color: "var(--danger, #b4382f)" }} title={m.metricas_erro}>última leitura com erro</span>)}
-              {m.status === "expirada" && <span className="small" style={{ color: "var(--amber-ink)" }}>conexão venceu: conecte de novo</span>}</div>
-            {!meus.length ? <span className="small muted">Sem números ainda para esta conta.</span> : <>
-              <div className="grid g4" style={{ gap: 8 }}>
+                ? <span className="pill warn" title={m.metricas_erro}>números ok · posts ainda não liberados pela Meta</span>
+                : <span className="pill bad" title={m.metricas_erro}>última leitura com erro</span>)}
+              {m.status === "expirada" && <span className="pill warn"><TriangleAlert size={13} aria-hidden="true" />conexão venceu: conecte de novo</span>}</header>
+            {!!meus.length && <>
+              <div className="rs-nums">
                 <Numero titulo="Seguidores" valor={seg} nota="total hoje" />
-                <Numero titulo="Alcance · 7 dias" valor={soma(sem7, "alcance")} delta={variacao(soma(sem7, "alcance"), soma(ant7, "alcance"))} />
-                <Numero titulo="Interações · 7 dias" valor={soma(sem7, "interacoes")} delta={variacao(soma(sem7, "interacoes"), soma(ant7, "interacoes"))} />
-                <Numero titulo={m.rede === "instagram" ? "Visitas ao perfil · 7 dias" : "Visitas à página · 7 dias"} valor={soma(sem7, "visitas_perfil")} delta={variacao(soma(sem7, "visitas_perfil"), soma(ant7, "visitas_perfil"))} />
+                <Numero titulo="Alcance em 7 dias" valor={soma(sem7, "alcance")} delta={variacao(soma(sem7, "alcance"), soma(ant7, "alcance"))} />
+                <Numero titulo="Interações em 7 dias" valor={soma(sem7, "interacoes")} delta={variacao(soma(sem7, "interacoes"), soma(ant7, "interacoes"))} />
+                <Numero titulo={m.rede === "instagram" ? "Visitas ao perfil em 7 dias" : "Visitas à página em 7 dias"} valor={soma(sem7, "visitas_perfil")} delta={variacao(soma(sem7, "visitas_perfil"), soma(ant7, "visitas_perfil"))} />
               </div>
-              {ult30.some((d) => d.alcance) && <div>
-                <span className="small muted">Alcance por dia · últimos 30 dias</span>
-                <div className="row nowrap" style={{ alignItems: "flex-end", gap: 2, height: 56, marginTop: 4 }} role="img" aria-label="Alcance por dia nos últimos 30 dias">
-                  {ult30.map((d) => <div key={d.dia} title={`${d.dia.split("-").reverse().join("/")}: ${fmtN(d.alcance)}`} style={{ flex: 1, minWidth: 3, height: `${Math.max(3, ((d.alcance ?? 0) / maxAlc) * 100)}%`, background: "var(--violet)", opacity: d.dia === ontem ? 0.55 : 1, borderRadius: 2 }} />)}
-                </div></div>}
-              {minhas.length > 0 && <div className="col" style={{ gap: 4 }}>
-                <span className="small muted">Posts dos últimos 30 dias que mais renderam</span>
-                {minhas.map((p) => (
-                  <a key={p.id} href={p.link} target="_blank" rel="noreferrer" className="row nowrap small" style={{ color: "var(--text)", textDecoration: "none", borderRadius: 8, padding: "4px 0" }}>
-                    {p.miniatura ? <img src={p.miniatura} alt="" style={{ width: 34, height: 34, objectFit: "cover", borderRadius: 6 }} /> : <span style={{ width: 34, height: 34, borderRadius: 6, background: "var(--soft)" }} />}
-                    <span className="grow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fmtDateTime(p.publicado_em).split(",")[0]} · {p.legenda?.split("\n")[0] || p.tipo || "Publicação"}</span>
-                    <span className="muted" style={{ whiteSpace: "nowrap" }}>{p.alcance != null ? `${fmtN(p.alcance)} alcance · ` : ""}{fmtN(p.curtidas)} curtidas · {fmtN(p.comentarios)} coment.</span>
-                    <ExternalLink size={12} />
-                  </a>))}
+              {ult30.some((d) => d.alcance) && <Alcance dias={ult30} ontem={ontem} />}
+              {minhas.length > 0 && <div className="rs-quadro">
+                <header><h4>Posts que mais renderam</h4><span>últimos 30 dias</span></header>
+                <ol className="rs-posts">{minhas.map((p) => (
+                  <li key={p.id}><a href={p.link} target="_blank" rel="noreferrer">
+                    {p.miniatura ? <img src={p.miniatura} alt="" loading="lazy" /> : <span className="rs-sem"><Image size={20} aria-hidden="true" /></span>}
+                    <span className="rs-leg"><b>{p.legenda?.split("\n")[0] || p.tipo || "Publicação"}</b><small>{fmtDateTime(p.publicado_em).split(",")[0]}</small></span>
+                    {p.alcance != null && <span className="rs-alc"><b>{fmtN(p.alcance)}</b><small>alcance</small></span>}
+                    <span className="rs-reacoes"><span title="Curtidas"><Heart size={14} aria-hidden="true" />{fmtN(p.curtidas)}<span className="sr"> curtidas</span></span><span title="Comentários"><MessageCircle size={14} aria-hidden="true" />{fmtN(p.comentarios)}<span className="sr"> comentários</span></span></span>
+                    <ArrowUpRight className="rs-ir" size={16} aria-hidden="true" />
+                  </a></li>))}</ol>
               </div>}
             </>}
-          </div>
+          </section>
         );
       })}
-    </section>
+    </>
   );
 }
