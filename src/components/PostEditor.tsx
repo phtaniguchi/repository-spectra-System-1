@@ -12,6 +12,8 @@ import { clienteDecide, ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/
 import { ehImagem, passaDoLimite } from "@/lib/anexos";
 import { useEnvios } from "@/lib/publicar";
 import { ehArquivoDeVideo, enviarVideo, MAX_PRONTO_MB, useEnviosVideo } from "@/lib/videos";
+import { semCapaVelha, situacaoCapa, videoDoReels } from "@/lib/capa";
+import CapaReels from "./CapaReels";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
 import DirectorRequest from "./DirectorRequest";
@@ -58,7 +60,8 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const { respostas } = useRespostas(p.clienteId);
   const resposta = id ? respostas.get(id) : undefined;
   const doCliente = situacaoCliente(vivo ?? p, resposta);
-  const noPortal = !!vivo && clienteDecide(vivo, !!cartoes.find((c) => c.postId === id)?.entregas.length);
+  const capa = situacaoCapa(vivo ?? p, id, cartoes, demandas);
+  const noPortal = !!vivo && clienteDecide(vivo, !!cartoes.find((c) => c.postId === id)?.entregas.length || capa.s === "fazendo");
   const mudou = (k: EtapaKey) => retrato(p, k) !== retrato(base.current, k);
   const programado = (vivo ?? p).publicacao === "Programação automática";
   const [etapa, setEtapa] = useState<EtapaKey>("tema");
@@ -84,6 +87,12 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const chegou = vivo?.etapas.midia;
   useEffect(() => {
     if (!chegou) return;
+    // Capa aprovada com a janela aberta: entra, a não ser que a pessoa tenha trocado a capa ou o vídeo aqui.
+    const antes = base.current.etapas.midia.capa?.id, nova = chegou.capa;
+    if (nova && nova.id !== antes) {
+      const por = (x: Post): Post => x.etapas.midia.capa?.id !== antes || !x.etapas.midia.itens.some((y) => y.id === nova.video) ? x : { ...x, etapas: { ...x.etapas, midia: { ...x.etapas.midia, capa: nova, capaId: nova.id } } };
+      base.current = por(base.current); setP(por);
+    }
     const novos = chegou.itens.filter((x) => !base.current.etapas.midia.itens.some((y) => y.id === x.id));
     if (!novos.length) return;
     const juntar = (x: Post): Post => ({ ...x, etapas: { ...x.etapas, midia: { ...x.etapas.midia, itens: [...x.etapas.midia.itens, ...novos.filter((n) => !x.etapas.midia.itens.some((y) => y.id === n.id))] } } });
@@ -91,7 +100,8 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   }, [chegou]);
   const cli = clientes.find((c) => c.id === p.clienteId);
   const comDiretor = demandas.some((d) => d.tipo === "distribuir" && !!id && d.entrada?.post_id === id && ["na_fila", "em_producao", "aguardando_cota"].includes(d.status));
-  const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: { ...x.etapas[k], ...patch } } }));
+  const reels = videoDoReels(p);
+  const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: k === "midia" ? semCapaVelha({ ...x.etapas.midia, ...patch } as Post["etapas"]["midia"]) : { ...x.etapas[k], ...patch } } }));
   const meta = ETAPAS_POST.find((e) => e.k === etapa)!;
 
   /** Salva sem passar por cima do que foi decidido em Aprovações enquanto a janela estava aberta. */
@@ -115,6 +125,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       // Vídeo que terminou de subir ou arte aprovada enquanto a pessoa mexia na mídia: não se perde ao salvar.
       const chegaram = (agora?.etapas.midia.itens ?? []).filter((x) => ![...base.current.etapas.midia.itens, ...etapas.midia.itens].some((y) => y.id === x.id));
       if (chegaram.length) etapas.midia = { ...etapas.midia, itens: [...etapas.midia.itens, ...chegaram] };
+      const capaNova = agora?.etapas.midia.capa, capaAntes = base.current.etapas.midia.capa?.id;
+      if (capaNova && capaNova.id !== capaAntes && etapas.midia.capa?.id === capaAntes) etapas.midia = { ...etapas.midia, capa: capaNova, capaId: capaNova.id };
+      etapas.midia = semCapaVelha(etapas.midia);
       const publicacao = agora && p.publicacao === base.current.publicacao ? agora.publicacao : p.publicacao;
       const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null };
       body.status = resumoPortal(body);
@@ -154,7 +167,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     try {
       for (const cid of rep) {
         const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null,
-          etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...p.etapas[e.k], status: "Rascunho", ...(e.k === "midia" && !repMidia ? { itens: [], capaId: undefined } : {}) }])) as Post["etapas"] };
+          etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...p.etapas[e.k], status: "Rascunho", ...(e.k !== "midia" ? {} : !repMidia ? { itens: [], capaId: undefined, capa: undefined } : p.etapas.midia.capa ? { capaId: undefined, capa: undefined } : {}) /* a capa leva a logo deste cliente */ }])) as Post["etapas"] };
         await saveDoc<Post>("posts", copia);
       }
       toast(`Replicado para ${rep.length} cliente(s) como rascunho.`); setPainel(null); setRep([]);
@@ -216,17 +229,21 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
           {etapa === "midia" && <>
             <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro, midia: { ...p.etapas.midia, status: vivo.etapas.midia.status } }, material: vivo.material, titulo: vivo.titulo, data: vivo.data } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
             <section className="col card soft" style={{ padding: 14 }} aria-label="Material pronto deste post">
-            <div className="row"><b className="grow">Material pronto{p.etapas.midia.itens.length ? ` · ${p.etapas.midia.itens.length}` : ""}</b>{!!p.etapas.midia.itens.length && <span className="small muted">Capa geral: clique em ★</span>}</div>
-              <span className="small muted">{p.formato === "Reels" ? "O vídeo editado, como vai para as redes. Depois de enviar, clique em Enviar para aprovação." : "A arte final, como vai para as redes. A do Designer entra aqui sozinha quando é aprovada."}</span>
-              {entregue.entrega && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">A arte do Designer chegou e já aparece na prévia ao lado. Ela entra no post quando for aprovada.</span><Link className="btn sm" to="/aprovacoes">Abrir Aprovações</Link></div>}
+            <div className="row"><b className="grow">Material pronto{p.etapas.midia.itens.length ? ` · ${p.etapas.midia.itens.length}` : ""}</b>{!!p.etapas.midia.itens.length && !reels && <span className="small muted">Capa geral: clique em ★</span>}</div>
+              <span className="small muted">{p.formato === "Reels" ? "O vídeo editado, como vai para as redes. A capa é feita com uma cena dele." : "A arte final, como vai para as redes. A do Designer entra aqui sozinha quando é aprovada."}</span>
+              {entregue.entrega && entregue.entrega.tipo !== "criar_capa" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">A arte do Designer chegou e já aparece na prévia ao lado. Ela entra no post quando for aprovada.</span><Link className="btn sm" to="/aprovacoes">Abrir Aprovações</Link></div>}
             <div className="row">{p.etapas.midia.itens.map((m, i) => (
               <div key={m.id} style={{ position: "relative", width: 110 }}>
                 {/image/.test(m.tipo ?? "") ? <img src={blobUrl(m.id)} alt="" style={{ width: 110, height: 138, objectFit: "cover", borderRadius: 10, border: p.etapas.midia.capaId === m.id ? "3px solid var(--amber)" : undefined }} />
                   : <div className="empty" style={{ width: 110, height: 138, padding: 6 }}>{m.nome}</div>}
                 <div className="row nowrap" style={{ position: "absolute", top: 4, right: 4, gap: 2 }}>
-                  <button className="btn sm icon" aria-label="Usar como capa" onClick={() => setE("midia", { capaId: m.id })}>★</button>
+                  {!reels && <button className="btn sm icon" aria-label="Usar como capa" onClick={() => setE("midia", { capaId: m.id })}>★</button>}
                   <button className="btn sm icon" aria-label="Remover mídia" onClick={() => setE("midia", { itens: p.etapas.midia.itens.filter((_, j) => j !== i) })}><X size={12} /></button></div>
               </div>))}</div>
+            {p.formato === "Reels" && p.canal !== "Stories" && (p.etapas.midia.itens.length > 1
+              ? <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span>Com mais de uma mídia, este post sai como carrossel, sem capa. Para sair como Reels, deixe só o vídeo.</span></div>
+              : <CapaReels sit={reels && vivo && videoDoReels(vivo)?.id === reels.id ? capa : reels ? { s: "nenhuma" } : { s: "sem_video" }} video={reels} salvo={reels && vivo && videoDoReels(vivo)?.id === reels.id ? vivo : undefined}
+                  capa={p.etapas.midia.capa} onCapa={(c) => setE("midia", { capa: c, capaId: c?.id })} />)}
             <label className={`empty solta ${arrastando ? "on" : ""}`} onDragOver={(e) => { e.preventDefault(); setArrastando(true); }} onDragLeave={() => setArrastando(false)}
               onDrop={(e) => { e.preventDefault(); setArrastando(false); void addMidia(Array.from(e.dataTransfer.files).filter((f) => /^(image|video)\//.test(f.type) || ehArquivoDeVideo(f))); }}>
               <Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{`Imagens até 25 MB e vídeos MP4 ou MOV até ${MAX_PRONTO_MB[p.canal]} MB.`}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void addMidia(l); }} /></label>

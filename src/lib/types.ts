@@ -90,6 +90,8 @@ export const ETAPAS_POST = [
 export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
 
 export interface MidiaItem { id: string; nome?: string; tipo?: string }
+/** Capa do Reels, feita com uma cena do vídeo (`video` é o id da mídia de onde ela saiu). */
+export interface CapaDoReels { id: string; nome?: string; video: string }
 /** Fotos que a equipe escolheu e confirmou para a arte do post. */
 export interface MaterialDoPost { fotos: MidiaItem[]; em: string }
 export interface Post {
@@ -108,7 +110,7 @@ export interface Post {
     tema: { texto: string; refs: string[]; status: Aprov };
     roteiro: { texto: string; status: Aprov };
     direcao: { texto: string; edicao?: string; status: Aprov };
-    midia: { itens: MidiaItem[]; capaId?: string; status: Aprov };
+    midia: { itens: MidiaItem[]; capaId?: string; capa?: CapaDoReels; status: Aprov };
     legenda: { texto: string; status: Aprov };
   };
   rodadasAjuste?: number;

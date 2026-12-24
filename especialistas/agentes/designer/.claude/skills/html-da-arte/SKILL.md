@@ -15,7 +15,8 @@ Se uma regra abaixo for quebrada, a arte é **recusada** e o pedido volta com er
 3. **Endereços permitidos (só estes):**
    - fontes: `https://fonts.googleapis.com/…` (via `<link rel="stylesheet">`) e `https://fonts.gstatic.com/…`;
    - imagens do cliente e logo: exatamente a `url` que veio em `fotos` ou `kit_visual.logo_url`;
-   - `data:image/svg+xml,…` para formas simples.
+   - `data:image/svg+xml,…` para formas simples;
+   - em `criar_capa`, o código do quadro do vídeo no lugar do endereço: `<img src="{{quadro-3}}">`.
    Qualquer outro endereço (outro site, arquivo do computador, `file:`) faz a arte ser recusada.
 4. **Fontes:** use a fonte do kit pelo Google Fonts (`family=Nome+Da+Fonte:wght@400;700&display=block`).
    Sem fonte no kit: `Inter` ou `Montserrat`. Sempre tenha uma reserva: `font-family:'Inter',Arial,sans-serif`.
