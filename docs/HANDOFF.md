@@ -304,7 +304,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Estruturação do perfil** (24/12/2026, verificador 1.14.0): etapa 09 (`#perfil`, `src/pages/client/Perfil.tsx`), depois do calendário, por decisão do Pedro. Um pedido só (`designer`/`estruturar_perfil`):
     no Mac, `montarPerfil` chama o Redator (habilidade `perfil-do-instagram`: bio até 150 caracteres, 3 a 5 destaques, seis ideias), o Designer (`projecao-do-perfil`: capas 9:16 e seis posts 4:5) e o Revisor.
     **Não passa por Aprovações**: é interno e aparece direto na etapa, com as observações do Revisor. Os seis posts são fictícios e nunca entram em `posts`. Mora em `analises`, id `<cliente>-perfil`
-    (`perfil: true`, `atual`, `anterior`): quem lê `analises` precisa pular `perfil`, como já pula `materiais` e `concorrencia`.
+    (`perfil: true`, `atual`, `anterior`): quem lê `analises` precisa pular `perfil === true` (nos materiais, `perfil` é um texto), como já pula `materiais` e `concorrencia`.
     Fotos: as do cliente têm preferência; faltando, o verificador busca fotos CC0 no Openverse com até três termos genéricos em inglês (`termosDeFoto` barra nome e cidade do cliente). Sem conta, o limite é de cerca
     de 10 buscas por dia (uns três perfis); acima disso o feed sai com formas e cores do kit. Migração `20261224050000_v2_estruturar_perfil.sql`. A etapa abre sozinha mesmo concluída, para o resultado não ficar escondido. Testes: `teste-perfil.mjs` e `teste-perfil.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
