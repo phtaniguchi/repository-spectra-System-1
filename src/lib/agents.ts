@@ -186,7 +186,7 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
     const list = await listDocs<{ versao?: number; materiais?: boolean; concorrencia?: boolean; aprovada?: boolean } & Record<string, unknown>>("analises", [["clienteId", cid]]);
     // O arquivo é um só: a pesquisa entra junto, como estava nesta aprovação.
     const est = list.find((x) => x.concorrencia) as unknown as Concorrencia | undefined;
-    const versoes = list.filter((x) => !x.materiais && !x.concorrencia);
+    const versoes = list.filter((x) => !x.materiais && !x.concorrencia && !x.perfil);
     for (const x of versoes) if (x.aprovada) await patchDoc("analises", x.id, { aprovada: false });
     await saveDoc("analises", { clienteId: cid, documento: out.resultado ?? "", versao: Math.max(0, ...versoes.map((x) => x.versao ?? 0)) + 1, aprovada: true, em: new Date().toISOString(),
       ...(out.materiais ? { materiaisUsados: out.materiais } : {}), ...(out.oferta ? { oferta: out.oferta } : {}),
@@ -247,6 +247,7 @@ export const ACOES: Record<string, string> = {
   gerar_sistema_visual: "Propor sistema visual",
   criar_arte: "Criar arte (PNG)",
   criar_logo: "Escolher a logo",
+  estruturar_perfil: "Montar o perfil do Instagram",
   criar_kit_visual: "Criar kit visual",
   preparar_pedido: "Preparar pedido de edição",
   sugerir_otimizacao: "Sugerir otimização de campanha",

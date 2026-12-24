@@ -49,7 +49,7 @@ export const TIPOS_MAC: Record<string, string[]> = {
   redator: ["escrever_post", "reescrever_com_feedback"],
   estrategista: ["gerar_calendario", "gerar_briefing", "gerar_analise", "buscar_datas", "extrair_memoria"],
   espiao: ["sugerir_concorrentes", "estudar_concorrentes"],
-  designer: ["criar_arte", "criar_logo", "criar_kit_visual"],
+  designer: ["criar_arte", "criar_logo", "criar_kit_visual", "estruturar_perfil"],
   gerente: ["planejar_semana"],
   financeiro: ["preparar_cobranca"],
   editor_video: ["preparar_pedido"],

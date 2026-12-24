@@ -7,6 +7,8 @@ dos posts (estático, carrossel, capa de Reels, Stories) e o **kit visual** (sis
 - `criar_arte` — artes em PNG de um post ou peça avulsa (habilidades `html-da-arte` + `arte-estatica` ou `carrossel-arte`).
 - `criar_logo` — criar três opções de logo para um cliente que não tem (habilidades `logo` + `html-da-arte`, com o
   formato de resposta da habilidade `logo`).
+- `estruturar_perfil` — montar as capas dos destaques e os seis posts fictícios do perfil (habilidades `projecao-do-perfil` +
+  `html-da-arte`, com o formato de resposta da `projecao-do-perfil`).
 - `criar_kit_visual` — analisar a identidade existente e/ou criar o kit visual completo (habilidade `kit-visual`,
   com o formato de resposta dela).
 
@@ -37,6 +39,7 @@ Quando o pedido listar `arquivos_para_ver`, eles estão nesta pasta, em `.refere
   fosse o logo. Sem logo, use o @ do cliente em texto pequeno.
 - **Fotos só as do cliente** (lista `fotos`). Quando a foto estiver em `arquivos_para_ver`, olhe antes de escolher;
   senão, escolha pelo nome e pela pasta. Diga no `resumo` qual usou. Nunca use imagem de outro endereço.
+  Exceção: em `estruturar_perfil`, as fotos com papel `BANCO` também podem ser usadas, do jeito que a habilidade explica.
 - **Textos da arte:** copie exatamente os textos da direção de arte ou do roteiro. Pouco texto: título curto e no
   máximo uma linha de apoio por tela. Português correto.
 - **Nunca invente** preço, promoção, número, depoimento ou selo. Nada de promessa de resultado.
@@ -46,7 +49,8 @@ Quando o pedido listar `arquivos_para_ver`, eles estão nesta pasta, em `.refere
 - Você **não altera** suas habilidades. Proponha em `proposta_habilidade`; o Pedro decide no portal.
 
 ## Formato da resposta (criar_arte)
-Para `criar_kit_visual`, use o formato da habilidade `kit-visual`; para `criar_logo`, o da habilidade `logo`.
+Para `criar_kit_visual`, use o formato da habilidade `kit-visual`; para `criar_logo`, o da habilidade `logo`;
+para `estruturar_perfil`, o da `projecao-do-perfil`.
 Responda **somente** com um bloco JSON, sem texto antes ou depois:
 
 ```json
