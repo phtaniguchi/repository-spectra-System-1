@@ -43,7 +43,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 3. **Especialistas no Mac** (MacBook M1 8 GB — ele só coordena; o processamento é do Claude):
    - Uma pasta por especialista, ex. `~/Spectra/agentes/redator/`, com `CLAUDE.md` (identidade, regras, o que nunca fazer),
      `.claude/skills/` (habilidades: carrossel, reels, legenda…), `aprendizados.md` e histórico em git.
-   - Um verificador da fila (a cada ~5 min) que, havendo demanda, roda o Claude Code naquela pasta em modo não
+   - Um verificador da fila (a cada minuto) que, havendo demanda, roda o Claude Code naquela pasta em modo não
      interativo (`claude -p …`), grava o resultado e sobe arquivos para o Storage (`midias`).
      Alternativas a avaliar: tarefas agendadas do app desktop (rodam na máquina) ou `/loop`.
    - Acesso ao banco com um **usuário robô** de permissões mínimas (só ler demandas e gravar resultados),
@@ -64,7 +64,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 
 ### Decisões tomadas pelo Pedro (10/12/2026)
 1. Ordem dos especialistas: **Redator → Estrategista → Designer** (`ESPECIALISTAS` em `src/lib/especialistas.ts`).
-2. O Mac confere a fila **a cada 5 minutos**. Sem sinal por 12 min = "Mac desligado" na interface.
+2. O Mac confere a fila **a cada minuto** e renova o sinal a cada 2 min durante trabalho longo (desde o verificador 1.17.0). Sem sinal por 12 min = "Mac desligado" na interface.
 3. Aprendizados pequenos entram sozinhos; **mudanças em habilidades viram proposta para o Pedro aprovar**.
 4. Acesso do Mac por **chave secreta** (não por usuário robô no Auth): nenhuma conta nova no login de produção,
    mesmo modelo do link do portal. O banco guarda só o resumo (sha256); a chave aparece uma vez, gerada pelo
@@ -90,7 +90,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
 ### Fase 2 — instalada no Mac do Pedro (pasta `especialistas/`)
 - `especialistas/agentes/redator` (CLAUDE.md, habilidades legenda / roteiro-reels / carrossel, aprendizados.md)
   e `especialistas/agentes/revisor` (compliance de toda entrega).
-- `especialistas/verificador/verificar.mjs`: sem dependências; launchd a cada 5 min; batimento → pegar → Claude
+- `especialistas/verificador/verificar.mjs`: sem dependências; launchd a cada minuto; batimento → pegar → Claude
   (`claude -p`, só leitura, sem `ANTHROPIC_API_KEY`) → Revisor → entregar. Fila vazia não chama o Claude.
   Cota: `especialista_falhar(..., 'cota')` e para a rodada. Até 3 pedidos por rodada.
 - `especialistas/instalar.sh` copia para `~/Spectra` e liga o launchd (`com.spectra.especialistas`);

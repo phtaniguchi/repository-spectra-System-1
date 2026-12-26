@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verificador da fila dos especialistas da Spectra.
-// Roda a cada 5 minutos (launchd). Avisa que o Mac está ligado, pega pedidos da fila e,
+// Roda a cada minuto (launchd). Avisa que o Mac está ligado, pega pedidos da fila e,
 // só quando há pedido, chama o Claude Code com a assinatura do Pedro. Fila vazia = nenhum uso da cota.
 // Sem dependências: só Node 18+ e o Claude Code instalado.
 
@@ -13,7 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSAO = "1.16.0";
+const VERSAO = "1.17.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -24,6 +24,7 @@ const SUPA_URL = process.env.SPECTRA_SUPABASE_URL ?? "https://lqlnsbnafbccyesdaq
 const SUPA_KEY = process.env.SPECTRA_SUPABASE_KEY ?? "sb_publishable_O3tJ8MAfoUlyStIU6YvV9A_44Kq3qI3";
 const KEYCHAIN_SERVICO = "spectra-especialistas";
 const MAX_POR_RODADA = 3;
+const SINAL_MS = Number(process.env.SPECTRA_SINAL_MS) || 2 * 60_000; // renova o "Mac ligado" durante trabalho longo: o portal dá por desligado depois de 12 min
 const MAX_DIRETOR = 5; // distribuir é rápido: o Diretor passa na frente e não conta no limite acima
 const LIMITE_CLAUDE_MS = 15 * 60 * 1000;
 // Especialistas prontos neste Mac (ordem combinada: Redator → Estrategista → Designer).
@@ -33,6 +34,8 @@ const PRONTOS = (process.env.SPECTRA_ESPECIALISTAS ?? "diretor,redator,espiao,es
 const pastaDe = (agente) => join(AGENTES_DIR, agente === "qa" ? "revisor" : agente);
 
 mkdirSync(join(HOME, "logs"), { recursive: true });
+/** Com a fila vazia, uma linha a cada 5 min basta. */
+const registroParado = () => { try { return Date.now() - statSync(LOG).mtimeMs > 4.5 * 60_000; } catch { return true; } };
 function log(...partes) {
   try { if (existsSync(LOG) && statSync(LOG).size > 1_000_000) renameSync(LOG, LOG + ".1"); } catch { /* segue */ }
   appendFileSync(LOG, `${new Date().toISOString()} ${partes.join(" ")}\n`);
@@ -1308,6 +1311,7 @@ export function prepararGravacoes(posts, raiz = GRAVACOES_DIR) {
 // ---------- rodada ----------
 async function main() {
   if (!pegarTrava()) { log("rodada anterior ainda trabalhando; pulei"); return; }
+  let sinal;
   try {
     const chave = chaveDoMac();
     if (!chave) { log("sem chave no Keychain (serviço spectra-especialistas, conta mac); nada a fazer"); return; }
@@ -1315,7 +1319,9 @@ async function main() {
     const chrome = acharChrome();
     const prontos = bin ? PRONTOS.filter((a) => existsSync(join(pastaDe(a), "CLAUDE.md")) && (a !== "designer" || chrome)) : [];
     const gravacoes = prepararGravacoes((await rpcOpcional("especialista_gravacoes", { p_chave: chave }).catch((e) => { log("gravações:", e.message); return null; })) ?? []);
-    await rpc("especialista_batimento", { p_chave: chave, p_info: { especialistas: prontos, versao: VERSAO, gravacoes, aprendizados: aprendizadosRecentes(prontos.filter((a) => a !== "qa")), ...(bin ? {} : { aviso: "Claude Code não encontrado" }) } });
+    const bater = () => rpc("especialista_batimento", { p_chave: chave, p_info: { especialistas: prontos, versao: VERSAO, gravacoes, aprendizados: aprendizadosRecentes(prontos.filter((a) => a !== "qa")), ...(bin ? {} : { aviso: "Claude Code não encontrado" }) } });
+    await bater();
+    sinal = setInterval(() => bater().catch((e) => log("sinal falhou:", e.message)), SINAL_MS);
     if (!bin || !prontos.length) { log(bin ? "nenhum especialista instalado" : "Claude Code não encontrado"); return; }
     await aplicarPropostas(chave, prontos);
     let cota = false;
@@ -1330,7 +1336,7 @@ async function main() {
     const executores = prontos.filter((a) => a !== "diretor");
     for (let i = 0; !cota && i < MAX_POR_RODADA; i++) {
       const d = await rpc("especialista_pegar", { p_chave: chave, p_agentes: executores });
-      if (!d) { if (i === 0) log(`ok: sinal enviado, fila vazia (${prontos.join(", ")})`); break; }
+      if (!d) { if (i === 0 && registroParado()) log(`ok: sinal enviado, fila vazia (${prontos.join(", ")})`); break; }
       const r = await atender(chave, bin, d, chrome);
       if (r === "cota") { cota = true; break; } // cota acabou: para tudo até a próxima rodada
     }
@@ -1339,7 +1345,7 @@ async function main() {
   } catch (e) {
     log("falha:", e?.message ?? String(e));
     process.exitCode = 1;
-  } finally { soltarTrava(); }
+  } finally { clearInterval(sinal); soltarTrava(); }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

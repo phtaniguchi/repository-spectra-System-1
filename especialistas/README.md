@@ -6,7 +6,7 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
 ## Como funciona
 1. A equipe pede tudo ao **Diretor** ("Falar com o Diretor", em qualquer tela). O pedido entra na fila (`demandas`); a cada
    rodada o Diretor lê primeiro, reparte entre os especialistas e eles já começam na mesma rodada. Se faltar algo, ele pergunta.
-2. A cada 5 minutos o **verificador** (`verificador/verificar.mjs`) avisa que o Mac está ligado e confere a fila.
+2. A cada minuto o **verificador** (`verificador/verificar.mjs`) avisa que o Mac está ligado e confere a fila.
    **Fila vazia não gasta nada da assinatura**: o Claude só é chamado quando há pedido.
 3. Havendo pedido, o especialista escreve (só pode ler a própria pasta: não edita arquivos, não roda comandos,
    não acessa a internet) e o **Revisor de compliance** confere. A entrega cai na **fila de aprovação** do portal.
@@ -37,7 +37,7 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
    ```bash
    bash especialistas/instalar.sh
    ```
-4. Em até 5 minutos o topo do portal mostra "Mac do Pedro online" e o Redator aparece como "Pronto".
+4. Em até 1 minuto o topo do portal mostra "Mac do Pedro online" e o Redator aparece como "Pronto".
 
 ## Dia a dia
 - Registro: `~/Spectra/logs/verificador.log`
