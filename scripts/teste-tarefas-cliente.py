@@ -7,7 +7,7 @@ D=lambda n: (date.today()+timedelta(days=n)).isoformat()
 TAB["tarefas"]=[{"id":"t1","data":{"clienteId":"c1","titulo":"relatório mensal","grupoId":"escopo-principal","status":"A fazer","data":"2026-11-05","pessoas":[uid]}},
  {"id":"t2","data":{"clienteId":"c2","titulo":"tarefa de outro cliente","grupoId":"escopo-principal","status":"A fazer","pessoas":[uid]}}]
 with sync_playwright() as p:
-    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":1000},device_scale_factor=2)
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":1000},device_scale_factor=2,locale="pt-BR")
     ctx.route("**/*.supabase.co/**", handle2)
     ctx.add_init_script(f"localStorage.setItem('sb-lqlnsbnafbccyesdaqhj-auth-token', {json.dumps(json.dumps(sess))});")
     pg=ctx.new_page(); pg.set_default_timeout(5000); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
@@ -22,7 +22,7 @@ with sync_playwright() as p:
     assert main.get_by_text("Arquivar área").count()==0 and main.get_by_label("Cliente de relatório mensal").count()==0
     pg.screenshot(path="/tmp/shots/tarefas-cliente.png",full_page=True)
     # criar já vem com o cliente certo
-    main.get_by_role("button",name="Nova tarefa").first.click(); pg.get_by_label("Título da tarefa *").fill("gravar depoimento"); pg.get_by_role("button",name="Salvar entrega").click(); pg.wait_for_timeout(800)
+    main.get_by_role("button",name="Nova tarefa").first.click(); pg.get_by_label("Título da tarefa *").fill("gravar depoimento"); pg.get_by_role("button",name="Criar tarefa",exact=True).click(); pg.wait_for_timeout(800)
     nova=[t for t in TAB["tarefas"] if t["data"]["titulo"]=="gravar depoimento"]; assert len(nova)==1 and nova[0]["data"]["clienteId"]=="c1",TAB["tarefas"]
     ir("/clientes/c1/tarefas"); pg.get_by_label("Status de gravar depoimento").select_option("Concluída"); pg.wait_for_timeout(800)
     assert [t for t in TAB["tarefas"] if t["data"]["titulo"]=="gravar depoimento"][0]["data"]["status"]=="Concluída"
@@ -50,6 +50,31 @@ with sync_playwright() as p:
     for w in (390,820,1100):
         pg.set_viewport_size({"width":w,"height":900}); ir("/clientes/c1/tarefas"); assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),w
         pg.screenshot(path=f"/tmp/shots/tarefas-nova-{w}.png",full_page=True)
+    # janela da tarefa: nova, existente, mensal e histórico, em três larguras
+    dlg=pg.get_by_role("dialog"); HIST=[{"por":uid,"em":agora,"texto":"Tarefa adicionada a Escopo principal."},{"por":uid,"em":agora,"texto":"Falta só o cliente mandar as fotos novas."}]
+    linha("tarefas","b")["data"].update(historico=HIST,descricao="Conferir ortografia e hashtags.",entrega={"mostrarNoCliente":True,"link":"https://exemplo.com/legendas","resumo":"Seis legendas revisadas.","arquivos":[{"id":"x.pdf","nome":"legendas-da-semana.pdf"}]})
+    cabe=lambda: pg.evaluate("(()=>{const m=document.querySelector('.tj').getBoundingClientRect();return [...document.querySelectorAll('.tj *')].filter(e=>!e.closest('.sr')&&e.getClientRects().length&&e.getBoundingClientRect().right>m.right+1).length===0&&document.documentElement.scrollWidth<=innerWidth})()")
+    for w,h in ((1440,1000),(820,1000),(390,844)):
+        pg.set_viewport_size({"width":w,"height":h}); ir("/clientes/c1/tarefas")
+        main.get_by_role("button",name="Nova tarefa").first.click(); pg.wait_for_timeout(300); assert cabe(),w; assert pg.evaluate("document.activeElement.classList.contains('tj-titulo')")
+        assert dlg.get_by_label("Link da entrega").count()==0; pg.screenshot(path=f"/tmp/shots/janela-nova-{w}.png")
+        dlg.get_by_label("Grupo").select_option("tarefas-recorrentes"); assert dlg.get_by_label("Dia de cada mês *").is_visible() and dlg.get_by_label("Data da entrega").count()==0 and cabe(),w
+        pg.screenshot(path=f"/tmp/shots/janela-mensal-{w}.png"); pg.keyboard.press("Escape")
+        pg.get_by_role("button",name="Revisar as legendas da semana",exact=True).click(); pg.wait_for_timeout(300); assert cabe(),w
+        pg.locator(".overlay").evaluate("e=>{e.style.position='absolute';e.style.overflow='visible';e.style.height='max-content'}"); dlg.screenshot(path=f"/tmp/shots/janela-editar-{w}.png")
+        dlg.get_by_role("tab",name="Histórico").click(); assert dlg.locator("ol li").count()==2 and cabe(),w; dlg.screenshot(path=f"/tmp/shots/janela-historico-{w}.png"); pg.keyboard.press("Escape")
+    pg.set_viewport_size({"width":1440,"height":1000}); ir("/clientes/c1/tarefas"); abrir=lambda n: (pg.get_by_role("button",name=n,exact=True).click(),pg.wait_for_timeout(300))
+    abrir("Revisar as legendas da semana"); dlg.get_by_role("tab",name="Histórico").click(); dlg.get_by_label("Nova atualização da tarefa").fill("Fotos chegaram."); dlg.get_by_role("button",name="Enviar atualização").click(); pg.wait_for_timeout(500)
+    assert linha("tarefas","b")["data"]["historico"][-1]["texto"]=="Fotos chegaram." and dlg.locator("ol li").count()==3
+    dlg.get_by_role("tab",name="Tarefa & entrega").click(); dlg.get_by_label("Aguardando").check(); dlg.get_by_label("Data da entrega").fill(D(3)); dlg.get_by_label("Horário do lembrete").fill("15:30"); dlg.locator(".tj-pessoas input").first.uncheck()
+    dlg.get_by_label("Resumo da entrega").fill("Sete legendas."); dlg.get_by_label("Mostrar na aba do cliente").uncheck(); dlg.get_by_role("button",name="Retirar anexo legendas-da-semana.pdf").click(); dlg.get_by_role("button",name="Salvar entrega").click(); pg.wait_for_timeout(500)
+    x=linha("tarefas","b")["data"]; assert (x["status"],x["data"],x["hora"],x["pessoas"],x["entrega"]["resumo"],x["entrega"]["mostrarNoCliente"],x["entrega"]["arquivos"],len(x["historico"]))==("Aguardando",D(3),"15:30",[],"Sete legendas.",False,[],3),x
+    # na mensal, o status fica só no mês e o dia vale para todos
+    abrir("Relatório de resultados"); dlg.get_by_label("Concluída").check(); dlg.get_by_label("Dia de cada mês *").fill("20"); dlg.get_by_role("button",name="Salvar entrega").click(); pg.wait_for_timeout(500); x=linha("tarefas","f")["data"]; assert x["mensal"][D(0)[:7]]["status"]=="Concluída" and x["recorrencia"]=={"dia":20,"desde":"2026-01","hora":"09:00"},x
+    # nova com a entrega já preenchida; arquivar
+    main.get_by_role("button",name="Nova tarefa").first.click(); dlg.get_by_label("Título da tarefa *").fill("com link"); dlg.get_by_role("button",name="O que foi entregue").click(); dlg.get_by_label("Link da entrega").fill("https://exemplo.com"); dlg.get_by_role("button",name="Criar tarefa",exact=True).click(); pg.wait_for_timeout(500)
+    x=[t for t in TAB["tarefas"] if t["data"]["titulo"]=="com link"][0]["data"]; assert x["entrega"]["link"]=="https://exemplo.com" and len(x["historico"])==1,x
+    abrir("Organizar a pasta de fotos da loja"); dlg.get_by_role("button",name="Arquivar tarefa").click(); pg.wait_for_timeout(500); assert linha("tarefas","d")["data"]["arquivada"] is True
     pg.set_viewport_size({"width":1440,"height":1000}); ir("/tarefas"); pg.screenshot(path="/tmp/shots/tarefas-geral.png",full_page=True); TAB["tarefas"]=antes
     # endereço antigo volta ao cliente; atalhos do cliente abrem a aba; a página geral continua com todas
     ir("/clientes/c1/mensagens"); assert pg.url.endswith("/clientes/c1"),pg.url
