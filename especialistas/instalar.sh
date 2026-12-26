@@ -3,7 +3,7 @@
 # - Junta as pastas dos especialistas com ~/Spectra/agentes sem apagar nada: aprendizados ficam, e habilidades
 #   aprovadas no portal (que só existem no Mac) são mantidas e copiadas de volta para o repositório
 # - Copia o verificador para ~/Spectra/verificador
-# - Liga o verificador a cada 5 minutos (launchd, só enquanto você está logado no Mac)
+# - Liga o verificador a cada minuto (launchd, só enquanto você está logado no Mac)
 # Não instala o Claude Code nem guarda a chave: esses dois passos são seus (veja README.md).
 set -euo pipefail
 
@@ -82,7 +82,7 @@ cat > "$PLIST" <<PL
   <key>Label</key><string>$ROTULO</string>
   <key>ProgramArguments</key>
   <array><string>$NODE</string><string>$DESTINO/verificador/verificar.mjs</string></array>
-  <key>StartInterval</key><integer>300</integer>
+  <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
   <key>ProcessType</key><string>Background</string>
   <key>LowPriorityIO</key><true/>
@@ -96,7 +96,7 @@ PL
 
 launchctl bootout "gui/$(id -u)/$ROTULO" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Especialistas instalados em $DESTINO. O verificador roda agora e depois a cada 5 minutos."
+echo "Especialistas instalados em $DESTINO. O verificador roda agora e depois a cada minuto."
 echo "Registro: $DESTINO/logs/verificador.log"
 if ! ls "$HOME"/Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell >/dev/null 2>&1 \
    && [ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
