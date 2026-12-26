@@ -1,6 +1,6 @@
 import { LIMITES, passaDoLimite } from "@/lib/anexos";
-import { useState } from "react";
-import { Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Archive, CalendarDays, Check, ChevronDown, Link2, PackageCheck, Repeat, Send, Upload, X } from "lucide-react";
 import { deleteDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useClientes } from "@/lib/hooks";
@@ -26,7 +26,11 @@ export function TaskModal({ tarefa, grupos, mes, clienteFixo, onClose }: { taref
     clienteId: clienteFixo ?? clientes[0]?.id ?? "", titulo: "", grupoId: grupos.find((g) => g.frequencia === "pontual")?.id ?? grupos[0]?.id ?? "", status: "A fazer", pessoas: me ? [me.id] : [],
     entrega: { mostrarNoCliente: true, arquivos: [] }, historico: [] });
   const [upd, setUpd] = useState("");
-  const [baseAberta, setBaseAberta] = useState(!tarefa);
+  const [verEntrega, setVerEntrega] = useState(!!tarefa);
+  const tituloRef = useRef<HTMLInputElement>(null);
+  // Tarefa nova já abre com o cursor no título; numa existente, o foco fica na janela.
+  useEffect(() => { if (!tarefa) tituloRef.current?.focus({ preventScroll: true }); /* só ao abrir */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const grupo = grupos.find((g) => g.id === t.grupoId);
   const recorrente = grupo?.frequencia === "mensal";
   const set = <K extends keyof TarefaMensal>(k: K, v: TarefaMensal[K]) => setT((x) => ({ ...x, [k]: v }));
@@ -70,55 +74,73 @@ export function TaskModal({ tarefa, grupos, mes, clienteFixo, onClose }: { taref
   const arquivar = async () => { if (!tarefa) return; await saveDoc<TarefaMensal>("tarefas", { ...tarefa, arquivada: true }, tarefa.id); toast("Tarefa arquivada."); onClose(); };
   const cli = clientes.find((c) => c.id === t.clienteId);
 
+  const nomeDe = (id: string) => pessoas.find((p) => p.id === id)?.nome;
+  const rec = (p: Partial<NonNullable<Tarefa["recorrencia"]>>) => set("recorrencia", { dia: t.recorrencia?.dia ?? 1, desde: t.recorrencia?.desde ?? mes, hora: t.recorrencia?.hora ?? "09:00", ...p });
+
   return (
-    <Modal size="mid" eyebrow={`${cli?.nome ?? ""} / ${recorrente ? fmtMes(mes) : grupo?.nome ?? ""}`.toUpperCase()} title={`${t.titulo || "Nova tarefa"}.`} onClose={onClose}
-      footer={<>{tarefa && <button className="btn danger" onClick={arquivar}>Arquivar tarefa</button>}<span className="grow" /><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar entrega</button></>}>
-      <Seg label="Seção" value={tab} onChange={setTab} options={[{ k: "tarefa", n: "Tarefa & entrega" }, { k: "historico", n: "Histórico" }]} />
-      {tab === "tarefa" ? <>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="row"><span className="pill violet">01</span><b className="grow">A tarefa</b>{tarefa && <button className="btn sm" onClick={() => setBaseAberta(!baseAberta)}>Editar base / recorrência</button>}</div>
-          {baseAberta && <>
-            <div className="grid g2">
-              <Field label="Cliente *"><select className="sel" value={t.clienteId} onChange={(e) => set("clienteId", e.target.value)} disabled={!!clienteFixo}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Field>
-              <Field label="Título da tarefa *"><input className="in" value={t.titulo} onChange={(e) => set("titulo", e.target.value)} placeholder="Ex.: Relatório de tráfego orgânico" /></Field>
-            </div>
+    <Modal solto size="mid" title={tarefa ? tarefa.titulo : "Nova tarefa"} onClose={onClose}>
+      <div className="tj">
+        <header>
+          <div className="grow"><p className="eb">{[cli?.nome, recorrente ? fmtMes(mes) : grupo?.nome].filter(Boolean).join(" / ")}</p><h2>{tarefa ? t.titulo || "Sem título" : "Nova tarefa"}</h2></div>
+          <Seg label="Seção" value={tab} onChange={setTab} options={[{ k: "tarefa", n: "Tarefa & entrega" }, { k: "historico", n: "Histórico" }]} />
+          <button className="btn icon" aria-label="Fechar janela" onClick={onClose}><X size={18} /></button>
+        </header>
+
+        {tab === "tarefa" ? <div className="tj-corpo">
+          <section className="tj-base" aria-label="A tarefa">
+            <Field label="Título da tarefa *"><input ref={tituloRef} className="in tj-titulo" value={t.titulo} onChange={(e) => set("titulo", e.target.value)} placeholder="Ex.: Relatório de tráfego orgânico" /></Field>
             <Field label="Descrição / orientação"><textarea className="ta" value={t.descricao ?? ""} onChange={(e) => set("descricao", e.target.value)} placeholder="O que precisa ser feito e como você espera a entrega." /></Field>
+            {recorrente && <div className="tj-mensal">
+              <b><Repeat size={17} aria-hidden="true" />Repete todos os meses</b>
+              <div>
+                <Field label="Dia de cada mês *"><input className="in" type="number" min={1} max={31} value={t.recorrencia?.dia ?? ""} onChange={(e) => rec({ dia: Number(e.target.value) })} /></Field>
+                <Field label="A partir de *"><input className="in" type="month" value={t.recorrencia?.desde ?? mes} onChange={(e) => rec({ desde: e.target.value })} /></Field>
+                <Field label="Horário do lembrete *"><input className="in" type="time" value={t.recorrencia?.hora ?? "09:00"} onChange={(e) => rec({ hora: e.target.value })} /></Field>
+              </div>
+              <small>Título, orientação, responsáveis e dia valem para todos os meses. Status e entrega são só de {fmtMes(mes)}. Em meses mais curtos, usamos o último dia. O lembrete segue o horário de Brasília.</small>
+            </div>}
+          </section>
+
+          <aside className="tj-lado" aria-label="Prazo e responsáveis">
+            <fieldset className="tj-status"><legend>Status desta entrega</legend>
+              {STATUS_TAREFA.map((s) => <label key={s} data-st={s}><input type="radio" name="tj-status" checked={t.status === s} onChange={() => set("status", s)} /><span>{s}</span></label>)}
+            </fieldset>
+            {!recorrente && <div className="tj-quando">
+              <Field label="Data da entrega"><input className="in" type="date" value={t.data ?? ""} onChange={(e) => set("data", e.target.value)} /></Field>
+              <Field label="Lembrete"><input className="in" type="time" aria-label="Horário do lembrete" value={t.hora ?? ""} onChange={(e) => set("hora", e.target.value)} /></Field>
+            </div>}
+            <fieldset className="tj-pessoas"><legend>Responsáveis</legend>
+              {pessoas.map((p) => { const on = t.pessoas.includes(p.id); return (
+                <label key={p.id}><input type="checkbox" checked={on} onChange={(e) => set("pessoas", e.target.checked ? [...t.pessoas, p.id] : t.pessoas.filter((x) => x !== p.id))} /><Avatar name={p.nome} size={30} /><span>{p.nome}</span><i aria-hidden="true"><Check size={14} strokeWidth={3} /></i></label>); })}
+              <small>Para incluir alguém, use o botão "Pessoas" na aba Tarefas. Atribuir não dá acesso ao workspace.</small>
+            </fieldset>
+            <Field label="Cliente *"><select className="sel" value={t.clienteId} onChange={(e) => set("clienteId", e.target.value)} disabled={!!clienteFixo}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Field>
             <Field label="Grupo"><select className="sel" value={t.grupoId} onChange={(e) => set("grupoId", e.target.value)}>{grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}{g.frequencia === "mensal" ? " · mensal" : ""}</option>)}</select></Field>
-            {recorrente && <div className="card soft" style={{ padding: 12 }}><span className="eb">Uma data, todos os meses</span>
-              <div className="grid g3">
-                <Field label="Dia de cada mês *"><input className="in" type="number" min={1} max={31} value={t.recorrencia?.dia ?? ""} onChange={(e) => set("recorrencia", { dia: Number(e.target.value), desde: t.recorrencia?.desde ?? mes, hora: t.recorrencia?.hora ?? "09:00" })} /></Field>
-                <Field label="A partir de *"><input className="in" type="month" value={t.recorrencia?.desde ?? mes} onChange={(e) => set("recorrencia", { dia: t.recorrencia?.dia ?? 1, desde: e.target.value, hora: t.recorrencia?.hora ?? "09:00" })} /></Field>
-                <Field label="Horário do lembrete *"><input className="in" type="time" value={t.recorrencia?.hora ?? "09:00"} onChange={(e) => set("recorrencia", { dia: t.recorrencia?.dia ?? 1, desde: t.recorrencia?.desde ?? mes, hora: e.target.value })} /></Field>
-              </div><span className="small muted">Em meses mais curtos, usamos o último dia disponível. O lembrete segue o horário de Brasília.</span></div>}
-          </>}
-          <div className="grid g3">
-            <Field label="Status desta entrega"><select className="sel" value={t.status} onChange={(e) => set("status", e.target.value as Tarefa["status"])}>{STATUS_TAREFA.map((s) => <option key={s}>{s}</option>)}</select></Field>
-            {!recorrente && <Field label="Data da entrega"><input className="in" type="date" value={t.data ?? ""} onChange={(e) => set("data", e.target.value)} /></Field>}
-            {!recorrente && <Field label="Horário do lembrete"><input className="in" type="time" value={t.hora ?? ""} onChange={(e) => set("hora", e.target.value)} /></Field>}
-          </div>
-          <div className="field">Pessoas responsáveis na base
-            <div className="row">{pessoas.map((p) => { const on = t.pessoas.includes(p.id); return (
-              <label key={p.id} className="row nowrap" style={{ border: on ? "2px solid var(--violet)" : "1px solid var(--line)", borderRadius: 999, padding: "4px 12px 4px 4px", fontWeight: 500 }}>
-                <input type="checkbox" checked={on} onChange={(e) => set("pessoas", e.target.checked ? [...t.pessoas, p.id] : t.pessoas.filter((x) => x !== p.id))} /><Avatar name={p.nome} size={24} />{p.nome}</label>); })}</div>
-            <span className="hint">Cadastre outras pessoas pelo botão "Pessoas". Atribuir organiza o trabalho; não concede acesso ao workspace.</span></div>
-        </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="row"><span className="pill ok">02</span><b className="grow">O que foi entregue · {cli?.nome}</b><label className="row small"><input type="checkbox" checked={ent.mostrarNoCliente} onChange={(e) => setEnt({ mostrarNoCliente: e.target.checked })} />Mostrar na aba do cliente</label></div>
-          <Field label="Link da entrega"><input className="in" type="url" value={ent.link ?? ""} onChange={(e) => setEnt({ link: e.target.value })} placeholder="https://…" /></Field>
-          <Field label="Resumo da entrega"><textarea className="ta" value={ent.resumo ?? ""} onChange={(e) => setEnt({ resumo: e.target.value })} placeholder="Registre o que foi feito, os resultados e os próximos passos." /></Field>
-          <div className="row"><b className="grow">Apresentações & arquivos · {ent.arquivos.length}</b>
-            <select className="sel" style={{ width: 240 }} aria-label="Dos arquivos do cliente" value="" onChange={(e) => { const a = arquivos.find((x) => x.id === e.target.value); if (a?.assetId) setEnt({ arquivos: [...ent.arquivos, { id: a.assetId, nome: a.nome, tipo: a.tipo }] }); }}><option value="" disabled>Dos arquivos do cliente…</option>{arquivos.filter((a) => a.assetId).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></div>
-          <label className="empty" style={{ cursor: "pointer", padding: 14 }}><Upload size={18} />Anexar apresentação ou arquivo<span className="small">PDF, PowerPoint, imagens e vídeos. {LIMITES}</span><input type="file" hidden multiple onChange={(e) => anexar(e.target.files)} /></label>
-          {ent.arquivos.map((a, i) => <div key={a.id + i} className="row nowrap" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "6px 10px" }}><span className="pill violet">{(a.nome ?? "").split(".").pop()?.toUpperCase()}</span><span className="grow small">{a.nome}</span><button className="btn sm danger" onClick={() => setEnt({ arquivos: ent.arquivos.filter((_, j) => j !== i) })}><X size={12} />Retirar anexo</button></div>)}
-          <span className="small muted">Os materiais ficam vinculados à entrega e aos arquivos do cliente. Não são liberados automaticamente no portal.</span>
-        </div>
-      </> : (
-        <div className="col">
-          {(t.historico ?? []).slice().reverse().map((h, i) => <div key={i} className="row nowrap small"><Avatar name={pessoas.find((p) => p.id === h.por)?.nome ?? "?"} size={26} /><div><b>{pessoas.find((p) => p.id === h.por)?.nome ?? "Alguém"}</b> · {fmtDateTime(h.em)}<div>{h.texto}</div></div></div>)}
-          {!t.historico?.length && <span className="muted">Sem atualizações ainda.</span>}
-          <div className="row nowrap"><input className="in" value={upd} onChange={(e) => setUpd(e.target.value)} placeholder="Conte à equipe como está esta entrega…" disabled={!tarefa} /><button className="btn dark" onClick={enviarUpd} disabled={!tarefa}>Enviar atualização</button></div>
-        </div>
-      )}
+          </aside>
+
+          <section className="tj-entrega" aria-label="O que foi entregue">
+            <button type="button" className="tj-abrir" aria-expanded={verEntrega} onClick={() => setVerEntrega(!verEntrega)}>
+              <i aria-hidden="true"><PackageCheck size={20} /></i><span><b>O que foi entregue</b><small>{tarefa ? "Link, resumo e arquivos da entrega" : "Preencha quando a entrega estiver pronta"}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
+            {verEntrega && <>
+              <Field label="Link da entrega"><span className="tj-link"><Link2 size={17} aria-hidden="true" /><input className="in" type="url" value={ent.link ?? ""} onChange={(e) => setEnt({ link: e.target.value })} placeholder="https://…" /></span></Field>
+              <Field label="Resumo da entrega"><textarea className="ta" value={ent.resumo ?? ""} onChange={(e) => setEnt({ resumo: e.target.value })} placeholder="Registre o que foi feito, os resultados e os próximos passos." /></Field>
+              <div className="tj-arquivos">
+                <div><b>Apresentações & arquivos{ent.arquivos.length ? ` · ${ent.arquivos.length}` : ""}</b>
+                  <select className="sel" aria-label="Dos arquivos do cliente" value="" onChange={(e) => { const a = arquivos.find((x) => x.id === e.target.value); if (a?.assetId) setEnt({ arquivos: [...ent.arquivos, { id: a.assetId, nome: a.nome, tipo: a.tipo }] }); }}><option value="" disabled>Dos arquivos do cliente…</option>{arquivos.filter((a) => a.assetId).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></div>
+                {ent.arquivos.map((a, i) => <div key={a.id + i} className="tj-arq"><em>{(a.nome ?? "").split(".").pop()?.toUpperCase()}</em><span>{a.nome}</span><button type="button" className="btn sm icon" aria-label={`Retirar anexo ${a.nome ?? ""}`} title="Retirar anexo" onClick={() => setEnt({ arquivos: ent.arquivos.filter((_, j) => j !== i) })}><X size={15} /></button></div>)}
+                <label className="tj-soltar"><Upload size={18} aria-hidden="true" /><span><b>Anexar apresentação ou arquivo</b><small>PDF, PowerPoint, imagens e vídeos. {LIMITES}</small></span><input type="file" className="sr" multiple onChange={(e) => anexar(e.target.files)} /></label>
+              </div>
+              <label className="tj-mostrar"><input type="checkbox" role="switch" checked={ent.mostrarNoCliente} onChange={(e) => setEnt({ mostrarNoCliente: e.target.checked })} /><span><b>Mostrar na aba do cliente</b><small>Os arquivos também ficam em Arquivos do cliente. Nada é liberado sozinho no portal.</small></span></label>
+            </>}
+          </section>
+        </div> : <div className="tj-hist">
+          <form onSubmit={(e) => { e.preventDefault(); void enviarUpd(); }}><input className="in" aria-label="Nova atualização da tarefa" value={upd} onChange={(e) => setUpd(e.target.value)} placeholder={tarefa ? "Conte à equipe como está esta entrega…" : "Crie a tarefa para começar a escrever aqui"} disabled={!tarefa} /><button className="btn dark" disabled={!tarefa || !upd.trim()}><Send size={16} aria-hidden="true" />Enviar atualização</button></form>
+          {t.historico?.length ? <ol>{t.historico.slice().reverse().map((h, i) => <li key={i}><Avatar name={nomeDe(h.por) ?? "?"} size={34} /><div><p><b>{nomeDe(h.por) ?? "Alguém"}</b><time dateTime={h.em}>{fmtDateTime(h.em)}</time></p><span>{h.texto}</span></div></li>)}</ol>
+            : <div className="empty"><CalendarDays size={22} aria-hidden="true" /><b>Sem atualizações ainda</b></div>}
+        </div>}
+
+        <footer>{tarefa && <button className="btn danger" onClick={arquivar}><Archive size={16} aria-hidden="true" />Arquivar tarefa</button>}<span className="grow" /><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>{tarefa ? "Salvar entrega" : "Criar tarefa"}</button></footer>
+      </div>
     </Modal>
   );
 }
