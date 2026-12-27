@@ -22,5 +22,6 @@ description: Como montar o calendário de conteúdo de um cliente da Spectra (po
    nacional é bom para post leve; não force data que não tem a ver com o cliente.
 7. **Horário:** sem dado do cliente, use 11:30 ou 18:30 em dia útil e 10:00 no fim de semana.
 8. **Cada post:** `data`, `hora`, `canal`, `formato`, `titulo` curto e `tema` (ideia central + objetivo em uma ou
-   duas frases). O roteiro e a legenda ficam com o Redator; não escreva legenda aqui.
+   duas frases). O Redator escreve o roteiro e a legenda
+   logo depois do seu plano, a partir do `tema` e da `direcao`; não escreva nenhum dos dois aqui.
 9. **No `resumo`:** a lógica do mês em 2 frases e o que faltou saber do cliente (ex.: promoções, agenda, fotos).
