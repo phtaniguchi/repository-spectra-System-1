@@ -89,7 +89,7 @@ function comVersao(post: Post, k: EtapaKey, a: Aprovacao, d?: Demanda): Post {
 
 export function postDaProposta(a: Pick<Aprovacao, "agente_id">, clienteId: string, p: PostProposto): Post {
   const base = emptyPost(clienteId, p.data);
-  // Post de calendário chega só com tema e direção: o que está vazio fica "A fazer", e o Redator escreve quando o tema é aprovado (_diretor_passa_post).
+  // Calendário novo chega completo; os entregues antes do verificador 1.18.0 têm só tema e direção: o que está vazio fica "A fazer", e o Redator escreve quando o tema é aprovado (_diretor_passa_post).
   const soPlano = !p.roteiro?.trim() && !p.legenda?.trim();
   const texto = (t?: string) => (soPlano && !t?.trim() ? "Rascunho" : "Em aprovação") as "Rascunho" | "Em aprovação";
   return {
