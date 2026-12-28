@@ -16,6 +16,7 @@ import { semCapaVelha, situacaoCapa, videoDoReels } from "@/lib/capa";
 import CapaReels from "./CapaReels";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
+import { semEdicaoVelha } from "@/lib/edicao";
 import DirectorRequest from "./DirectorRequest";
 import PublicacaoPost from "./PublicacaoPost";
 import PublicarPost from "./PublicarPost";
@@ -95,7 +96,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
     }
     const novos = chegou.itens.filter((x) => !base.current.etapas.midia.itens.some((y) => y.id === x.id));
     if (!novos.length) return;
-    const juntar = (x: Post): Post => ({ ...x, etapas: { ...x.etapas, midia: { ...x.etapas.midia, itens: [...x.etapas.midia.itens, ...novos.filter((n) => !x.etapas.midia.itens.some((y) => y.id === n.id))] } } });
+    const juntar = (x: Post): Post => ({ ...x, etapas: { ...x.etapas, midia: { ...x.etapas.midia, itens: [...semEdicaoVelha(x.etapas.midia.itens, chegou.itens, id, demandas), ...novos.filter((n) => !x.etapas.midia.itens.some((y) => y.id === n.id))] } } });
     base.current = juntar(base.current); setP(juntar);
   }, [chegou]);
   const cli = clientes.find((c) => c.id === p.clienteId);
@@ -125,6 +126,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       // Vídeo que terminou de subir ou arte aprovada enquanto a pessoa mexia na mídia: não se perde ao salvar.
       const chegaram = (agora?.etapas.midia.itens ?? []).filter((x) => ![...base.current.etapas.midia.itens, ...etapas.midia.itens].some((y) => y.id === x.id));
       if (chegaram.length) etapas.midia = { ...etapas.midia, itens: [...etapas.midia.itens, ...chegaram] };
+      if (agora) etapas.midia = { ...etapas.midia, itens: semEdicaoVelha(etapas.midia.itens, agora.etapas.midia.itens, id, demandas) };
       const capaNova = agora?.etapas.midia.capa, capaAntes = base.current.etapas.midia.capa?.id;
       if (capaNova && capaNova.id !== capaAntes && etapas.midia.capa?.id === capaAntes) etapas.midia = { ...etapas.midia, capa: capaNova, capaId: capaNova.id };
       etapas.midia = semCapaVelha(etapas.midia);

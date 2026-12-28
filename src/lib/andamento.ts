@@ -9,7 +9,7 @@ import { useMacs } from "./especialistas";
 import type { Aprovacao, Demanda } from "./types";
 
 type Linha = Pick<Demanda, "id" | "agente_id" | "cliente_id" | "tipo" | "titulo" | "prioridade" | "status" | "tentativas" | "pego_em" | "entregue_em" | "erro" | "aprovacao_id" | "origem_id" | "criado_em" | "atualizado_em">
-  & { automatico?: boolean | null; pergunta?: string | null; resumo?: string | null; aviso?: string | null; memorias?: unknown[] | null };
+  & { automatico?: boolean | null; pergunta?: string | null; resumo?: string | null; aviso?: string | null; memorias?: unknown[] | null; amostra?: boolean | null; post?: string | null };
 type NaFila = Pick<Demanda, "id" | "agente_id" | "prioridade" | "criado_em" | "status">;
 
 /** andando = gira; parado = esperando algo de fora (Mac, limite, agente pausado); os outros três pedem um clique da pessoa. */
@@ -28,7 +28,7 @@ export interface Andamento {
 const DIRETO = ["estudar_concorrentes", "estruturar_perfil"];
 const HORA = 3600_000, DIA = 24 * HORA;
 const COLUNAS = "id,agente_id,cliente_id,tipo,titulo,prioridade,status,tentativas,pego_em,entregue_em,erro,aprovacao_id,origem_id,criado_em,atualizado_em,"
-  + "automatico:entrada->automatico,pergunta:resultado->>pergunta,resumo:resultado->>resumo,aviso:resultado->>aviso,memorias:resultado->memorias";
+  + "automatico:entrada->automatico,pergunta:resultado->>pergunta,resumo:resultado->>resumo,aviso:resultado->>aviso,memorias:resultado->memorias,amostra:resultado->amostra,post:entrada->>post_id";
 const PESO = { alta: 0, normal: 1, baixa: 2 } as const;
 const idade = (iso: string | null | undefined, agora: number) => (iso ? agora - new Date(iso).getTime() : Infinity);
 
@@ -46,6 +46,8 @@ function situacao(d: Linha, c: Contexto): Situacao {
   if (d.status === "entregue") {
     if (diretor) return { estado: "pronto", passo: 2, texto: [d.resumo, d.aviso].filter(Boolean).join(" ") || "O Diretor respondeu.", link: d.memorias?.length ? aprovacoes(d) : PEDIDOS };
     if (d.aprovacao_id) return { estado: "pronto", passo: 2, texto: "Chegou em Aprovações.", link: aprovacoes(d) };
+    if (d.tipo === "editar_reels" && d.amostra && d.cliente_id) return { estado: "pronto", passo: 2, texto: "A amostra do vídeo está pronta, no material do post.", link: { to: `/clientes/${d.cliente_id}/conteudo?post=${d.post}`, label: "Abrir o post" } };
+    if (d.tipo === "editar_reels") return { estado: "pronto", passo: 2, texto: "O vídeo editado chegou em Aprovações.", link: aprovacoes(d) };
     return { estado: "pronto", passo: 2, texto: "Pronto.", link: d.tipo === "estruturar_perfil" && d.cliente_id ? { to: `/clientes/${d.cliente_id}#perfil`, label: "Ver o perfil" } : d.tipo === "estudar_concorrentes" && d.cliente_id ? { to: `/clientes/${d.cliente_id}#analise`, label: "Ver o estudo" } : PEDIDOS };
   }
   if (d.status === "aguardando_cota") return { estado: "parado", passo: 1, texto: "A assinatura do Claude chegou ao limite. O pedido está guardado e volta sozinho em até 1 hora, com o Mac ligado." };
@@ -54,10 +56,11 @@ function situacao(d: Linha, c: Contexto): Situacao {
   if (c.pausados.has(d.agente_id)) return { estado: "parado", passo: 0, texto: `${quem} está em pausa. O pedido começa quando for religado na Central de agentes.` };
   if (!c.prontos.has(d.agente_id)) return { estado: "parado", passo: 0, texto: `${quem} ainda não está instalado no Mac. O pedido fica guardado.` };
   if (d.erro && d.tentativas > 0) return { estado: "andando", passo: 0, texto: `Não deu certo na tentativa ${d.tentativas}. Vai tentar de novo sozinho.` };
-  // O Diretor lê os pedidos dele antes dos outros agentes, então cada um só espera a própria fila.
-  const antes = c.fila.filter((x) => x.id !== d.id && x.status === "na_fila" && (x.agente_id === DIRETOR) === diretor && !c.pausados.has(x.agente_id) && c.prontos.has(x.agente_id)
+  // O Diretor lê os pedidos dele antes dos outros, e o Editor de vídeo trabalha à parte: cada um só espera a própria fila.
+  const vez = (a: string) => (a === DIRETOR || a === "editor_video" ? a : "");
+  const antes = c.fila.filter((x) => x.id !== d.id && x.status === "na_fila" && vez(x.agente_id) === vez(d.agente_id) && !c.pausados.has(x.agente_id) && c.prontos.has(x.agente_id)
     && (PESO[x.prioridade] - PESO[d.prioridade] || x.criado_em.localeCompare(d.criado_em)) < 0).length;
-  return { estado: "andando", passo: 0, texto: antes ? `Na fila, com ${antes} ${antes === 1 ? "pedido" : "pedidos"} na frente.` : c.fila.some((x) => x.status === "em_producao") ? "Na fila. É o próximo, assim que o trabalho atual terminar." : "Na fila. Começa em até 5 minutos." };
+  return { estado: "andando", passo: 0, texto: antes ? `Na fila, com ${antes} ${antes === 1 ? "pedido" : "pedidos"} na frente.` : c.fila.some((x) => x.status === "em_producao" && vez(x.agente_id) === vez(d.agente_id)) ? "Na fila. É o próximo, assim que o trabalho atual terminar." : "Na fila. Começa em até 5 minutos." };
 }
 
 /** Pedido ao Diretor já repassado: vale o conjunto das partes. */
@@ -92,7 +95,7 @@ export function montarAndamento(linhas: Linha[], c: Contexto): Andamento[] {
     if (s.estado === "pronto" && (ultima > DIA || (grupo.some((x) => x.aprovacao_id) && grupo.every((x) => !x.aprovacao_id || c.decididas.has(x.aprovacao_id))))) continue;
     if (s.estado === "erro" && ultima > 3 * DIA) continue;
     saida.push({ ...s, id: d.id, titulo: d.titulo, clienteId: d.cliente_id, criadoEm: d.criado_em, automatico: !!d.automatico,
-      fim: !grupo.some((x) => x.aprovacao_id) && (s.passo === 2 || grupo.every((x) => DIRETO.includes(x.tipo))) ? "Pronto" : "Em Aprovações" });
+      fim: !grupo.some((x) => x.aprovacao_id || x.tipo === "editar_reels") && (s.passo === 2 || grupo.every((x) => DIRETO.includes(x.tipo))) ? "Pronto" : "Em Aprovações" });
   }
   const ordem: Record<Estado, number> = { pergunta: 0, erro: 1, pronto: 2, andando: 3, parado: 3 };
   return saida.sort((a, b) => ordem[a.estado] - ordem[b.estado] || b.criadoEm.localeCompare(a.criadoEm));

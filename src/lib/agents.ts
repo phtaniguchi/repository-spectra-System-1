@@ -252,6 +252,7 @@ export const ACOES: Record<string, string> = {
   estruturar_perfil: "Montar o perfil do Instagram",
   criar_kit_visual: "Criar kit visual",
   preparar_pedido: "Preparar pedido de edição",
+  editar_reels: "Editar Reels",
   sugerir_otimizacao: "Sugerir otimização de campanha",
   ajustar_verba: "Ajustar verba de anúncio",
   responder_cliente: "Responder cliente",

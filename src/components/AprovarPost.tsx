@@ -11,6 +11,8 @@ import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recu
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
 import { situacaoCapa, videoDoReels } from "@/lib/capa";
+import { entregaDoVideo } from "@/lib/edicao";
+import { AJUSTES, textoDoAjuste } from "@/lib/edicaoOpcoes";
 import { CartoesEtapa, ICONE_ETAPA, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, Seg, errMsg, useToast } from "./ui";
 
@@ -51,6 +53,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const [etapa, setEtapa] = useState<EtapaKey>(() => (cartao ? etapasAbertas(cartao)[0] : "tema") ?? "tema");
   const [modo, setModo] = useState<null | "ajuste" | "recusar">(null);
   const [alvo, setAlvo] = useState<"capa" | "video">("capa");
+  const [marcas, setMarcas] = useState<string[]>([]); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
   const [fb, setFb] = useState(""); const [vira, setVira] = useState(true);
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
   const [ocupado, setBusy] = useState(false);
@@ -93,10 +96,13 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
 
   const daCapa = etapa === "midia" && origem?.tipo === "criar_capa";
   const comCapa = etapa === "midia" && !!c.post.etapas.midia.capa && !!videoDoReels(c.post);
+  const edicao = etapa === "midia" ? entregaDoVideo(c.post, c.postId, demandas) : null;
+  /** O ajuste é do vídeo que saiu da edição automática: abre os atalhos do Editor. */
+  const noEditor = !!edicao && (!comCapa || alvo === "video");
   const capaVindo = etapa === "midia" && !!c.postId && situacaoCapa(c.post, c.postId, [c], demandas).s === "fazendo";
 
   const depois = (r: Pick<Resultado, "postId" | "postAprovado"> | null, sobraram: number) => {
-    setModo(null); setFb("");
+    setModo(null); setFb(""); setMarcas([]); setDe(""); setAte("");
     if (!sobraram) { if (r) setFesta({ aprovado: r.postAprovado, postId: r.postId, clienteId: c.clienteId, titulo: c.post.titulo || "Sem título" }); else if (total > 1) onIr(0); else onClose(); onDecidiu(); }
   };
   const aprovar = async (ks: EtapaKey[]) => {
@@ -108,7 +114,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
   const devolver = async () => {
-    const texto = fb.trim();
+    const texto = modo === "ajuste" && noEditor ? textoDoAjuste(marcas, de, ate, fb) : fb.trim();
     if (!texto) { toast("Explique o motivo: é assim que o agente aprende."); return; }
     setBusy(true);
     try {
@@ -117,9 +123,9 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
       let r: Resultado | null = null, msg: string;
       if (modo === "ajuste") {
         const x = await ajustarEtapa(c, etapa, texto, me?.id, alvo); r = x;
-        msg = x.quem === "equipe" ? comCapa ? "Ajuste anotado. A equipe troca o vídeo no post, e a capa é refeita com o vídeo novo." : "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `O Diretor repassou o ajuste ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
+        msg = x.quem === "editor" ? "Ajuste enviado ao Editor de vídeo. A nova versão volta para cá, e a capa é refeita com ela." : x.quem === "equipe" ? comCapa ? "Ajuste anotado. A equipe troca o vídeo no post, e a capa é refeita com o vídeo novo." : "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `O Diretor repassou o ajuste ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
       } else { await recusar(c, tudo ? null : etapa, texto, me?.id); msg = tudo ? "Post recusado. Ele não entra no calendário." : "Versão recusada. O post fica como estava."; }
-      if (vira) await sb.from("marca_memoria").insert({ cliente_id: c.clienteId, categoria: cat, texto, fonte: "feedback" });
+      if (vira && fb.trim()) await sb.from("marca_memoria").insert({ cliente_id: c.clienteId, categoria: cat, texto: fb.trim(), fonte: "feedback" });
       toast(msg);
       depois(r, sobraram);
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
@@ -142,13 +148,19 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
           <CartoesEtapa valor={etapa} situacao={sit} onChange={mudarEtapa} />
           <section className="decisao" data-s={sit[etapa]}>
           <header><span aria-hidden="true"><IconeEtapa size={20} /></span><div className="grow"><p className="eb">{nomeEtapa(etapa)}</p><h3>{ETAPAS_POST.find((e) => e.k === etapa)!.t}</h3></div>
-            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : resposta?.status === "ajuste" && resposta.etapas?.includes(etapa) ? "Devolvida pelo cliente" : "Enviada pela equipe"}</span>}</header>
+            {espera && <span className="row small muted" style={{ gap: 6 }}>{ag ? <><Avatar name={ag.nome} color={ag.cor} size={24} square />{ag.nome} · {fmtDateTime(origem!.criado_em)}</> : origem ? <>{nomeAgente(origem.agente_id)} · {fmtDateTime(origem.criado_em)}</> : resposta?.status === "ajuste" && resposta.etapas?.includes(etapa) ? "Devolvida pelo cliente" : edicao ? "Editor de vídeo" : "Enviada pela equipe"}</span>}</header>
           <div className="decisao-corpo">
           {origem && novaVersao && <span className="small muted">{daCapa ? "A capa deste vídeo ficou pronta. Ao aprovar, o vídeo e a capa ficam aprovados juntos." : "Versão nova. O post só muda se você aprovar."}</span>}
           {capaVindo && <div className="faixa warn"><Hourglass size={14} aria-hidden="true" /><span>A capa deste Reels ainda está sendo feita. Se esperar, você aprova o vídeo e a capa de uma vez.</span></div>}
           <Conteudo c={c} k={etapa} />
           {!!origem?.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
             {origem.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}
+          {edicao && <>
+            {edicao.resumo && <span className="small muted">Recado do Editor de vídeo: {edicao.resumo}</span>}
+            {edicao.fora && <span className="small muted">O que ficou de fora: {edicao.fora}</span>}
+            {!!edicao.avisos?.length && <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{edicao.avisos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+            {!!edicao.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
+              {edicao.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}</>}
           {origem?.resumo && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
           </div>
@@ -159,8 +171,11 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
           </footer>}
           {espera && modo && <div className="ap-pe ap-motivo">
             {modo === "ajuste" && comCapa && <div className="field">O que precisa mudar?<Seg label="O que precisa mudar" value={alvo} onChange={setAlvo} options={[{ k: "capa", n: "A capa" }, { k: "video", n: "O vídeo" }]} /></div>}
+            {modo === "ajuste" && noEditor && <>
+              <div className="row" style={{ gap: 6 }} role="group" aria-label="Ajustes no vídeo">{AJUSTES.map((x) => <button key={x} type="button" className={`chip ${marcas.includes(x) ? "on" : ""}`} aria-pressed={marcas.includes(x)} onClick={() => setMarcas((m) => (m.includes(x) ? m.filter((y) => y !== x) : [...m, x]))}>{x}</button>)}</div>
+              <div className="row"><Field label="Do segundo" style={{ width: 120 }}><input className="in" value={de} maxLength={8} onChange={(e) => setDe(e.target.value)} placeholder="0:12" /></Field><Field label="até" style={{ width: 120 }}><input className="in" value={ate} maxLength={8} onChange={(e) => setAte(e.target.value)} placeholder="0:15" /></Field></div></>}
             <Field label={modo === "ajuste" ? `O que precisa mudar em ${nomeEtapa(etapa)}, e por quê?` : "Por que recusar?"} hint="Explicar o porquê ensina o agente para as próximas vezes.">
-              <textarea className="ta" autoFocus value={fb} onChange={(e) => setFb(e.target.value)} placeholder="Ex.: não prometer resultado em números; o público é dono de empresa, não gerente." /></Field>
+              <textarea className="ta" autoFocus value={fb} onChange={(e) => setFb(e.target.value)} placeholder={modo === "ajuste" && noEditor ? "Ex.: põe a legenda mais para cima" : "Ex.: não prometer resultado em números; o público é dono de empresa, não gerente."} /></Field>
             <label className="row small"><input type="checkbox" checked={vira} onChange={(e) => setVira(e.target.checked)} />Transformar em regra do cérebro da marca
               <select className="sel" style={{ width: 160, minHeight: 34 }} value={cat} onChange={(e) => setCat(e.target.value as Memoria["categoria"])} aria-label="Categoria da regra">{CATS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <div className="row"><button className="btn" onClick={() => setModo(null)}>Cancelar</button><button className="btn primary" disabled={busy} onClick={devolver}>{modo === "ajuste" ? "Enviar ajuste" : "Recusar"}</button></div>
