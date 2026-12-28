@@ -10,7 +10,6 @@ set -euo pipefail
 ORIGEM="$(cd "$(dirname "$0")" && pwd)"
 DESTINO="$HOME/Spectra"
 ROTULO="com.spectra.especialistas"
-PLIST="$HOME/Library/LaunchAgents/$ROTULO.plist"
 NODE="$(command -v node || true)"
 [ -n "$NODE" ] || { echo "Node não encontrado. Instale o Node 18+ e rode de novo."; exit 1; }
 
@@ -72,20 +71,23 @@ for pasta in "$ORIGEM"/agentes/*/; do
 done
 [ -f "$DESTINO/.avisos-instalacao" ] && AVISOS=1
 
-cp "$ORIGEM/verificador/verificar.mjs" "$DESTINO/verificador/verificar.mjs"
+cp "$ORIGEM/verificador/verificar.mjs" "$ORIGEM/verificador/editar.mjs" "$ORIGEM/verificador/pecas-edicao.mjs" "$ORIGEM/verificador/cenas-edicao.mjs" "$ORIGEM/verificador/desenhos-edicao.mjs" "$ORIGEM/verificador/repeticoes-edicao.mjs" "$ORIGEM/verificador/opcoes-edicao.json" "$DESTINO/verificador/"
 
-cat > "$PLIST" <<PL
+# ligar <rótulo> [opção]: uma rodada por minuto. A edição de vídeo tem a sua, para não segurar os outros agentes.
+ligar() {
+  local rotulo="$1" opcao="${2:-}" tipo="${3:-Background}" plist="$HOME/Library/LaunchAgents/$1.plist"
+  cat > "$plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>$ROTULO</string>
+  <key>Label</key><string>$rotulo</string>
   <key>ProgramArguments</key>
-  <array><string>$NODE</string><string>$DESTINO/verificador/verificar.mjs</string></array>
+  <array><string>$NODE</string><string>$DESTINO/verificador/verificar.mjs</string>${opcao:+<string>$opcao</string>}</array>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
-  <key>ProcessType</key><string>Background</string>
-  <key>LowPriorityIO</key><true/>
+  <key>ProcessType</key><string>$tipo</string>
+  <key>LowPriorityIO</key><$([ "$tipo" = Background ] && echo true || echo false)/>
   <key>EnvironmentVariables</key>
   <dict><key>PATH</key><string>$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string></dict>
   <key>StandardOutPath</key><string>$DESTINO/logs/launchd.log</string>
@@ -93,9 +95,11 @@ cat > "$PLIST" <<PL
 </dict>
 </plist>
 PL
-
-launchctl bootout "gui/$(id -u)/$ROTULO" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+  launchctl bootout "gui/$(id -u)/$rotulo" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+}
+ligar "$ROTULO"
+ligar "$ROTULO.editor" --editor Standard   # como tarefa de fundo, o Mac só daria os núcleos lentos ao vídeo
 echo "Especialistas instalados em $DESTINO. O verificador roda agora e depois a cada minuto."
 echo "Registro: $DESTINO/logs/verificador.log"
 if ! ls "$HOME"/Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell >/dev/null 2>&1 \

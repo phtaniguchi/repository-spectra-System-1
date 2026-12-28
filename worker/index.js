@@ -24,6 +24,19 @@ async function podeEditar(request, env) {
   return 200;
 }
 
+/** O Mac da Spectra envia o vídeo que editou com um código de uso curto, preso a um pedido em produção (quem confere é o banco). */
+async function codigoDoMac(request, env) {
+  const m = /^Envio ([0-9a-f]{64})$/.exec(request.headers.get("Authorization") ?? "");
+  if (!m) return 401;
+  if ((liberados.get(m[0]) ?? 0) > Date.now()) return 200;
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/envio_de_video_ok`, { method: "POST",
+    headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: m[1] }) });
+  if (!r.ok) return 503;
+  if ((await r.json()) !== true) return 403;
+  liberados.set(m[0], Date.now() + 60_000);
+  return 200;
+}
+
 async function ver(request, env, id, url) {
   const o = request.method === "HEAD" ? await env.VIDEOS.head(id) : await env.VIDEOS.get(id, { range: request.headers, onlyIf: request.headers });
   if (!o) return erro("vídeo não encontrado", 404);
@@ -48,7 +61,10 @@ async function atender(request, env) {
   if (id && !ID.test(id)) return erro("vídeo não encontrado", 404);
   if (id && !acao && (m === "GET" || m === "HEAD")) return ver(request, env, id, url);
 
-  const st = await podeEditar(request, env);
+  // O código do Mac só serve para enviar: não lista nem apaga vídeos.
+  const doMac = /^Envio /.test(request.headers.get("Authorization") ?? "");
+  if (doMac && !((!id && m === "POST") || (id && acao))) return erro("você não tem permissão para mexer em arquivos", 403);
+  const st = doMac ? await codigoDoMac(request, env) : await podeEditar(request, env);
   if (st !== 200) return erro(st === 401 ? "entre de novo na plataforma" : st === 503 ? "não deu para conferir seu acesso agora" : "você não tem permissão para mexer em arquivos", st);
 
   if (!id && m === "GET") { // espaço usado
@@ -61,6 +77,7 @@ async function atender(request, env) {
     const ext = String(nome).split(".").pop().toLowerCase();
     if (!TIPOS[ext] && !/^video\/[\w.+-]+$/.test(tipo)) return erro("envie um arquivo de vídeo", 415);
     if (!(Number.isSafeInteger(tamanho) && tamanho > 0)) return erro("o arquivo está vazio", 400);
+    if (doMac && tamanho > 300 * 1024 ** 2) return erro("o vídeo passa de 300 MB, o limite do Reels", 413);
     if (tamanho > MAX) return erro("o vídeo passa de 10 GB, o limite por arquivo", 413);
     const novo = `${[...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("")}.${TIPOS[ext] ? ext : "mp4"}`;
     const u = await env.VIDEOS.createMultipartUpload(novo, { httpMetadata: { contentType: TIPOS[ext] ?? tipo }, customMetadata: { nome: encodeURIComponent(String(nome).slice(0, 200)) } });

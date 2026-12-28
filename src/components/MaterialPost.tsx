@@ -11,6 +11,7 @@ import { pastaDoPost, prontoAprovado } from "@/lib/material";
 import type { Arquivo, Doc, Post } from "@/lib/types";
 import { ehArquivoDeVideo, enviarVideo } from "@/lib/videos";
 import ConfirmarMaterial from "./ConfirmarMaterial";
+import EdicaoReels from "./EdicaoReels";
 import PastaMac from "./PastaMac";
 import VideosBrutos from "./VideosBrutos";
 import { errMsg, useToast } from "./ui";
@@ -62,7 +63,7 @@ export default function MaterialPost({ postId, post, arquivos, garantirSalvo, on
       {!video && postId && <ConfirmarMaterial post={post} postId={postId} arquivos={arquivos} />}
       {video && <><VideosBrutos clienteId={post.clienteId} postId={postId} arquivos={arquivos} garantirSalvo={garantirSalvo} />
         {postId && !!pastas[postId]?.videos && <PastaMac g={pastas[postId]} ligado={ligado} />}
-        <span className="small muted">A edição automática destes vídeos ainda está em construção. Por enquanto, o vídeo editado entra acima, na mídia.</span></>}
+        {postId && post.canal !== "Stories" && <EdicaoReels post={post} postId={postId} arquivos={arquivos} />}</>}
     </section>
   );
 }

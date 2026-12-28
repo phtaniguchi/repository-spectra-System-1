@@ -11,5 +11,19 @@ description: Como escrever o roteiro cena por cena de um Reels da Spectra (15 a 
 - **Duração:** diga a estimativa total. Padrão: até 30 s.
 - **Direção:** em `direcao`, oriente gravação (vertical, luz, enquadramento, quem fala), ritmo de corte e trilha.
   Prefira coisas que o cliente consegue gravar com o celular.
+- **Tamanho da legenda na tela:** você decide, uma por vídeo. Termine a `direcao` com uma linha própria, exatamente assim:
+  `Legenda na tela: grande` ou `Legenda na tela: pequena`. O Editor segue essa linha.
+  - **Grande** (maiúsculas, com contorno): dica rápida, lista, oferta, novidade, humor, gancho forte. O vídeo precisa funcionar sem som.
+  - **Pequena** (discreta, com fundo suave): depoimento, história pessoal, assunto delicado ou de saúde em tom sóbrio, e cena em que o que
+    aparece importa mais que a fala (procedimento, produto de perto, tela gravada).
+  - Na dúvida, grande. As frases mais fortes já aparecem escritas em destaque no alto, nos dois casos.
+- **Tipo de edição:** sugira um por vídeo, conforme o assunto, noutra linha própria no fim da `direcao`: `Edição sugerida: <nome>`. A equipe vê a
+  sugestão marcada e pode trocar. Varie: vídeo diferente pede edição diferente. Use o nome exato de um destes:
+  - `Reels de conteúdo` (ensina ou conta algo) · `Reels dinâmico` (dica rápida, lista, energia) · `Anúncio` (oferta com chamada) ·
+    `Vídeo de vendas curto` (problema, prova e oferta, até 3 min) · `Aula curta` (passo a passo) · `Frases fortes na tela` (opinião, reflexão) ·
+    `Explicação animada` (como algo funciona por dentro) · `Resposta a uma pergunta` (dúvida comum do público).
+  - Só com fotos ou prints no material, e diga na direção quais: `Prova ocupando a tela` · `Produto com fotos`.
+- **Estilo do vídeo:** se um destes combinar, noutra linha própria: `Estilo sugerido: <nome>`. `Com animações` (o que se fala vira desenho; serve para quase tudo) ·
+  `Tela dividida` (a fala pede imagem em vários pontos) · `Limpa` (depoimento ou assunto delicado, só a pessoa) · `Tela verde` (só com fotos no material, que vão no fundo).
 - Escreva a fala do jeito que se fala, não do jeito que se escreve. Leia em voz alta mentalmente.
 - Nunca coloque na boca do cliente uma promessa de resultado ou um número que ele não deu.

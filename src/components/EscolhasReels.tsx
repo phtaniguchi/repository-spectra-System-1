@@ -1,0 +1,130 @@
+// "Como você quer este vídeo?": a equipe escolhe a edição de cada Reels antes de mandar para o Editor de vídeo.
+import { Fragment, useRef, useState } from "react";
+import { Clapperboard, Upload } from "lucide-react";
+import { MAX_MB, passaDoLimite } from "@/lib/anexos";
+import { saveDoc, uploadFile } from "@/lib/db";
+import { edicoesDoPost, type EntregaEdicao } from "@/lib/edicao";
+import { cabe, ESTILOS, estiloDe, faltaNaEscolha, GANCHO, GRUPOS, LEGENDA, limpar, modeloDe, MODELOS, nomes, trocarModelo, valor, type Escolhas, type ItemEdicao } from "@/lib/edicaoOpcoes";
+import { fmtDay } from "@/lib/format";
+import type { Arquivo, Demanda, Doc, Post } from "@/lib/types";
+import { Field, Modal, errMsg, useToast } from "./ui";
+
+/** Desenho de cada modelo: a pessoa, a imagem e o texto, no lugar em que aparecem. */
+function Mini({ id }: { id: string }) {
+  const pessoa = <span className="mv-p"><i /><u /></span>, x = (t: string, s: React.CSSProperties) => <span className="mv-x" style={s}>{t}</span>, c = (t: string, s: React.CSSProperties) => <span className="mv-c" style={s}>{t}</span>, img = (s: React.CSSProperties) => <span className="mv-i" style={s} />;
+  const d: Record<string, React.ReactNode> = {
+    ia: <>{pessoa}{x("legenda", { bottom: "12%" })}</>, conteudo: <>{pessoa}{x("GANCHO", { top: "8%" })}</>,
+    dinamico: <><span style={{ position: "absolute", inset: 0, transform: "scale(1.35)" }}>{pessoa}</span>{x("FORTE!", { top: "8%" })}</>,
+    anuncio: <>{pessoa}{x("GANCHO", { top: "6%" })}{c("Saiba mais", { bottom: "8%", left: "18%", right: "18%" })}</>, vendas: <>{pessoa}{c("1 2 3", { top: "8%", left: "10%" })}</>,
+    aula: <>{pessoa}{c("1. Etapa", { top: "8%", left: "10%" })}</>,
+    prova: <>{img({ inset: 0 })}<span style={{ position: "absolute", right: "5%", bottom: "5%", width: "34%", height: "44%", borderRadius: 8, overflow: "hidden", background: "#2b2540" }}><span style={{ position: "absolute", inset: 0, transform: "scale(.6)", transformOrigin: "50% 100%" }}>{pessoa}</span></span></>,
+    frases: <>{pessoa}{x("NADA DISSO", { top: "6%", fontSize: 18 })}</>,
+    explicacao: <>{c("causa", { left: "8%", top: "20%" })}{x("→", { top: "40%" })}{c("efeito", { right: "8%", top: "58%" })}</>, pergunta: <>{pessoa}{c("Dói muito?", { top: "7%", left: "10%", right: "10%" })}</>,
+    produto: img({ inset: "14% 16%", borderRadius: 10 }), aprovado: <>{pessoa}{c("✓ aprovado", { top: "8%", left: "10%" })}</>, referencia: <>{pessoa}{c("▶ referência", { top: "8%", left: "10%" })}</>,
+  };
+  return <span className="mv" aria-hidden="true">{d[id] ?? pessoa}</span>;
+}
+
+/** Demonstração de cada estilo: um vídeo fictício, desenhado, que fica passando no cartão. */
+function Demo({ id }: { id: string }) {
+  const pessoa = <span className="dm-p"><i className="dm-cab"><b /><b /><u /></i><i className="dm-corpo" /></span>;
+  const cenas = <><span className="dm-cena a"><i>☀️</i></span><span className="dm-cena b"><i>🏠</i></span></>;
+  return <span className={`dm dm-${id}`} aria-hidden="true">
+    {id === "verde" && <span className="dm-img">{cenas}</span>}
+    {id === "dividida" && <span className="dm-img">{cenas}</span>}
+    <span className="dm-q">{pessoa}</span>
+    {id === "animacoes" && <><span className="dm-pop a">🔥</span><span className="dm-pop b">💧</span><span className="dm-pop c">🌈</span></>}
+    <span className="dm-leg"><b>TINHA O FOGO</b><b>E A ÁGUA</b><b>VIROU LUZ</b></span></span>;
+}
+
+/** Como o texto fica na tela em cada legenda e gancho. */
+const Letra = ({ tipo, id }: { tipo: "legenda" | "gancho"; id: string }) => (
+  <span className="mv-l" aria-hidden="true">{id === "sem" ? <s>sem texto</s> : id === "redator" ? <em>do roteiro</em>
+    : tipo === "legenda" ? <span className={`ml-${id}`}>{id === "gigante" ? "LUZ" : id === "pequena" || id === "papelaria" ? <>virou luz</> : <>VIROU <i>LUZ</i></>}</span>
+    : <span className={`mg-${id}`}>{id === "tarjas" ? <><b>Você sabia</b><b>disso?</b></> : id === "grande" ? "VOCÊ SABIA?" : <>Você sabia <i>disso?</i></>}</span>}</span>);
+const Novo = ({ pronta }: { pronta: boolean }) => (pronta ? null : <span className="mv-novo" title="Ainda não rodou num vídeo inteiro">novo</span>);
+
+const Passo = ({ n, nome }: { n: number; nome: string }) => <h3 className="mv-passo"><span aria-hidden="true">{n}</span>{nome}</h3>;
+
+export default function EscolhasReels({ post, postId, inicial, sugerido, arquivos, demandas, onClose, onPedir }: {
+  post: Post; postId: string; inicial: Escolhas; /** O que o Redator indicou na direção. */ sugerido: { modelo?: string; estilo?: string };
+  arquivos: Doc<Arquivo>[]; demandas: Demanda[]; onClose: () => void; onPedir: (e: Escolhas) => Promise<boolean>;
+}) {
+  const toast = useToast();
+  const [e, setE] = useState<Escolhas>(inicial);
+  const [busy, setBusy] = useState<null | "pedir" | "imagens" | "referencia" | "musica_arquivo">(null);
+  const [nomeArq, setNomeArq] = useState<Record<string, string>>({});
+  const topo = useRef<HTMLDivElement>(null);
+  const [enviadas, setEnviadas] = useState<string[]>([]);
+  const m = modeloDe(e.modelo), est = estiloDe(e), imagens = new Set([...arquivos.filter((a) => a.postId === postId && a.assetId && /^image\//.test(a.tipo ?? "")).map((a) => a.id), ...enviadas]).size;
+  const falta = faltaNaEscolha(e, imagens), por = (k: string, v: unknown) => setE((x) => ({ ...x, [k]: v }));
+  const aprovados = m.aprovado ? demandas.filter((d) => d.tipo === "editar_reels" && d.status === "entregue" && !(d.resultado as EntregaEdicao | null)?.amostra && !edicoesDoPost(postId, demandas).includes(d)) : [];
+  const marcar = (i: ItemEdicao, id: string) => {
+    if (!i.varios) return por(i.id, id);
+    const v = valor(e, i) as string[]; por(i.id, v.includes(id) ? v.filter((x) => x !== id) : [...v, id]);
+  };
+  const mandar = async (campo: "referencia" | "musica_arquivo", f?: File) => {
+    if (!f) return;
+    const motivo = passaDoLimite(f); if (motivo) { toast(motivo); return; }
+    setBusy(campo);
+    try {
+      const u = await uploadFile(f), tipo = u.tipo || (campo === "referencia" ? "video/mp4" : "audio/mpeg");
+      const a = await saveDoc<Arquivo>("arquivos", { clienteId: post.clienteId, nome: u.nome, tipo, tamanho: u.tamanho, pasta: "A usar", assetId: u.id, em: new Date().toISOString() });
+      por(campo, a); setNomeArq((x) => ({ ...x, [campo]: u.nome }));
+    } catch (er) { toast(errMsg(er)); } finally { setBusy(null); }
+  };
+  const mandarImagens = async (fs: File[]) => {
+    setBusy("imagens");
+    try {
+      for (const f of fs) {
+        const motivo = passaDoLimite(f); if (motivo) { toast(motivo); continue; }
+        const u = await uploadFile(f), a = await saveDoc<Arquivo>("arquivos", { clienteId: post.clienteId, postId, nome: u.nome, tipo: u.tipo, tamanho: u.tamanho, pasta: "A usar", assetId: u.id, em: new Date().toISOString() });
+        setEnviadas((x) => [...x, a]);
+      }
+    } catch (er) { toast(errMsg(er)); } finally { setBusy(null); }
+  };
+  const imagensDoPost = (
+    <div className="row"><label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{busy === "imagens" ? "Enviando…" : "Enviar imagens"}
+      <input type="file" hidden multiple accept="image/*" disabled={!!busy} onChange={(ev) => { const fs = [...(ev.target.files ?? [])]; ev.target.value = ""; mandarImagens(fs); }} /></label>
+      <span className="small muted">{imagens ? `${imagens} ${imagens === 1 ? "imagem" : "imagens"} neste post.` : est.imagens || m.imagens ? "Nenhuma imagem neste post ainda." : "Sem imagem, a IA desenha uma ilustração do que você fala."}</span></div>);
+  const Arq = ({ campo, rotulo, aceita }: { campo: "referencia" | "musica_arquivo"; rotulo: string; aceita: string }) => (
+    <div className="row"><label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{busy === campo ? "Enviando…" : e[campo] ? "Trocar arquivo" : rotulo}
+      <input type="file" hidden accept={aceita} disabled={!!busy} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; mandar(campo, f); }} /></label>
+      <span className="small muted">{e[campo] ? nomeArq[campo] ?? arquivos.find((a) => a.id === e[campo])?.nome ?? "Arquivo escolhido" : `Até ${campo === "referencia" ? MAX_MB : 25} MB.`}</span></div>);
+  const chips = (i: ItemEdicao) => (
+    <div className="row" style={{ gap: 6 }} role="group" aria-label={i.nome}>{i.opcoes.filter((o) => !i.varios || cabe(e, o.id)).map((o) => { const v = valor(e, i), on = Array.isArray(v) ? v.includes(o.id) : v === o.id; return <button key={o.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => marcar(i, o.id)}>{o.nome}<Novo pronta={o.pronta} /></button>; })}</div>);
+  const pedir = async () => { setBusy("pedir"); if (!await onPedir(limpar(e))) setBusy(null); };
+  const resumo = GRUPOS.flatMap((g) => g.itens).filter((i) => e[i.id] !== undefined && !(i.varios && est.so)).map((i) => `${i.varios ? "Na tela" : i.nome}: ${nomes(e, i).join(", ").toLowerCase() || "nada"}`);
+
+  return (
+    <Modal size="mid" title="Como você quer este vídeo?" sub={post.titulo} onClose={onClose}
+      footer={<><span className="small grow" role="status" style={falta ? { color: "var(--danger)" } : undefined}>{falta ?? [est.nome, `Legenda: ${nomes(e, LEGENDA)[0].toLowerCase()}`, `Gancho: ${nomes(e, GANCHO)[0].toLowerCase()}`, m.nome, ...resumo].join(" · ")}</span>
+        <button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="button" className="btn primary" disabled={!!busy || !!falta} onClick={pedir}><Clapperboard size={15} />{busy === "pedir" ? "Enviando…" : "Editar vídeo"}</button></>}>
+      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-4" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
+        <button key={x.id} type="button" className="mv-b" aria-pressed={est.id === x.id} onClick={() => por("estilo", x.id)}>
+          <Demo id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
+      {(est.imagens || est.id === "dividida") && imagensDoPost}
+      {([[2, LEGENDA], [3, GANCHO]] as const).map(([n, i]) => <Fragment key={i.id}><Passo n={n} nome={n === 2 ? "Legenda" : "Gancho"} />
+        {n === 3 && m.id === "pergunta" ? <span className="small muted">Neste tipo de vídeo, a abertura é o cartão com a pergunta.</span>
+          : <div className="mv-grade" role="group" aria-label={i.nome}>{i.opcoes.map((o) => <button key={o.id} type="button" className="mv-b" aria-pressed={valor(e, i) === o.id} onClick={() => marcar(i, o.id)}>
+            <Letra tipo={n === 2 ? "legenda" : "gancho"} id={o.id} /><b>{o.nome}<Novo pronta={o.pronta} /></b><span className="small muted">{o.desc}</span></button>)}</div>}</Fragment>)}
+      <Passo n={4} nome="Tipo de vídeo" /><div className="mv-grade" role="group" aria-label="Tipo de vídeo">{MODELOS.map((x) => (
+        <button key={x.id} type="button" className="mv-b" aria-pressed={e.modelo === x.id} onClick={() => setE(trocarModelo(e, x.id))}>
+          <Mini id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.modelo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
+      {m.imagens && !est.imagens && imagensDoPost}
+      {m.aprovado ? <Field label="Qual vídeo serve de modelo?" hint={aprovados.length ? undefined : "Ainda não há outro vídeo editado aqui para este cliente."}>
+          <select className="sel" value={e.aprovado ?? ""} onChange={(ev) => por("aprovado", ev.target.value)}><option value="">Escolha</option>
+            {aprovados.map((d) => <option key={d.id} value={d.id}>{((d.entrada.post as { titulo?: string } | undefined)?.titulo ?? d.titulo)} ({fmtDay(d.criado_em.slice(0, 10))})</option>)}</select></Field>
+        : m.referencia ? <div className="field">Vídeo de referência<Arq campo="referencia" rotulo="Enviar o vídeo" aceita="video/*" /><span className="hint">Precisa ser o arquivo do vídeo. Só o link não basta.</span></div>
+        : m.pergunta && <Field label={m.pergunta}><input className="in" value={e.detalhe ?? ""} maxLength={600} onChange={(ev) => por("detalhe", ev.target.value)} /></Field>}
+      <Passo n={5} nome="Mais opções" />
+      <Field label="Algo mais, do seu jeito"><textarea className="ta" rows={2} maxLength={2000} value={e.livre ?? ""} onChange={(ev) => por("livre", ev.target.value)} placeholder="Ex.: quando eu falar do consultório, mostra a foto da recepção" /></Field>
+      <div className="col" style={{ gap: 8 }}>{GRUPOS.map((g) => (
+        <details key={g.nome} className="mv-d"><summary><b>{g.nome}</b><span className="small muted">{g.itens.map((i) => nomes(e, i).join(", ") || "nada").join(" · ")}</span></summary>
+          {g.itens.map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
+            {chips(i)}
+            {i.id === "musica" && e.musica === "arquivo" && <><Arq campo="musica_arquivo" rotulo="Enviar a música" aceita="audio/*,.mp3,.m4a,.wav" /><span className="small muted">Use só música que o cliente pode usar em anúncio e nas redes.</span></>}</div>)}
+        </details>))}</div>
+    </Modal>
+  );
+}

@@ -44,6 +44,11 @@ suas instruções (`CLAUDE.md`), habilidades (`.claude/skills/`) e aprendizados 
 - Desligar: `bash especialistas/desinstalar.sh` (mantém aprendizados e a chave).
 - Atualizar instruções/habilidades depois de mudar este repositório: rode `instalar.sh` de novo
   (não apaga `aprendizados.md` nem `propostas-de-habilidade.md` do Mac).
+- A **edição de Reels** (`verificador/editar.mjs`) tem uma rodada própria (`verificar.mjs --editor`, tarefa `com.spectra.especialistas.editor`), para um vídeo
+  em edição não segurar os outros agentes. Usa o editor de vídeo instalado em `~/.claude/skills/editor-video`, que **não** faz parte deste repositório
+  (a licença não permite copiar). Trabalha em `~/Spectra/edicoes`, que se limpa sozinha. Teste sem a plataforma: `node editar.mjs <pasta> <video> [--opcoes escolhas.json] [--imagens a.jpg,b.png]`.
+  As escolhas de cada vídeo ("Como você quer este vídeo?") ficam em `verificador/opcoes-edicao.json`, lista única do site e do Mac. Só aparece na tela
+  o que tem `"pronta": true`, e só se marca isso depois de testar com vídeo.
 - O verificador só roda com o Mac ligado, acordado e com o Pedro logado. Mac dormindo = "desligado" no portal;
   os pedidos esperam na fila.
 - Trocar a chave: gere outra no portal, guarde com `guardar-chave.sh` (substitui a anterior) e desative a antiga no portal.

@@ -1,0 +1,74 @@
+{
+  "sobre": "Escolhas de edição de cada Reels. Lista única: a tela (src/lib/edicao.ts) e o Mac (editar.mjs) leem daqui. 'pronta' só depois de testada num vídeo inteiro; antes disso a tela mostra o selo 'novo'.",
+  "estilos": [
+    { "id": "limpa", "nome": "Limpa", "desc": "Só você falando, em tela cheia.", "pronta": true, "muda": { "pessoa": "cheia" }, "so": ["final"],
+      "orientacao": "Estilo Limpa: só a pessoa falando em tela cheia, com a legenda e o gancho. Nenhuma ilustração, imagem ou outra peça." },
+    { "id": "dividida", "nome": "Tela dividida", "desc": "Imagem em cima e você embaixo.", "pronta": true, "muda": { "pessoa": "dividida" }, "soma": ["ilustracoes", "imagens"],
+      "orientacao": "Estilo Tela dividida: nos trechos que pedem imagem, ela fica em cima e a pessoa embaixo, de 2,5 a 8 segundos cada. Use primeiro as imagens do post que combinam com a fala; onde não houver, uma ilustração, sempre com \"onde\":\"pessoa\". Entre uma e outra a pessoa volta à tela cheia. Começo e fim são da pessoa." },
+    { "id": "verde", "nome": "Tela verde", "desc": "Você recortado, com as imagens no fundo.", "pronta": true, "imagens": true, "muda": { "pessoa": "recortada" }, "soma": ["imagens"], "tira": ["ilustracoes", "animada"],
+      "orientacao": "Estilo Tela verde: a pessoa fica recortada na frente das imagens do post. Troque a imagem quando o assunto muda. Pelo menos metade do vídeo é com fundo trocado, somando no máximo 40 segundos." },
+    { "id": "animacoes", "nome": "Com animações", "desc": "O que você fala vira desenho na hora.", "pronta": true, "muda": {} }
+  ],
+  "modelos": [
+    { "id": "ia", "nome": "A IA decide", "desc": "Escolhe tudo pelo roteiro.", "pronta": true, "muda": {} },
+    { "id": "conteudo", "nome": "Reels de conteúdo", "desc": "Ensina ou conta algo, sem venda no fim.", "pronta": true, "muda": {},
+      "orientacao": "Vídeo de conteúdo: gancho escrito no começo, uma ideia por vez, a pessoa e as ilustrações do que ela fala. Nenhum pedido de compra no final." },
+    { "id": "dinamico", "nome": "Reels dinâmico", "desc": "Troca de zoom a cada frase e texto forte.", "pronta": true, "muda": { "ritmo": "rapido", "som": "cada" },
+      "orientacao": "Vídeo dinâmico: a energia vem da imagem, não do texto. Zoom a cada frase e uma ilustração animada nova a cada 4 ou 5 segundos. Texto grande só no gancho e em mais uma frase." },
+    { "id": "anuncio", "nome": "Anúncio", "desc": "Gancho escrito, prova e chamada no final.", "pronta": true, "muda": { "duracao": "45", "elementos": ["ilustracoes", "frases", "imagens", "final"] },
+      "orientacao": "Anúncio: gancho escrito nos 3 primeiros segundos, o problema e o que resolve mostrados em ilustração, e o cartão final com a chamada. Só promete o que foi dito." },
+    { "id": "vendas", "nome": "Vídeo de vendas curto", "desc": "Até 3 minutos: problema, prova e oferta.", "pronta": true, "muda": { "legenda": "pequena", "elementos": ["ilustracoes", "frases", "numero", "imagens", "final"] },
+      "orientacao": "Vídeo de vendas: a pessoa conduz. Ilustração nas viradas (problema, virada, prova, oferta), número só o que foi dito e a chamada final." },
+    { "id": "aula", "nome": "Aula curta", "desc": "Abertura forte e o resto limpo.", "pronta": false, "muda": { "legenda": "pequena", "ritmo": "calmo", "elementos": ["ilustracoes", "frases", "notas"] },
+      "orientacao": "Aula: abertura forte com o que a pessoa vai aprender e depois limpo. O que é difícil de imaginar vira ilustração; etapas enumeradas viram lista." },
+    { "id": "prova", "nome": "Prova ocupando a tela", "desc": "Print ou produto grande e a pessoa num quadro.", "pronta": true, "muda": { "pessoa": "quadro", "elementos": ["frases", "imagens"] }, "imagens": true, "pergunta": "O que mostrar, e quando?",
+      "orientacao": "Prova na tela: a imagem aparece grande no momento em que a fala cita o que ela mostra. Começo e fim são da pessoa." },
+    { "id": "frases", "nome": "Frases fortes na tela", "desc": "As frases principais escritas em letra grande.", "pronta": true, "muda": { "elementos": ["frases", "ilustracoes"], "legenda": "pequena" },
+      "orientacao": "Frases fortes: de 2 a 4 frases que carregam a ideia, em letra grande, bem espaçadas. Entre elas, ilustrações animadas do que é falado. Nunca uma frase grande atrás da outra." },
+    { "id": "explicacao", "nome": "Explicação animada", "desc": "Um trecho vira desenho, com a voz por baixo.", "pronta": true, "muda": { "elementos": ["ilustracoes", "frases", "animada"] }, "pergunta": "Qual parte explicar com animação?",
+      "orientacao": "Explicação animada: o trecho que explica como algo funciona vira um esquema em tela cheia (peça esquema), de 5 a 15 segundos, só com as partes ditas. Antes e depois, a pessoa." },
+    { "id": "pergunta", "nome": "Resposta a uma pergunta", "desc": "A pergunta num cartão e a resposta em seguida.", "pronta": true, "muda": {}, "pergunta": "Qual é a pergunta?",
+      "orientacao": "Resposta a uma pergunta: a primeira peça é sempre a peça pergunta, em 0, por 3 a 4,5 segundos. Não ponha gancho escrito junto. Depois a resposta, em destaque quando for dita." },
+    { "id": "produto", "nome": "Produto com fotos", "desc": "Fotos reais, com aproximação nos detalhes.", "pronta": false, "muda": { "pessoa": "cheia", "elementos": ["frases", "imagens"] }, "imagens": true, "pergunta": "Qual detalhe destacar?",
+      "orientacao": "Produto: as fotos ocupam a tela inteira enquanto a voz conta. Mostre cada foto e aproxime no detalhe citado (campo detalhe). A pessoa abre e fecha o vídeo." },
+    { "id": "aprovado", "nome": "Igual a um vídeo aprovado", "desc": "Repete o estilo de outro Reels do cliente.", "pronta": false, "muda": {}, "aprovado": true,
+      "orientacao": "Mesmo estilo de um vídeo aprovado: siga a quantidade, os tipos e o ritmo das peças do modelo, com o texto deste vídeo. Nunca copie os textos do modelo." },
+    { "id": "referencia", "nome": "No estilo de uma referência", "desc": "Aproveita ritmo, legenda e cores, não o conteúdo.", "pronta": false, "muda": {}, "referencia": true,
+      "orientacao": "Estilo de uma referência: siga o ritmo e a quantidade de texto medidos nela. Nunca copie frase, marca, personagem ou imagem da referência." }
+  ],
+  "grupos": [
+    { "nome": "Ritmo e duração", "itens": [
+      { "id": "pessoa", "oculto": true, "nome": "Quando entra uma imagem, a pessoa fica", "padrao": "cheia", "opcoes": [
+        { "id": "cheia", "nome": "Só na voz, imagem na tela toda", "pronta": true }, { "id": "dividida", "nome": "Embaixo, dividindo a tela", "pronta": true },
+        { "id": "quadro", "nome": "Num quadro pequeno", "pronta": true }, { "id": "recortada", "nome": "Recortada, na frente da imagem", "pronta": true }] },
+      { "id": "ritmo", "nome": "Ritmo", "padrao": "equilibrado", "opcoes": [{ "id": "calmo", "nome": "Calmo", "pronta": false }, { "id": "equilibrado", "nome": "Equilibrado", "pronta": true }, { "id": "rapido", "nome": "Rápido", "pronta": true }] },
+      { "id": "duracao", "nome": "Duração", "padrao": "livre", "opcoes": [{ "id": "livre", "nome": "A que ficar boa", "pronta": true }, { "id": "30", "nome": "Até 30 s", "pronta": false }, { "id": "45", "nome": "Até 45 s", "pronta": false }, { "id": "60", "nome": "Até 60 s", "pronta": false }, { "id": "90", "nome": "Até 90 s", "pronta": false }] }] },
+    { "nome": "Visual", "itens": [
+      { "id": "visual", "nome": "Cores", "padrao": "marca", "opcoes": [{ "id": "marca", "nome": "Cores da marca", "pronta": true }, { "id": "laranja", "nome": "Escuro com laranja", "pronta": true }, { "id": "papelaria", "nome": "Claro, estilo papelaria", "pronta": true }, { "id": "azul", "nome": "Azul-marinho", "pronta": true }] }] },
+    { "nome": "Legenda", "passo": 2, "itens": [
+      { "id": "legenda", "nome": "Legenda", "padrao": "redator", "opcoes": [
+        { "id": "redator", "nome": "O Redator escolhe", "desc": "Grande ou discreta, conforme o roteiro.", "pronta": true }, { "id": "grande", "nome": "Grande", "desc": "Letra branca forte, em maiúsculas.", "pronta": true },
+        { "id": "impacto", "nome": "Impacto", "desc": "Letra alta e inclinada, com contorno.", "pronta": true }, { "id": "caixa", "nome": "Caixa na palavra", "desc": "Uma caixa colorida corre de palavra em palavra.", "pronta": true },
+        { "id": "gigante", "nome": "Palavra gigante", "desc": "Uma ou duas palavras por vez, enormes.", "pronta": true }, { "id": "pulso", "nome": "Pulso", "desc": "A palavra falada pula e muda de cor.", "pronta": true },
+        { "id": "fita", "nome": "Fita", "desc": "A frase numa fita inclinada.", "pronta": true }, { "id": "papelaria", "nome": "Papelaria", "desc": "Letra de mão num papel.", "pronta": true },
+        { "id": "pequena", "nome": "Discreta", "desc": "Legenda de TV, com fundo suave.", "pronta": true }, { "id": "sem", "nome": "Sem legenda", "desc": "Só a fala.", "pronta": true }] }] },
+    { "nome": "Gancho", "passo": 3, "itens": [
+      { "id": "gancho", "nome": "Gancho escrito", "padrao": "grande", "opcoes": [
+        { "id": "grande", "nome": "Letra grande", "desc": "A frase em letras grandes, no topo.", "pronta": true }, { "id": "manchete", "nome": "Manchete", "desc": "Título grande, com destaque na cor da marca.", "pronta": true },
+        { "id": "tarjas", "nome": "Tarjas", "desc": "Cada linha numa tarja.", "pronta": true }, { "id": "balao", "nome": "Balão", "desc": "Um balão de conversa.", "pronta": true },
+        { "id": "marca_texto", "nome": "Marca-texto", "desc": "Letra de pincel sobre marca-texto.", "pronta": true }, { "id": "vidro", "nome": "Vidro escuro", "desc": "Painel escuro, mais sóbrio.", "pronta": true },
+        { "id": "sem", "nome": "Sem gancho escrito", "desc": "Começa só na fala.", "pronta": true }] }] },
+    { "nome": "O que aparece na tela", "itens": [
+      { "id": "elementos", "nome": "Marque quantos quiser", "varios": true, "padrao": ["ilustracoes", "frases"], "opcoes": [
+        { "id": "ilustracoes", "nome": "Ilustrações animadas", "pronta": true }, { "id": "frases", "nome": "Frases fortes", "pronta": true }, { "id": "nome", "nome": "Nome ou termo", "pronta": false }, { "id": "carimbo", "nome": "Carimbo", "pronta": false }, { "id": "numero", "nome": "Número contando", "pronta": false },
+        { "id": "cartao", "nome": "Cartão acima da cabeça", "pronta": false }, { "id": "notas", "nome": "Lista no bloco de notas", "pronta": true }, { "id": "medidor", "nome": "Medidor com agulha", "pronta": false }, { "id": "comando", "nome": "Pedido digitado para a IA", "pronta": false },
+        { "id": "animada", "nome": "Explicação animada", "pronta": true }, { "id": "imagens", "nome": "Fotos e prints do post", "pronta": true }, { "id": "busca", "nome": "Busca com “comente a palavra”", "pronta": false }, { "id": "final", "nome": "Chamada no final", "pronta": true }] }] },
+    { "nome": "Som", "itens": [
+      { "id": "som", "nome": "Efeitos sonoros", "padrao": "essencial", "opcoes": [{ "id": "sem", "nome": "Sem efeitos", "pronta": false }, { "id": "essencial", "nome": "Só no essencial", "pronta": true }, { "id": "cada", "nome": "Em cada animação", "pronta": true }] },
+      { "id": "musica", "nome": "Música", "padrao": "sem", "opcoes": [{ "id": "sem", "nome": "Sem música", "pronta": true }, { "id": "arquivo", "nome": "Usar a minha música", "pronta": true }] },
+      { "id": "ruido", "nome": "Barulho de fundo", "padrao": "nao", "opcoes": [{ "id": "nao", "nome": "Deixar como está", "pronta": true }, { "id": "leve", "nome": "Limpar de leve", "pronta": true }, { "id": "forte", "nome": "Limpar forte", "pronta": false }] }] },
+    { "nome": "Amostra e aberturas", "itens": [
+      { "id": "entrega", "nome": "Antes do vídeo inteiro", "padrao": "tudo", "opcoes": [{ "id": "tudo", "nome": "Pode fazer tudo", "pronta": true }, { "id": "amostra", "nome": "Quero ver uma amostra", "pronta": false }] },
+      { "id": "aberturas", "nome": "Aberturas", "padrao": "uma", "opcoes": [{ "id": "uma", "nome": "Uma só", "pronta": true }, { "id": "varias", "nome": "Uma versão para cada gancho gravado", "pronta": false }] }] }
+  ]
+}
