@@ -34,6 +34,7 @@ function Demo({ id }: { id: string }) {
     {id === "dividida" && <span className="dm-img">{cenas}</span>}
     <span className="dm-q">{pessoa}</span>
     {id === "animacoes" && <><span className="dm-pop a">🔥</span><span className="dm-pop b">💧</span><span className="dm-pop c">🌈</span></>}
+    {id === "destaque" && <span className="dm-forte"><i><small>tinha o</small>FOGO</i><i><small>virou</small>LUZ</i></span>}
     <span className="dm-leg"><b>TINHA O FOGO</b><b>E A ÁGUA</b><b>VIROU LUZ</b></span></span>;
 }
 
@@ -41,7 +42,7 @@ function Demo({ id }: { id: string }) {
 const Letra = ({ tipo, id }: { tipo: "legenda" | "gancho"; id: string }) => (
   <span className="mv-l" aria-hidden="true">{id === "sem" ? <s>sem texto</s> : id === "redator" ? <em>do roteiro</em>
     : tipo === "legenda" ? <span className={`ml-${id}`}>{id === "gigante" ? "LUZ" : id === "pequena" || id === "papelaria" ? <>virou luz</> : <>VIROU <i>LUZ</i></>}</span>
-    : <span className={`mg-${id}`}>{id === "tarjas" ? <><b>Você sabia</b><b>disso?</b></> : id === "grande" ? "VOCÊ SABIA?" : <>Você sabia <i>disso?</i></>}</span>}</span>);
+    : <span className={`mg-${id}`}>{id === "tarjas" ? <><b>Você sabia</b><b>disso?</b></> : id === "grande" ? "VOCÊ SABIA?" : id === "fala" ? <><small>você</small><b>SABIA</b></> : <>Você sabia <i>disso?</i></>}</span>}</span>);
 const Novo = ({ pronta }: { pronta: boolean }) => (pronta ? null : <span className="mv-novo" title="Ainda não rodou num vídeo inteiro">novo</span>);
 
 const Passo = ({ n, nome }: { n: number; nome: string }) => <h3 className="mv-passo"><span aria-hidden="true">{n}</span>{nome}</h3>;
@@ -93,14 +94,15 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
       <span className="small muted">{e[campo] ? nomeArq[campo] ?? arquivos.find((a) => a.id === e[campo])?.nome ?? "Arquivo escolhido" : `Até ${campo === "referencia" ? MAX_MB : 25} MB.`}</span></div>);
   const chips = (i: ItemEdicao) => (
     <div className="row" style={{ gap: 6 }} role="group" aria-label={i.nome}>{i.opcoes.filter((o) => !i.varios || cabe(e, o.id)).map((o) => { const v = valor(e, i), on = Array.isArray(v) ? v.includes(o.id) : v === o.id; return <button key={o.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => marcar(i, o.id)}>{o.nome}<Novo pronta={o.pronta} /></button>; })}</div>);
+  const vale = (i: ItemEdicao) => !i.estilo || i.estilo === est.id;
   const pedir = async () => { setBusy("pedir"); if (!await onPedir(limpar(e))) setBusy(null); };
-  const resumo = GRUPOS.flatMap((g) => g.itens).filter((i) => e[i.id] !== undefined && !(i.varios && est.so)).map((i) => `${i.varios ? "Na tela" : i.nome}: ${nomes(e, i).join(", ").toLowerCase() || "nada"}`);
+  const resumo = GRUPOS.flatMap((g) => g.itens).filter((i) => e[i.id] !== undefined && vale(i) && !(i.varios && est.so)).map((i) => `${i.varios ? "Na tela" : i.nome}: ${nomes(e, i).join(", ").toLowerCase() || "nada"}`);
 
   return (
     <Modal size="mid" title="Como você quer este vídeo?" sub={post.titulo} onClose={onClose}
       footer={<><span className="small grow" role="status" style={falta ? { color: "var(--danger)" } : undefined}>{falta ?? [est.nome, `Legenda: ${nomes(e, LEGENDA)[0].toLowerCase()}`, `Gancho: ${nomes(e, GANCHO)[0].toLowerCase()}`, m.nome, ...resumo].join(" · ")}</span>
         <button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="button" className="btn primary" disabled={!!busy || !!falta} onClick={pedir}><Clapperboard size={15} />{busy === "pedir" ? "Enviando…" : "Editar vídeo"}</button></>}>
-      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-4" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
+      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-5" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
         <button key={x.id} type="button" className="mv-b" aria-pressed={est.id === x.id} onClick={() => por("estilo", x.id)}>
           <Demo id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
       {(est.imagens || est.id === "dividida") && imagensDoPost}
@@ -120,8 +122,8 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
       <Passo n={5} nome="Mais opções" />
       <Field label="Algo mais, do seu jeito"><textarea className="ta" rows={2} maxLength={2000} value={e.livre ?? ""} onChange={(ev) => por("livre", ev.target.value)} placeholder="Ex.: quando eu falar do consultório, mostra a foto da recepção" /></Field>
       <div className="col" style={{ gap: 8 }}>{GRUPOS.map((g) => (
-        <details key={g.nome} className="mv-d"><summary><b>{g.nome}</b><span className="small muted">{g.itens.map((i) => nomes(e, i).join(", ") || "nada").join(" · ")}</span></summary>
-          {g.itens.map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
+        <details key={g.nome} className="mv-d"><summary><b>{g.nome}</b><span className="small muted">{g.itens.filter(vale).map((i) => nomes(e, i).join(", ") || "nada").join(" · ")}</span></summary>
+          {g.itens.filter(vale).map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
             {chips(i)}
             {i.id === "musica" && e.musica === "arquivo" && <><Arq campo="musica_arquivo" rotulo="Enviar a música" aceita="audio/*,.mp3,.m4a,.wav" /><span className="small muted">Use só música que o cliente pode usar em anúncio e nas redes.</span></>}</div>)}
         </details>))}</div>

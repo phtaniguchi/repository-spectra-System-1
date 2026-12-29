@@ -7,7 +7,9 @@
       "orientacao": "Estilo Tela dividida: nos trechos que pedem imagem, ela fica em cima e a pessoa embaixo, de 2,5 a 8 segundos cada. Use primeiro as imagens do post que combinam com a fala; onde não houver, uma ilustração, sempre com \"onde\":\"pessoa\". Entre uma e outra a pessoa volta à tela cheia. Começo e fim são da pessoa." },
     { "id": "verde", "nome": "Tela verde", "desc": "Você recortado, com as imagens no fundo.", "pronta": true, "imagens": true, "muda": { "pessoa": "recortada" }, "soma": ["imagens"], "tira": ["ilustracoes", "animada"],
       "orientacao": "Estilo Tela verde: a pessoa fica recortada na frente das imagens do post. Troque a imagem quando o assunto muda. Pelo menos metade do vídeo é com fundo trocado, somando no máximo 40 segundos." },
-    { "id": "animacoes", "nome": "Com animações", "desc": "O que você fala vira desenho na hora.", "pronta": true, "muda": {} }
+    { "id": "animacoes", "nome": "Com animações", "desc": "O que você fala vira desenho na hora.", "pronta": true, "muda": {} },
+    { "id": "destaque", "nome": "Destaque", "desc": "Legenda pequena e a palavra forte bem grande.", "pronta": false, "muda": { "pessoa": "cheia" }, "sugere": { "legenda": "pequena", "gancho": "fala" }, "base": ["imagens", "numero", "final"], "tira": ["frases"],
+      "orientacao": "Estilo Destaque: a legenda é pequena e, nas frases que carregam a ideia, a própria frase falada cresce: uma palavra enorme na cor da marca e o resto pequeno em volta. Use a peça destaque. É ela que dá força ao vídeo; as outras peças são apoio." }
   ],
   "modelos": [
     { "id": "ia", "nome": "A IA decide", "desc": "Escolhe tudo pelo roteiro.", "pronta": true, "muda": {} },
@@ -44,7 +46,9 @@
       { "id": "ritmo", "nome": "Ritmo", "padrao": "equilibrado", "opcoes": [{ "id": "calmo", "nome": "Calmo", "pronta": false }, { "id": "equilibrado", "nome": "Equilibrado", "pronta": true }, { "id": "rapido", "nome": "Rápido", "pronta": true }] },
       { "id": "duracao", "nome": "Duração", "padrao": "livre", "opcoes": [{ "id": "livre", "nome": "A que ficar boa", "pronta": true }, { "id": "30", "nome": "Até 30 s", "pronta": false }, { "id": "45", "nome": "Até 45 s", "pronta": false }, { "id": "60", "nome": "Até 60 s", "pronta": false }, { "id": "90", "nome": "Até 90 s", "pronta": false }] }] },
     { "nome": "Visual", "itens": [
-      { "id": "visual", "nome": "Cores", "padrao": "marca", "opcoes": [{ "id": "marca", "nome": "Cores da marca", "pronta": true }, { "id": "laranja", "nome": "Escuro com laranja", "pronta": true }, { "id": "papelaria", "nome": "Claro, estilo papelaria", "pronta": true }, { "id": "azul", "nome": "Azul-marinho", "pronta": true }] }] },
+      { "id": "visual", "nome": "Cores", "padrao": "marca", "opcoes": [{ "id": "marca", "nome": "Cores da marca", "pronta": true }, { "id": "laranja", "nome": "Escuro com laranja", "pronta": true }, { "id": "papelaria", "nome": "Claro, estilo papelaria", "pronta": true }, { "id": "azul", "nome": "Azul-marinho", "pronta": true }] },
+      { "id": "letra", "nome": "Letra da palavra forte", "estilo": "destaque", "padrao": "alta", "opcoes": [{ "id": "forte", "nome": "Forte", "pronta": false }, { "id": "alta", "nome": "Alta e estreita", "pronta": false }, { "id": "leve", "nome": "Leve e moderna", "pronta": false }, { "id": "mao", "nome": "Escrita à mão", "pronta": false }] },
+      { "id": "forca", "nome": "Quantas palavras fortes", "estilo": "destaque", "padrao": "medias", "opcoes": [{ "id": "poucas", "nome": "Poucas", "pronta": false }, { "id": "medias", "nome": "Na medida", "pronta": false }, { "id": "muitas", "nome": "Muitas", "pronta": false }] }] },
     { "nome": "Legenda", "passo": 2, "itens": [
       { "id": "legenda", "nome": "Legenda", "padrao": "redator", "opcoes": [
         { "id": "redator", "nome": "O Redator escolhe", "desc": "Grande ou discreta, conforme o roteiro.", "pronta": true }, { "id": "grande", "nome": "Grande", "desc": "Letra branca forte, em maiúsculas.", "pronta": true },
@@ -57,6 +61,7 @@
         { "id": "grande", "nome": "Letra grande", "desc": "A frase em letras grandes, no topo.", "pronta": true }, { "id": "manchete", "nome": "Manchete", "desc": "Título grande, com destaque na cor da marca.", "pronta": true },
         { "id": "tarjas", "nome": "Tarjas", "desc": "Cada linha numa tarja.", "pronta": true }, { "id": "balao", "nome": "Balão", "desc": "Um balão de conversa.", "pronta": true },
         { "id": "marca_texto", "nome": "Marca-texto", "desc": "Letra de pincel sobre marca-texto.", "pronta": true }, { "id": "vidro", "nome": "Vidro escuro", "desc": "Painel escuro, mais sóbrio.", "pronta": true },
+        { "id": "fala", "nome": "Palavra forte", "desc": "A primeira frase falada, com uma palavra enorme.", "pronta": false },
         { "id": "sem", "nome": "Sem gancho escrito", "desc": "Começa só na fala.", "pronta": true }] }] },
     { "nome": "O que aparece na tela", "itens": [
       { "id": "elementos", "nome": "Marque quantos quiser", "varios": true, "padrao": ["ilustracoes", "frases"], "opcoes": [

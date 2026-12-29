@@ -178,4 +178,4 @@ export async function desenhar(pecas, { pensar, foto, pasta, palavras, cores, pr
   if (guardar) writeFileSync(cofre, JSON.stringify([...prontos]));
   return feitos;
 }
-export const lerPalavras = (edit) => { try { const j = JSON.parse(readFileSync(join(edit, "palavras_onda.json"), "utf8")); return (Array.isArray(j) ? j : j.palavras ?? j.words ?? []).map((w) => ({ text: w.text ?? w.texto, start: w.start ?? w.t ?? w.inicio })).filter((w) => w.text && Number.isFinite(w.start)); } catch { return []; } };
+export const lerPalavras = (edit) => { try { const j = JSON.parse(readFileSync(join(edit, "palavras_onda.json"), "utf8")); return (Array.isArray(j) ? j : j.palavras ?? j.words ?? []).map((w) => ({ text: w.text ?? w.texto, start: w.start ?? w.t ?? w.inicio, end: w.end ?? w.fim })).filter((w) => w.text && Number.isFinite(w.start)); } catch { return []; } };

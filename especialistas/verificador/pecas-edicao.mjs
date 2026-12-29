@@ -19,6 +19,8 @@ export function resolverOpcoes(bruto) {
   }
   // O estilo é a primeira escolha da equipe: manda em como a pessoa aparece e no que cabe na tela.
   r.estilo = (LISTA.estilos.find((e) => e.id === b.estilo) ?? LISTA.estilos.find((e) => e.id === "animacoes")).id;
+  // O estilo sugere a legenda e o gancho que combinam com ele; o que a equipe marcou vale mais.
+  for (const [k, v] of Object.entries(estiloDe(r).sugere ?? {})) if (!r.dito.includes(k)) r[k] = v;
   separarLegenda(r); aplicarEstiloDoVideo(r);
   r.detalhe = txt(b.detalhe, 600); r.livre = txt(b.livre, 2000);
   return r;
@@ -28,6 +30,7 @@ export const modeloDe = (op) => LISTA.modelos.find((m) => m.id === op.modelo);
 export const estiloDe = (op) => LISTA.estilos.find((e) => e.id === op.estilo);
 function aplicarEstiloDoVideo(r) {
   const e = estiloDe(r); Object.assign(r, e.muda);
+  if (e.base && !r.dito.includes("elementos")) r.elementos = r.elementos.filter((x) => e.base.includes(x));
   if (e.so) r.elementos = r.elementos.filter((x) => e.so.includes(x));
   else r.elementos = [...new Set([...r.elementos, ...(e.imagens || !r.dito.includes("elementos") ? e.soma ?? [] : [])])].filter((x) => !(e.tira ?? []).includes(x));
 }
@@ -37,9 +40,9 @@ function separarLegenda(r) { if (DESENHOS.includes(r.legenda)) { r.estilo_legend
 
 /** O que o Claude escolheu no lugar da equipe (roteiro, referência): só entra no que ela não marcou, e só opção que existe. */
 export function completarOpcoes(op, escolha, soProntas = false) {
-  const r = { ...op };
+  const r = { ...op }, sugere = escolha?.estilo ? {} : estiloDe(op).sugere ?? {}; // sem "estilo" é o Claude completando: o que o estilo sugere fica
   for (const i of ITENS) {
-    if (op.dito.includes(i.id) || ["entrega", "aberturas", "musica", "ruido", "pessoa"].includes(i.id)) continue;
+    if (op.dito.includes(i.id) || i.id in sugere || ["entrega", "aberturas", "musica", "ruido", "pessoa"].includes(i.id)) continue;
     const ids = i.opcoes.filter((o) => !soProntas || o.pronta).map((o) => o.id), v = i.id === "legenda" && DESENHOS.includes(escolha?.estilo_legenda) ? escolha.estilo_legenda : escolha?.[i.id];
     if (i.id === "legenda" && v) r.estilo_legenda = "padrao";
     if (i.varios) { const l = Array.isArray(v) ? v.filter((x) => ids.includes(x)) : []; if (l.length) r[i.id] = l; } else if (ids.includes(v)) r[i.id] = v;
@@ -54,12 +57,15 @@ export function tiposPermitidos(op, imagens = []) {
   const t = new Set((op.ajuste ? Object.keys(DE_ELEMENTO) : op.elementos).flatMap((e) => DE_ELEMENTO[e] ?? []));
   if (!imagens.length) t.delete("imagem");
   if (op.modelo === "pergunta") t.add("pergunta");
-  else if (op.gancho === "grande") t.add("lettering"); else if (op.gancho !== "sem") t.add("gancho");
+  if (op.estilo === "destaque" || op.gancho === "fala") t.add("destaque");
+  if (op.modelo === "pergunta" || op.gancho === "fala") return t;
+  if (op.gancho === "grande") t.add("lettering"); else if (op.gancho !== "sem") t.add("gancho");
   return t;
 }
 
 const FORMATO = {
   ilustracao: `{"tipo":"ilustracao","o_que":"o que aparece e o que acontece, em 1 ou 2 frases concretas","onde":"pessoa ou cheia","em":8.4,"sai":12.4} (desenho animado do que é falado, feito para este vídeo; "pessoa": aparece junto com ela; "cheia": tela toda, a voz continua, no máximo uma a cada 15 segundos; de 2,5 a 6 segundos)`,
+  destaque: `{"tipo":"destaque","frase":"de 2 a 7 palavras seguidas, exatamente como estão na fala","palavra":"a que pesa: 1 palavra, ou 2 curtas","em":3.1} (a frase falada toma o lugar da legenda, com a palavra enorme; "em" é o tempo da primeira palavra da frase; termine onde a pessoa respira ou fecha a ideia)`,
   gancho: `{"tipo":"gancho","texto":"a frase que prende, até 9 palavras, *uma* em destaque","em":0.1,"sai":3.2} (uma só, no começo)`,
   pergunta: `{"tipo":"pergunta","texto":"a pergunta, até 14 palavras","em":0,"sai":4}`,
   lettering: `{"tipo":"lettering","principal":"até 5 palavras, *uma* em destaque","em":1.2,"sai":3.4,"posicao":"topo ou base"} (frase que pesa)`,
@@ -75,16 +81,17 @@ const FORMATO = {
   imagem: `{"tipo":"imagem","imagem":"img1","mostra":"o que se vê nela","fala":"a frase exata da fala que fala disso","detalhe":[0.2,0.3,0.4,0.2],"em":5,"sai":9} (imagem do post, sem nenhum texto em cima; sem frase que fale dela, não use; "detalhe" é opcional: [x, y, largura, altura] de 0 a 1 do pedaço que a fala cita)`,
   final: `{"tipo":"final","titulo":"a chamada, até 4 palavras","sub":"uma linha curta, até 5 palavras, ou vazio","botao":"até 3 palavras"} (cartão no fim, depois da fala; só repete a chamada dita ou a do roteiro)`,
 };
+const FORCA = { poucas: "Uma peça destaque a cada 8 a 10 segundos.", medias: "Uma peça destaque a cada 4 a 6 segundos.", muitas: "Uma peça destaque a cada 3 a 4 segundos." }, CADA = { poucas: 7, medias: 4, muitas: 2.6 };
 const RITMO = { calmo: "Ritmo calmo: algo novo na tela a cada 7 a 10 segundos.", equilibrado: "Ritmo equilibrado: algo novo na tela a cada 5 a 7 segundos.", rapido: "Ritmo rápido: algo novo na tela a cada 3 a 5 segundos." };
 
 /** A parte do pedido que diz como este vídeo deve ficar. */
 export function pedidoDeEstilo(op, imagens = [], extra = "") {
   const m = modeloDe(op), t = tiposPermitidos(op, imagens);
   return [`COMO A EQUIPE QUER ESTE VÍDEO: ${m.nome}. ${m.orientacao ?? ""}\n${estiloDe(op).orientacao ?? ""}`, RITMO[op.ritmo],
-    op.gancho === "sem" ? "Sem gancho escrito: nada na tela nos primeiros 3 segundos." : op.modelo === "pergunta" ? "" : t.has("gancho") ? "O gancho dos primeiros 3 segundos usa a peça gancho." : "O gancho dos primeiros 3 segundos usa a peça lettering, no topo.",
+    t.has("destaque") ? `${op.gancho === "fala" ? "O gancho é a peça destaque: a primeira começa na primeira frase do vídeo. " : ""}${op.estilo === "destaque" ? `${FORCA[op.forca]} Escolha a palavra que alguém lembraria no dia seguinte: número, resultado, problema, nome, virada. Nunca artigo, preposição ou verbo fraco. Lida sozinha, sem o resto do vídeo, a frase tem que dizer o mesmo que a pessoa disse: nunca corte uma negação ao meio (de \"seria impossível você não ganhar\", destaque \"seria impossível\", jamais \"você não ganhar\"). Distribua até o fim, sem repetir a mesma palavra.` : "Só essa: nenhuma outra peça destaque no vídeo."}` : "",
+    op.gancho === "fala" ? "" : op.gancho === "sem" ? "Sem gancho escrito: nada na tela nos primeiros 3 segundos." : op.modelo === "pergunta" ? "" : t.has("gancho") ? "O gancho dos primeiros 3 segundos usa a peça gancho." : "O gancho dos primeiros 3 segundos usa a peça lettering, no topo.",
     `REGRAS DO PEDRO, acima de qualquer outra:
-- Mostre, não escreva. Se a fala fala de uma coisa que dá para ver, ela vira ilustração${t.has("imagem") ? " ou imagem do post" : ""}, não texto. Ex.: "virou um espectro de luz" é um espectro de luz na tela, nunca a frase escrita.
-- A legenda aparece do começo ao fim, sozinha. Além dela, no máximo um texto por vez, sempre do mesmo tipo no vídeo inteiro. Nada de caixa de texto nova a cada frase.
+${op.estilo === "destaque" ? "- A peça destaque não é caixa de texto: ela é a própria legenda, crescida. Conta como o texto daquele instante.\n" : ""}${op.estilo === "destaque" && !t.has("ilustracao") && !t.has("imagem") ? "" : `- Mostre, não escreva. Se a fala fala de uma coisa que dá para ver, ela vira ilustração${t.has("imagem") ? " ou imagem do post" : ""}, não texto. Ex.: "virou um espectro de luz" é um espectro de luz na tela, nunca a frase escrita.\n`}- A legenda aparece do começo ao fim, sozinha. Além dela, no máximo um texto por vez, sempre do mesmo tipo no vídeo inteiro. Nada de caixa de texto nova a cada frase.
 - Imagem só entra se a fala fala do que ela mostra, e nunca leva texto em cima.
 ${t.has("ilustracao") ? `- A maior parte das peças é ilustração. Escolha coisas concretas e fáceis de reconhecer, com começo, meio e fim no movimento. Distribua até o fim do vídeo: nenhum trecho de mais de ${op.ritmo === "calmo" ? 10 : 6} segundos só com a pessoa falando.` : ""}`,
     `Peças que valem neste vídeo (nenhuma outra, mesmo que a habilidade cite):\n${Object.keys(FORMATO).filter((k) => t.has(k)).map((k) => `- ${FORMATO[k]}`).join("\n")}`,
@@ -92,11 +99,31 @@ ${t.has("ilustracao") ? `- A maior parte das peças é ilustração. Escolha coi
     extra].filter(Boolean).join("\n");
 }
 
+const junta = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9%$]/g, "");
+const emPalavras = (x) => txt(x, 120).split(" ").filter((w) => junta(w));
+/** Acha a frase na fala, perto do tempo pedido, e devolve cada palavra com o tempo em que é dita. "cala" é até quando a legenda pequena fica fora; "sai" dá tempo de ler a palavra grande. */
+export function acharDestaque(frase, palavra, em, fala, dur) {
+  const f = emPalavras(frase), g = emPalavras(palavra).map(junta), n = f.length;
+  if (n < 1 || n > 9 || !g.length || g.length > 2) return null;
+  let melhor = null;
+  for (let i = 0; i + n <= fala.length; i++) {
+    const iguais = f.filter((w, k) => junta(w) === junta(fala[i + k].text)).length, longe = Math.abs(fala[i].start - em);
+    if (iguais < Math.ceil(n * 0.7) || longe > 3) continue; // a transcrição pode ter errado uma palavra que o Claude corrigiu
+    const nota = iguais / n - longe * 0.1; if (!melhor || nota > melhor.nota) melhor = { i, nota };
+  }
+  if (!melhor) return null;
+  const ps = f.map((w, k) => ({ t: w.replace(/[.,;:]+$/, ""), em: fala[melhor.i + k].start })), k0 = ps.findIndex((_, k) => g.every((x, j) => junta(ps[k + j]?.t) === x));
+  if (k0 < 0 || g.join("").length < 2 || g.join("").length > 14) return null;
+  const fim = melhor.i + n, forte = ps[k0].em, cala = Math.min(fala[fim] ? fala[fim].start - 0.03 : dur, (fala[fim - 1].end ?? fala[fim - 1].start + 0.4) + 0.7), ate = Math.min(dur, Math.max(cala, forte + 1.1));
+  if (ate - forte < (fim >= fala.length ? 0.2 : 0.6)) return null; // no fim, o último quadro ainda fica parado um instante
+  return { texto: ps.map((x) => x.t).join(" "), palavra: ps.slice(k0, k0 + g.length).map((x) => x.t).join(" "), partes_ditas: ps.map((x, k) => ({ ...x, em: +x.em.toFixed(3), ...(k >= k0 && k < k0 + g.length ? { forte: true } : {}) })), em: ps[0].em, cala: +cala.toFixed(3), sai: +ate.toFixed(3) };
+}
+
 const TEXTOS = ["lettering", "rotulo", "carimbo", "cartao"];
 const MIN = { ilustracao: 2, imagem: 1.8, notas: 2.5, medidor: 2.2, comando: 2.2, busca: 3, esquema: 3.5, lettering: 1, gancho: 1.5, pergunta: 2.5, cartao: 1.4 };
 
 /** Confere cada peça: tipo permitido, textos e tempos. Uma peça por vez: a que entra depois encurta ou tira a anterior. Devolve { pecas, final, avisos }. */
-export function conferirPecas(lista, dur, op, imagens = []) {
+export function conferirPecas(lista, dur, op, imagens = [], fala = []) {
   const vale = tiposPermitidos(op, imagens), t = (x) => { const n = num(x); return n === null ? null : Math.min(Math.max(n, 0), dur); }, avisos = [];
   let pecas = [], final = null;
   for (const a of Array.isArray(lista) ? lista.slice(0, 60) : []) {
@@ -105,6 +132,10 @@ export function conferirPecas(lista, dur, op, imagens = []) {
     const em = t(a.em); let sai = t(a.sai); if (em === null) continue;
     const p = { tipo: a.tipo, em };
     if (a.tipo === "lettering") { p.principal = txt(a.principal, 60); if (!p.principal) continue; p.posicao = a.posicao === "base" ? "base" : "topo"; p.estilo = "bloco"; }
+    if (a.tipo === "destaque") {
+      const d = acharDestaque(a.frase ?? a.texto, a.palavra, em, fala, dur); if (!d) { avisos.push(`tirei o destaque "${txt(a.frase ?? a.texto, 60)}": não achei na fala ou não dava tempo de ler`); continue; }
+      Object.assign(p, d); sai = d.sai;
+    }
     if (a.tipo === "gancho" || a.tipo === "pergunta") { p.texto = txt(a.texto, a.tipo === "gancho" ? 80 : 110); if (!p.texto || pecas.some((x) => x.tipo === a.tipo)) continue; if (a.tipo === "pergunta") p.em = 0; }
     if (a.tipo === "rotulo" || a.tipo === "carimbo") { p.texto = txt(a.texto, a.tipo === "carimbo" ? 20 : 34); if (!p.texto) continue; if (a.tipo === "carimbo") p.tremer = false; }
     if (a.tipo === "cartao") { p.titulo = txt(a.titulo, 44); p.texto = txt(a.texto, 60); if (!p.titulo) continue; }
@@ -148,6 +179,9 @@ export function conferirPecas(lista, dur, op, imagens = []) {
   // O que a equipe marcou na tela (cartão, nome, carimbo) entra mesmo com o gancho desenhado, até duas vezes.
   const marcados = new Set(["cartao", "nome", "carimbo"].filter((e) => op.elementos.includes(e)).flatMap((e) => DE_ELEMENTO[e])), vezes = {};
   pecas = pecas.filter((p) => !TEXTOS.includes(p.tipo) || (marcados.has(p.tipo) ? (vezes[p.tipo] = (vezes[p.tipo] ?? 0) + 1) <= 2 : !abertura && (p.tipo === dono || marcados.has(dono)) && ++escritos <= teto));
+  // Palavra forte em toda frase deixa de ser forte: no máximo tantas quantas a equipe pediu, com legenda pequena entre elas, e a mesma palavra só uma vez.
+  const maximo = op.estilo === "destaque" ? Math.max(1, Math.round(dur / CADA[op.forca ?? "medias"])) : 1, ditas = new Set(); let fortes = 0, calou = -9;
+  pecas = pecas.sort((x, y) => x.em - y.em).filter((p) => { if (p.tipo !== "destaque") return true; const k = junta(p.palavra); if (fortes >= maximo || ditas.has(k) || p.em - calou < 1.2) return false; ditas.add(k); fortes++; calou = p.cala; return true; });
   // Peça que precisa de tempo antes da primeira palavra (o cartão entra e só depois escreve).
   const antes = (p) => (["notas", "medidor", "comando", "busca"].includes(p.tipo) ? 1.3 : 0);
   const fundo = (p) => p.tipo === "imagem" && op.pessoa === "recortada"; // imagem de fundo convive com as outras peças
@@ -156,7 +190,7 @@ export function conferirPecas(lista, dur, op, imagens = []) {
     for (let i = 1; i < grupo.length; i++) {
       const a = grupo[i - 1], b = grupo[i], livre = b.em - antes(b) - (a.tipo === "imagem" && b.tipo === "imagem" ? 0 : 0.15);
       if (a.sai <= livre) continue;
-      const ultima = Math.max(...[...(a.itens ?? []), ...(a.partes ?? []), ...(a.acoes ?? []), ...(a.chamada ? [a.chamada] : [])].map((x) => x.em + 0.8), a.em + (MIN[a.tipo] ?? 0.9));
+      const ultima = Math.max(...[...(a.itens ?? []), ...(a.partes ?? []), ...(a.acoes ?? []), ...(a.chamada ? [a.chamada] : []), ...(a.partes_ditas ?? [])].map((x) => x.em + (a.partes_ditas ? 0.35 : 0.8)), a.em + (MIN[a.tipo] ?? 0.9));
       if (livre >= ultima) a.sai = +livre.toFixed(3);
       else { avisos.push(`tirei ${b.tipo} em ${b.em.toFixed(1)} s, que entrava em cima de ${a.tipo}`); b.fora = true; grupo.splice(i--, 1); }
     }
