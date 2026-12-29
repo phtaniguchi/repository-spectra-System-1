@@ -70,6 +70,45 @@ tl.fromTo("#${id}-cx",{opacity:0,y:-46},{opacity:1,y:0,duration:0.32,ease:"back.
 tl.to("#${id}-cx",{opacity:0,y:-24,duration:0.2,ease:"power2.in",immediateRender:false},D-0.22);`);
 }
 
+const LETRAS = {
+  forte: { familia: "Montserrat", peso: 900, maiuscula: true, linha: 0.98, aperto: "-.04em", teto: 260, vao: [-6, 4] },
+  alta: { familia: "AntonDest", peso: 400, maiuscula: true, linha: 1.24, aperto: "-.005em", teto: 330, vao: [-6, -8], fonte: ["anton/Anton-Regular.ttf", "Anton.ttf"] },
+  leve: { familia: "FigtreeDest", peso: 700, maiuscula: false, linha: 1.08, aperto: "-.05em", teto: 260, vao: [-14, 4], fonte: ["figtree/Figtree-Variable.ttf", "Figtree.ttf"], tudo: true },
+  mao: { familia: "CaveatDest", peso: 700, maiuscula: false, linha: 0.95, aperto: "0", teto: 330, vao: [-10, 0], fonte: ["caveat/Caveat-Variable.ttf", "CaveatDest.ttf"] },
+};
+/**
+ * A frase falada no lugar da legenda: uma palavra enorme na cor da marca e o resto pequeno, encaixado antes e depois dela. Cada palavra entra quando é dita.
+ * lugar: { emCima, y, h } é a faixa livre, medida no rosto. "lado" alterna para dois destaques seguidos não ficarem iguais; "calmo" troca a batida por uma subida suave.
+ */
+export function cenaDestaque(skill, proj, id, { partes, de, ate, letra, lugar, lado, calmo, fica }) {
+  let L = LETRAS[letra] ?? LETRAS.forte;
+  if (L.fonte) { const arq = join(skill, "assets", "fonts", L.fonte[0]); if (existsSync(arq)) { mkdirSync(join(proj, "assets", "fontes"), { recursive: true }); copyFileSync(arq, join(proj, "assets", "fontes", L.fonte[1])); } else L = LETRAS.forte; }
+  const k0 = partes.findIndex((x) => x.forte), n = partes.filter((x) => x.forte).length, w = (x, i) => `<span class="w" id="${id}-w${i}">${html(L.maiuscula && x.forte ? x.t.toUpperCase() : x.t)}</span>`;
+  const linha = (a, b, c) => (b > a ? `<div class="${c}" id="${id}-${c}">${partes.slice(a, b).map((x, i) => w(x, a + i)).join(" ")}</div>` : "");
+  // Um escurecido largo e suave, que nasce na borda da tela, segura a leitura em parede clara sem virar mancha atrás da letra.
+  const sombra = lugar.emCima ? `top:0;height:${Math.round(lugar.y + lugar.h + 60)}px;background:linear-gradient(rgba(8,6,14,.76),rgba(8,6,14,.68) 64%,rgba(8,6,14,0))` : `top:${Math.round(lugar.y - 160)}px;height:${Math.round(2080 - lugar.y)}px;background:linear-gradient(rgba(8,6,14,0),rgba(8,6,14,.72) 34%,rgba(8,6,14,.8))`;
+  const css = `${L.fonte ? `@font-face{font-family:${L.familia};src:url("assets/fontes/${L.fonte[1]}") format("truetype");font-weight:100 900;font-display:block}\n` : ""}#${id}-som{position:absolute;left:0;width:1080px;opacity:0;${sombra}}
+#${id}-cx{position:absolute;left:160px;width:760px;text-align:${lado};transform-origin:${lado === "left" ? "0" : "50%"} 50%}
+#${id}-cx .w{display:inline-block;opacity:0}
+#${id}-cx .antes,#${id}-cx .depois{font-family:${L.tudo ? L.familia : "Montserrat"};font-weight:${L.tudo ? 600 : 700};font-size:62px;line-height:1.16;text-wrap:balance;letter-spacing:-.01em;color:#ffffff;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#${id}-cx .antes{margin-bottom:${L.vao[0]}px}#${id}-cx .depois{margin-top:${L.vao[1]}px}
+#${id}-forte{display:inline-block;font-family:${L.familia};font-weight:${L.peso};letter-spacing:${L.aperto};line-height:${L.linha};font-size:${L.teto}px;white-space:nowrap;text-shadow:0 8px 30px rgba(0,0,0,.45)}`;
+  return cena(proj, id, de, ate, "Destaque", css, `<div id="${id}-som"></div><div id="${id}-cx" data-layout-allow-overlap>${linha(0, k0, "antes")}<div>${linha(k0, k0 + n, "forte")}</div>${linha(k0 + n, partes.length, "depois")}</div>`,
+    `const cx = $("cx"), F = $("forte"), LUGAR = ${js(lugar)}, T = ${js(partes.map((x) => +Math.max(0, x.em - de).toFixed(3)))}, FORTE = [${k0}, ${k0 + n}];
+F.style.color = C.cores.base;
+let fs = ${L.teto}; const cabe = () => F.offsetWidth <= 716 && cx.offsetHeight <= LUGAR.h;
+while (fs > 80 && !cabe()) { fs -= 4; F.style.fontSize = fs + "px"; }
+const h = cx.offsetHeight; cx.style.top = Math.round(LUGAR.y + (LUGAR.h - h) * (LUGAR.emCima ? 0.75 : 0.5)) + "px";
+tl.fromTo("#${id}-som",{opacity:0},{opacity:1,duration:0.2,ease:"none"},0);
+T.forEach((t, i) => {
+  const s = "#${id}-w" + i;
+  if (i >= FORTE[0] && i < FORTE[1]) ${calmo ? `tl.fromTo(s,{opacity:0,y:50},{opacity:1,y:0,duration:0.45,ease:"power3.out"},t);` : `tl.fromTo(s,{opacity:0,scale:0.72,y:30},{opacity:1,scale:1,y:0,duration:0.28,ease:"back.out(1.2)"},t);`}
+  else tl.fromTo(s,{opacity:0,y:14},{opacity:1,y:0,duration:0.12,ease:"power2.out"},t);
+});
+tl.fromTo("#${id}-cx",{scale:1},{scale:1.02,duration:D,ease:"none"},0);
+${fica ? "" : `tl.to(["#${id}-cx","#${id}-som"],{opacity:0,duration:0.12,ease:"none",immediateRender:false},D-0.13);`}`, { sobre_a_pessoa: true });
+}
+
 /** Cartão com a pergunta que o vídeo responde. */
 export const cenaPergunta = (proj, id, { texto, de, ate }) => cena(proj, id, de, ate, "Pergunta",
   caixaDeTexto(id, `#${id}-cx{border-radius:34px;overflow:hidden;box-shadow:0 20px 44px rgba(0,0,0,.42);background:#ffffff}#${id}-tt{padding:16px 20px;font-size:32px;font-weight:800}#${id}-tx{font-size:58px;font-weight:800;color:#1b1924;padding:28px 36px 34px}`),

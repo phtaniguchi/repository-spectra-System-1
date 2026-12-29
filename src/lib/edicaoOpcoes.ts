@@ -2,8 +2,8 @@
 import lista from "../../especialistas/verificador/opcoes-edicao.json";
 
 export interface Opcao { id: string; nome: string; desc?: string; pronta: boolean }
-export interface EstiloVideo { id: string; nome: string; desc: string; pronta: boolean; imagens?: boolean; muda: Record<string, string>; so?: string[]; soma?: string[]; tira?: string[] }
-export interface ItemEdicao { id: string; nome: string; oculto?: boolean; varios?: boolean; padrao: string | string[]; opcoes: Opcao[] }
+export interface EstiloVideo { id: string; nome: string; desc: string; pronta: boolean; imagens?: boolean; muda: Record<string, string>; /** Legenda e gancho que combinam com o estilo, enquanto a equipe não marcar outros. */ sugere?: Record<string, string>; base?: string[]; so?: string[]; soma?: string[]; tira?: string[] }
+export interface ItemEdicao { id: string; nome: string; oculto?: boolean; /** Só aparece neste estilo. */ estilo?: string; varios?: boolean; padrao: string | string[]; opcoes: Opcao[] }
 export interface ModeloEdicao { id: string; nome: string; desc: string; pronta: boolean; muda: Record<string, string | string[]>; imagens?: boolean; pergunta?: string; aprovado?: boolean; referencia?: boolean }
 /** O que vai no pedido. Só o que a equipe mudou de verdade vai marcado; o resto segue o modelo. */
 export type Escolhas = { modelo: string; estilo?: string; detalhe?: string; livre?: string; referencia?: string; musica_arquivo?: string; aprovado?: string } & Record<string, unknown>;
@@ -22,8 +22,8 @@ export const modeloDe = (id: string) => MODELOS.find((m) => m.id === id) ?? MODE
 
 /** O valor que está valendo: o que a equipe marcou, ou o do modelo, ou o de sempre. */
 export function valor(e: Escolhas, i: ItemEdicao): string | string[] {
-  const v = (e[i.id] ?? modeloDe(e.modelo).muda[i.id] ?? i.padrao) as string | string[], ids = i.opcoes.map((o) => o.id);
-  if (i.varios) return [...new Set([...(v as string[]), ...(estiloDe(e).imagens || !e[i.id] ? estiloDe(e).soma ?? [] : [])])].filter((x) => ids.includes(x) && cabe(e, x));
+  const est = estiloDe(e), v = (e[i.id] ?? est.sugere?.[i.id] ?? modeloDe(e.modelo).muda[i.id] ?? i.padrao) as string | string[], ids = i.opcoes.map((o) => o.id);
+  if (i.varios) return [...new Set([...(v as string[]).filter((x) => e[i.id] || !est.base || est.base.includes(x)), ...(estiloDe(e).imagens || !e[i.id] ? estiloDe(e).soma ?? [] : [])])].filter((x) => ids.includes(x) && cabe(e, x));
   return ids.includes(v as string) ? v : i.padrao;
 }
 export const nomes = (e: Escolhas, i: ItemEdicao) => { const v = valor(e, i); return i.opcoes.filter((o) => (Array.isArray(v) ? v.includes(o.id) : v === o.id)).map((o) => o.nome); };
@@ -52,7 +52,7 @@ export function faltaNaEscolha(e: Escolhas, imagens: number): string | null {
 /** Só campos preenchidos e opções conhecidas vão para o pedido. */
 export function limpar(e: Escolhas): Escolhas {
   const r: Escolhas = { modelo: modeloDe(e.modelo).id, estilo: estiloDe(e).id };
-  for (const i of ITENS) if (e[i.id] !== undefined) r[i.id] = valor(e, i);
+  for (const i of ITENS) if (e[i.id] !== undefined && (!i.estilo || i.estilo === r.estilo)) r[i.id] = valor(e, i);
   for (const k of ["detalhe", "livre", "referencia", "musica_arquivo", "aprovado"] as const) { const v = e[k]?.trim(); if (v) r[k] = v; }
   return r;
 }

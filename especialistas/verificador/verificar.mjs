@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { editarVideo, editorPronto } from "./editar.mjs";
 import { textosNaTela } from "./pecas-edicao.mjs";
 
-const VERSAO = "1.19.0";
+const VERSAO = "1.20.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");

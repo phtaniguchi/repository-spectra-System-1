@@ -43,6 +43,10 @@ Essa parte do pedido manda: não use peça de fora da lista e siga o ritmo dela 
   informação que falta: nunca escreva os colchetes na tela.
 - `*palavra*` sai na cor de destaque da marca. Uma por peça.
 
+- **Peça destaque:** a frase falada cresce e toma o lugar da legenda. Escolha o trecho mais curto que se entende sozinho ("um milhão de seguidores"), copie as palavras
+  como estão na fala e aponte a que pesa. Boa palavra é concreta e forte sem o resto.
+  O trecho sozinho não pode inverter o que foi dito: de "seria impossível você não ganhar", use "seria impossível", nunca "você não ganhar". Duas frases coladas nunca viram destaque: deixe pelo menos 2 s de legenda pequena entre elas.
+
 - **Imagem do post:** abra com Read antes de usar.
   Em saúde, imagem de antes e depois de paciente nunca entra.
 - O gancho quase sempre pede um `lettering` nos primeiros 3 segundos. Lettering de 2 ou 3 palavras lê melhor que de 6, e o editor

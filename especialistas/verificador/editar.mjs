@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cenaCartao, cenaDoKit, cenaGancho, cenaImagem, cenaPergunta, estiloDaLegenda } from "./cenas-edicao.mjs";
+import { cenaCartao, cenaDestaque, cenaDoKit, cenaGancho, cenaImagem, cenaPergunta, estiloDaLegenda } from "./cenas-edicao.mjs";
 import { lerFala, suspeitas, tirarDoCorte, tirarRepeticoes } from "./repeticoes-edicao.mjs";
 import { cenaDesenho, desenhar, lerPalavras } from "./desenhos-edicao.mjs";
 import { completarOpcoes, conferirPecas, estiloDe, LISTA, modeloDe, pedidoDeEstilo, resolverOpcoes, textosNaTela, txt } from "./pecas-edicao.mjs";
@@ -206,7 +206,7 @@ async function comporImagem(img, w, h, area, saida) {
 /** Transforma as peças conferidas em blocos, animações e cenas do projeto. */
 async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, desenhos }) {
   // Onde cada ilustração cabe: acima da cabeça, na metade de cima (a pessoa desce) ou na tela cheia.
-  const animacoes = [], cenas = [], blocos = [], eventos = [], recortes = [];
+  const animacoes = [], cenas = [], blocos = [], eventos = [], recortes = [], semLegenda = []; let fortes = 0;
   const segs = (a, b) => rostos.filter((s) => s.face && s.start < b && s.end > a);
   const topo = (f) => (f.y0 - 0.35 * (f.y1 - f.y0)) * 1920;
   // Contador é uma caixa larga: com espaço acima da cabeça em todo o trecho, vai para o topo e não encosta no rosto quando o quadro muda.
@@ -249,6 +249,15 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
       if (!d || (d.onde === "dividida" && !livre(de, ate))) { tiradas.add(p.id); continue; }
       if (d.onde === "dividida") blocos.push({ cena: "moldura", de, ate, legenda: op.legenda !== "sem", imagem: true, no_corte: false });
       cenas.push(cenaDesenho(proj, id, { ...d, de, ate })); eventos.push({ t: p.em + 0.2, tipo: "whoosh" });
+    } else if (p.tipo === "destaque") {
+      // Acima da cabeça quando cabe; senão no peito, onde a legenda já fica. Nunca no rosto.
+      const v = segs(p.em, p.sai), teto = v.length ? Math.min(...v.map((s) => topo(s.face))) - 30 : 760, queixo = v.length ? Math.max(...v.map((s) => s.face.y1)) * 1920 : 1000, fica = dur - p.sai < 0.3;
+      const cima = { emCima: true, y: 230, h: Math.min(teto, 860) - 230 }, peito = { emCima: false, y: Math.max(queixo + 70, 1000), h: 1500 - Math.max(queixo + 70, 1000) }, lugar = cima.h >= 300 || cima.h >= peito.h ? cima : peito;
+      // No peito ela ocupa o lugar da legenda pequena, então sai antes de a legenda voltar. Em cima, as duas convivem.
+      const de = Math.max(0, +(p.em - 0.04).toFixed(3)), ate = fica ? dur : lugar.emCima ? p.sai : Math.min(p.sai, p.cala), forte = p.partes_ditas.find((x) => x.forte).em;
+      if (lugar.h < 190 || ate - forte < (fica ? 0.2 : 0.5)) { tiradas.add(p.id); continue; }
+      cenas.push(cenaDestaque(SKILL, proj, id, { partes: p.partes_ditas, de, ate, letra: op.letra, lugar, lado: ["center", "left"][fortes++ % 2], calmo: op.ritmo === "calmo", fica }));
+      semLegenda.push([de, Math.max(p.cala, p.partes_ditas.at(-1).em + 0.05)]); eventos.push({ t: forte, tipo: "whoosh" });
     } else if (p.tipo === "gancho") { cenas.push(cenaGancho(proj, id, op.gancho, { texto: p.texto, de: p.em, ate: p.sai })); eventos.push({ t: p.em + 0.2, tipo: "whoosh" }); }
     else if (p.tipo === "pergunta") { cenas.push(cenaPergunta(proj, id, { texto: p.texto, de: 0, ate: p.sai })); eventos.push({ t: 0.25, tipo: "pop" }); }
     else if (p.tipo === "cartao") { cenas.push(cenaCartao(proj, id, { titulo: p.titulo, texto: p.texto, de: p.em, ate: p.sai })); eventos.push({ t: p.em + 0.2, tipo: "pop" }); }
@@ -277,7 +286,7 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
     if (!existsSync(nota) || readFileSync(nota, "utf8") !== marca) { await rodar("/usr/bin/python3", ["ferramentas/pessoa_recortada.py", "--edit", edit, "--de", ini.toFixed(2), "--ate", fim.toFixed(2)], { cwd: proj, limite: 40 * 60_000 }); writeFileSync(nota, marca); }
   }
   writeFileSync(join(proj, "eventos.json"), JSON.stringify(eventos.map((e) => ({ ...e, t: +e.t.toFixed(3) }))));
-  return { animacoes, cenas, blocos: blocosDoVideo(blocos.sort((a, b) => a.de - b.de).map(({ imagem, ...b }) => b)), tiradas };
+  return { animacoes, cenas, blocos: blocosDoVideo(blocos.sort((a, b) => a.de - b.de).map(({ imagem, ...b }) => b)), tiradas, semLegenda };
 }
 
 // ---------- pedidos ao Claude ----------
@@ -549,6 +558,8 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
     ["MOLDURA_FECHA = 0.7 ", "MOLDURA_FECHA = 0.01 "], ["M.FT('#frame', {'clipPath': M.clip(FULL, 0)}, {'clipPath': M.clip(MOL, R), 'duration': 0.7, 'ease': 'power3.inOut'}, t)", "M.SET('#frame', {'clipPath': M.clip(MOL, R)}, t)"],
     ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(M.fim_sem_corte(t, 0.7), B), duration=0.7, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["{'opacity': 1, 'duration': 0.6}, t)\n            M.som('whoosh', t + 0.35, -12, 'moldura')", "{'opacity': 1, 'duration': 0.01}, t)\n            M.som('whoosh', t, -12, 'moldura')"],
     ["M.FT('#frame', {'clipPath': M.clip(MOL, R)}, {'clipPath': M.clip(FULL, 0), 'duration': 0.55, 'ease': 'power3.inOut'}, t)", "M.SET('#frame', {'clipPath': M.clip(FULL, 0)}, t)"], ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(t + 0.55, B), duration=0.55, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["M.TO('#bg', {'opacity': 0, 'duration': 0.3}, t + 0.4)", "M.TO('#bg', {'opacity': 0, 'duration': 0.01}, t)"]]);
+  // No Destaque a legenda é só a letra, sem a faixa: a sombra segura a leitura no fundo claro.
+  if (op.estilo === "destaque" && legenda === "discreta") retocar(proj, [["background:rgba(18,14,28,.74);text-shadow:0 1px 2px rgba(0,0,0,.35)", "text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7);-webkit-text-stroke:7px rgba(20,16,30,.62);paint-order:stroke fill"], ["fs = F['fonte_leg_discreta']", "fs = 54"]]);
   const palavrasPorVez = op.estilo_legenda === "gigante" ? 1 : { calmo: 4, equilibrado: 3, rapido: 2 }[op.ritmo];
   const base = { ...JSON.parse(readFileSync(cfgArq, "utf8")), titulo: txt(o.titulo, 80) || "Reels", estilo, legenda: { ligada: legenda !== "sem", estilo: legenda === "discreta" ? "discreta" : "padrao", max_palavras: palavrasPorVez, na_moldura: false }, segura_fim: 0.8, blocos: [{ cena: "tela_cheia", de: 0, zoom: 1 }], animacoes: [], sons: [] };
   if (op.pessoa !== "quadro") base.moldura = { caixa: METADE };
@@ -572,7 +583,7 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
     const r = repetir ?? await o.pensar(promptMontagem(o, palavras, dur, "Texto grande vai no topo, acima da cabeça.", estiloPedido) + (problema ? `\n\nSua montagem anterior:\n${JSON.stringify(semDesenho(montagem))}\nO que precisa mudar:\n${problema}\nMande a montagem inteira de novo, corrigida.` : ""));
     // No ajuste, o tamanho da legenda só muda se a equipe pediu.
     if (o.ajuste && ["grande", "pequena"].includes(r?.legenda) && legenda !== "sem") { legenda = r.legenda === "pequena" ? "discreta" : "padrao"; base.legenda.estilo = legenda; }
-    const c = conferirPecas(r?.animacoes, dur, op, imagens);
+    const c = conferirPecas(r?.animacoes, dur, op, imagens, noTempo);
     for (const x of c.avisos) avisar(x);
     const ilustracoes = c.pecas.filter((p) => p.tipo === "ilustracao").map((p) => ({ ...p, onde: ondeCabe(p) }));
     const desenhos = await desenhar(ilustracoes, { pensar: o.pensar, foto: o.foto, pasta: vistas, palavras: noTempo, cores: coresDesenho, prontos: desenhosProntos, avisar, guardar: o.reaproveitar });
@@ -582,6 +593,8 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
       const m = await montarProjeto({ proj, edit, pecas: c.pecas, dur, op, imagens, rostos, desenhos });
       montagem = { animacoes: c.pecas.filter((p) => !m.tiradas.has(p.id)).map((p) => (desenhos.has(p.id) ? { ...p, desenho: desenhos.get(p.id) } : p)), ...(c.final ? { final: c.final } : {}), correcoes: conferirCorrecoes(r?.correcoes), nota: txt(r?.nota, 500), rodape: txt(r?.rodape, 70) };
       const cfg = { ...base, animacoes: m.animacoes, correcoes: montagem.correcoes, blocos: m.blocos, cenas_proprias: m.cenas };
+      // No destaque, a própria frase é a legenda daquele instante: a pequena sai para não escrever duas vezes.
+      if (m.semLegenda.length) cfg.legenda = { ...cfg.legenda, esconder: m.semLegenda };
       if (montagem.final) cfg.cartao_final = { ligado: true, segundos: 2.6, titulo: montagem.final.titulo, sub: montagem.final.sub, botao: montagem.final.botao, logo: "" };
       // No fundo trocado não há quadro para segurar depois da fala: sem isto, o vídeo acabava numa tela preta.
       if (cfg.blocos.some((b) => b.cena === "tela_verde" && b.ate >= dur - 0.1)) cfg.segura_fim = 0;
@@ -592,7 +605,7 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
       if (op.ritmo === "rapido") { const v = JSON.parse(readFileSync(cfgArq, "utf8")); for (const b of v.blocos) if (b.cena === "tela_cheia" && b.zoom === 1.12) b.zoom = 1.24; salvar(v); }
       const montar = () => py(amostra ? ["amostra", "0", String(CORTE_DA_AMOSTRA)] : ["completo"]);
       await montar();
-      if (legenda !== "sem") conferirLegenda(proj, noTempo, amostra ? CORTE_DA_AMOSTRA : dur);
+      if (legenda !== "sem") conferirLegenda(proj, noTempo.filter((w) => !m.semLegenda.some(([a, b]) => w.start >= a && w.start < b)), amostra ? CORTE_DA_AMOSTRA : dur);
       if (op.som !== "sem") { await helper("plano_sfx", ["--projeto", proj, ...(op.som === "essencial" ? ["--max", String(Math.max(3, Math.ceil(dur / 6))), "--espaco", "1.5"] : [])]); await montar(); }
       await py(["hf", "lint"]);
       await py(["hf", "check"]);
