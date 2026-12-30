@@ -13,6 +13,8 @@ description: Como escrever o roteiro cena por cena de um Reels da Spectra (15 a 
   - As mesmas regras do resto valem para os três: nada de promessa, número ou caso que o cliente não deu.
 - **O `roteiro` começa depois do gancho.** Não escreva o gancho nele: o sistema põe o escolhido no alto. Comece na `Cena 2`, que precisa continuar bem
   qualquer um dos três; se um não encaixar, troque esse gancho.
+  A `direcao` também serve para os três. Se um deles pede algo só dele (outro lugar, outro objeto), diga pelo `jeito`: "se o começo for Cena do problema, grave também na cozinha".
+  Nunca pelo número, que se confunde com o das cenas.
 - **No ajuste de um post que já tem o bloco `GANCHO (0–3 s)` no roteiro,** ele é o que a equipe escolheu. Se o ajuste não fala do começo, devolva o bloco e os `ganchos`
   iguais. Se fala, escreva três novos em `ganchos` e tire o bloco do roteiro.
 - **Desenvolvimento:** 3 a 5 cenas curtas. Para cada cena escreva: `Cena N — o que aparece | o que é dito | texto na tela`.
