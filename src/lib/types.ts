@@ -97,6 +97,8 @@ export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
 export interface MidiaItem { id: string; nome?: string; tipo?: string }
 /** Capa do Reels, feita com uma cena do vídeo (`video` é o id da mídia de onde ela saiu). */
 export interface CapaDoReels { id: string; nome?: string; video: string }
+/** Um começo possível do Reels, escrito pelo Redator (ver lib/ganchos). */
+export interface Gancho { /** De que tipo é, em até 3 palavras: pergunta, erro comum… */ jeito?: string; fala: string; cena?: string; tela?: string }
 /** Fotos que a equipe escolheu e confirmou para a arte do post. */
 export interface MaterialDoPost { fotos: MidiaItem[]; em: string }
 export interface Post {
@@ -113,7 +115,7 @@ export interface Post {
   publicacao?: (typeof PUBLICACAO)[number];
   etapas: {
     tema: { texto: string; refs: string[]; status: Aprov };
-    roteiro: { texto: string; status: Aprov };
+    roteiro: { texto: string; /** Os três começos do Reels; o escolhido está no alto do texto. */ ganchos?: Gancho[]; status: Aprov };
     direcao: { texto: string; edicao?: string; status: Aprov };
     midia: { itens: MidiaItem[]; capaId?: string; capa?: CapaDoReels; status: Aprov };
     legenda: { texto: string; status: Aprov };

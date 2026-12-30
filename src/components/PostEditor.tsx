@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { comGancho } from "@/lib/ganchos";
+import EscolherGancho from "./EscolherGancho";
 import { Link } from "react-router-dom";
 import { Bold, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
@@ -223,6 +225,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
               <button type="button" className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setE("tema", { refs: [...p.etapas.tema.refs, ""] })}>+ Adicionar referência</button></div>
             <Field label="Tags (separadas por vírgula)"><input className="in" value={(p.tags ?? []).join(", ")} onChange={(e) => setP({ ...p, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="Campanha, produto, bastidores…" /></Field>
           </>}
+          {etapa === "roteiro" && <EscolherGancho post={p} onEscolher={programado ? undefined : (i) => setE("roteiro", { texto: comGancho(p, i).etapas.roteiro.texto })} aviso={(vivo ?? p).etapas.roteiro.status === "Aprovado" ? "O roteiro já foi aprovado. Se trocar o começo e salvar, ele volta para Aprovações." : undefined} />}
           {etapa === "roteiro" && <Editor label="Roteiro completo" value={p.etapas.roteiro.texto} onChange={(v) => setE("roteiro", { texto: v })} ph={"Slide 1 / Cena 1 — Texto completo…\n\nSlide 2 / Cena 2 — Desenvolvimento…\n\nEncerramento / CTA…"} />}
           {etapa === "direcao" && <>
             <Editor label="Direção de gravação e fotografia" value={p.etapas.direcao.texto} onChange={(v) => setE("direcao", { texto: v })} ph={"Gravação: ambiente, enquadramento, falas e movimentos.\n\nFotografia: luz, composição, produtos e detalhes.\n\nDesign: hierarquia, estilo, cores e referências."} />

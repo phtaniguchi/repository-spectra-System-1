@@ -11,8 +11,10 @@ import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recu
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
 import { situacaoCapa, videoDoReels } from "@/lib/capa";
+import { comGancho } from "@/lib/ganchos";
 import { entregaDoVideo } from "@/lib/edicao";
 import { AJUSTES, textoDoAjuste } from "@/lib/edicaoOpcoes";
+import EscolherGancho from "./EscolherGancho";
 import { CartoesEtapa, ICONE_ETAPA, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, Seg, errMsg, useToast } from "./ui";
 
@@ -56,6 +58,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const [marcas, setMarcas] = useState<string[]>([]); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
   const [fb, setFb] = useState(""); const [vira, setVira] = useState(true);
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
+  const [escolha, setEscolha] = useState<null | { chave: string; i: number }>(null);
   const [ocupado, setBusy] = useState(false);
   const busy = ocupado || !recebido;
   const [festa, setFesta] = useState<null | { aprovado: boolean; postId: string; clienteId: string; titulo: string }>(null);
@@ -84,7 +87,8 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     <Modal size="mid" title="Nada para decidir aqui." onClose={onClose} footer={<><span className="grow" /><button className="btn primary" onClick={onClose}>Voltar para a fila</button></>}>
       <p className="muted" style={{ margin: 0 }}>Este post não tem nenhuma etapa esperando aprovação agora.</p></Modal>);
 
-  const c = cartao;
+  const gancho = escolha?.chave === cartao.chave ? escolha.i : undefined;
+  const c: Cartao = { ...cartao, gancho };
   const cli = clientes.find((x) => x.id === c.clienteId);
   const sit = situacoes(c.post, c.postId ?? c.chave, [{ ...c, postId: c.postId ?? c.chave }], demandas);
   const espera = abertas.includes(etapa);
@@ -152,7 +156,8 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
           <div className="decisao-corpo">
           {origem && novaVersao && <span className="small muted">{daCapa ? "A capa deste vídeo ficou pronta. Ao aprovar, o vídeo e a capa ficam aprovados juntos." : "Versão nova. O post só muda se você aprovar."}</span>}
           {capaVindo && <div className="faixa warn"><Hourglass size={14} aria-hidden="true" /><span>A capa deste Reels ainda está sendo feita. Se esperar, você aprova o vídeo e a capa de uma vez.</span></div>}
-          <Conteudo c={c} k={etapa} />
+          {etapa === "roteiro" && <EscolherGancho post={comGancho(c.post, gancho)} onEscolher={espera && !busy ? (i) => setEscolha({ chave: c.chave, i }) : undefined} />}
+          <Conteudo c={etapa === "roteiro" ? { ...c, post: comGancho(c.post, gancho) } : c} k={etapa} />
           {!!origem?.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
             {origem.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}
           {edicao && <>

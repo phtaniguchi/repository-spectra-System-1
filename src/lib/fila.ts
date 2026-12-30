@@ -7,6 +7,7 @@ import { sb } from "./supabase";
 import type { AgentOutput } from "./agents";
 import { pedirAoEspecialista } from "./especialistas";
 import { pedirCapa, videoDoReels } from "./capa";
+import { comGancho } from "./ganchos";
 import { pedirEdicao, type EntregaEdicao } from "./edicao";
 import { emptyPost, ETAPAS_POST, resumoPortal, type Aprovacao, type Arquivo, type Demanda, type EtapaKey, type Post } from "./types";
 
@@ -26,6 +27,8 @@ export interface Cartao {
   /** Entregas pendentes deste post, da mais nova para a mais antiga. */
   entregas: { a: Aprovacao; abertas: string[]; demanda?: Demanda }[];
   proposta?: number;
+  /** O começo do Reels que a pessoa marcou na janela de aprovação, se trocou. */
+  gancho?: number;
 }
 
 const TIPOS_POST = ["gerar_calendario", "escrever_post", "reescrever_com_feedback"];
@@ -85,7 +88,7 @@ function comVersao(post: Post, k: EtapaKey, a: Aprovacao, d?: Demanda): Post {
     return { ...post, etapas: { ...post.etapas, midia: { ...m, itens, capaId } } };
   }
   const p = out.posts![0];
-  return { ...post, ...(k === "tema" && p.titulo ? { titulo: p.titulo } : {}), etapas: { ...post.etapas, [k]: { ...post.etapas[k], texto: p[k] ?? "" } } };
+  return { ...post, ...(k === "tema" && p.titulo ? { titulo: p.titulo } : {}), etapas: { ...post.etapas, [k]: { ...post.etapas[k], texto: p[k] ?? "", ...(k === "roteiro" && p.ganchos ? { ganchos: p.ganchos } : {}) } } };
 }
 
 export function postDaProposta(a: Pick<Aprovacao, "agente_id">, clienteId: string, p: PostProposto): Post {
@@ -100,7 +103,7 @@ export function postDaProposta(a: Pick<Aprovacao, "agente_id">, clienteId: strin
     geradoPorAgente: a.agente_id, status: "Rascunho",
     etapas: {
       tema: { texto: p.tema || p.titulo || "", refs: ["", "", ""], status: "Em aprovação" },
-      roteiro: { texto: p.roteiro ?? "", status: texto(p.roteiro) },
+      roteiro: { texto: p.roteiro ?? "", ...(p.ganchos ? { ganchos: p.ganchos } : {}), status: texto(p.roteiro) },
       direcao: { texto: p.direcao ?? "", edicao: "", status: texto(p.direcao) },
       midia: { itens: [], status: "Rascunho" },
       legenda: { texto: p.legenda ?? "", status: p.legenda?.trim() ? "Em aprovação" : "Rascunho" },
@@ -228,6 +231,7 @@ export async function aprovarEtapas(c: Cartao, ks: EtapaKey[], por?: string): Pr
     const a = c.etapas[k];
     if (a?.tipo === "criar_capa" && videoDoReels(novo)?.id !== conteudo(a).capa_de) throw new Error("o vídeo deste Reels mudou; a capa nova chega em seguida");
     if (a && c.postId) novo = comVersao(novo, k, a, c.entregas.find((e) => e.a.id === a.id)?.demanda);
+    if (k === "roteiro") novo = comGancho(novo, c.gancho);
     novo = { ...novo, etapas: { ...novo.etapas, [k]: { ...novo.etapas[k], status: "Aprovado" } } };
   }
   const status = resumoPortal(novo);
@@ -257,13 +261,13 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
   }
   const quem = k !== "midia" ? "redator" : temCapa && alvo === "capa" ? "designer" : daEdicao ? "editor" : temVideo(c.post) ? "equipe" : "designer";
   const orig = a ? c.entregas.find((e) => e.a.id === a.id)?.demanda : undefined;
-  const e = c.post.etapas, nome = nomeEtapa(k);
+  const comEscolha = comGancho(c.post, c.gancho), e = comEscolha.etapas, nome = nomeEtapa(k);
   const comum = { cliente_id: c.clienteId, prioridade: "normal" as const, titulo: `Ajuste em ${nome}: ${c.post.titulo || "post"}`.slice(0, 200) };
   const entrada = { post_id: id, etapas: [k], ajuste_pedido: texto, ...(orig ? { demanda_anterior: orig.id } : {}) };
   if (quem === "redator") await pedirAoEspecialista({ ...comum, agente_id: "redator", tipo: "reescrever_com_feedback",
     instrucoes: `Refaça só a etapa ${nome} deste post, seguindo o ajuste pedido. Devolva as outras etapas exatamente como estão.`,
-    entrada: { ...entrada, post_atual: c.post, entrega_anterior: { posts: [{ titulo: c.post.titulo, data: c.post.data, hora: c.post.hora, canal: c.post.canal, formato: c.post.formato,
-      tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto }] } } });
+    entrada: { ...entrada, post_atual: comEscolha, entrega_anterior: { posts: [{ titulo: c.post.titulo, data: c.post.data, hora: c.post.hora, canal: c.post.canal, formato: c.post.formato,
+      tema: e.tema.texto, roteiro: e.roteiro.texto, ...(e.roteiro.ganchos ? { ganchos: e.roteiro.ganchos } : {}), direcao: e.direcao.texto, legenda: e.legenda.texto }] } } });
   if (quem === "editor") await pedirEdicao(id, { ajuste: texto });
   if (quem === "designer" && temCapa) await pedirCapa({ ...c.post, id }, { texto, anterior: [{ id: e.midia.capa!.id, nome: e.midia.capa!.nome }], demandaAnterior: orig?.id });
   else if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",

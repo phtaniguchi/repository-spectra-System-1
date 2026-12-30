@@ -71,7 +71,7 @@ for pasta in "$ORIGEM"/agentes/*/; do
 done
 [ -f "$DESTINO/.avisos-instalacao" ] && AVISOS=1
 
-cp "$ORIGEM/verificador/verificar.mjs" "$ORIGEM/verificador/editar.mjs" "$ORIGEM/verificador/pecas-edicao.mjs" "$ORIGEM/verificador/cenas-edicao.mjs" "$ORIGEM/verificador/desenhos-edicao.mjs" "$ORIGEM/verificador/repeticoes-edicao.mjs" "$ORIGEM/verificador/opcoes-edicao.json" "$DESTINO/verificador/"
+cp "$ORIGEM/verificador/verificar.mjs" "$ORIGEM/verificador/editar.mjs" "$ORIGEM/verificador/pecas-edicao.mjs" "$ORIGEM/verificador/cenas-edicao.mjs" "$ORIGEM/verificador/desenhos-edicao.mjs" "$ORIGEM/verificador/repeticoes-edicao.mjs" "$ORIGEM/verificador/ganchos.mjs" "$ORIGEM/verificador/opcoes-edicao.json" "$DESTINO/verificador/"
 
 # ligar <rótulo> [opção]: uma rodada por minuto. A edição de vídeo tem a sua, para não segurar os outros agentes.
 ligar() {

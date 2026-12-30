@@ -15,7 +15,7 @@ O arquivo de falas traz cada frase com `[começo-fim]` em segundos, por gravaç�
    ou é conversa com quem está filmando ("boa", "vai de novo", "deu quanto?").
 3. **Uma frase por trecho.** Frase boa com um erro no meio vira dois trechos, sem o erro. Começo e fim com 0,1 a 0,3 s de folga em silêncio, sem entrar na
    fala vizinha. Os respiros são tirados depois, sozinhos: não parta a frase por causa deles.
-4. **O gancho vem primeiro.** Os 3 primeiros segundos já trazem a ideia que prende. Se o roteiro tem gancho e ele foi gravado, é ele.
+4. **O gancho vem primeiro.** Os 3 primeiros segundos já trazem a ideia que prende. Se o roteiro tem gancho e ele foi gravado, é ele. O bloco `GANCHO (0–3 s)`, no alto do roteiro, é o começo que a equipe escolheu.
 5. **Não mude o sentido.** Nunca tire uma ressalva ou condição ("depende", "na avaliação", "só se") nem junte pedaços que criem uma afirmação que
    ninguém fez. Em saúde isso é regra de compliance.
 6. **Duração:** a do roteiro. Sem roteiro, de 20 a 60 segundos com o melhor da gravação. O máximo é 3 minutos.
