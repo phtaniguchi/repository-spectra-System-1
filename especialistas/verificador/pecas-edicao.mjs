@@ -23,6 +23,8 @@ export function resolverOpcoes(bruto) {
   for (const [k, v] of Object.entries(estiloDe(r).sugere ?? {})) if (!r.dito.includes(k)) r[k] = v;
   separarLegenda(r); aplicarEstiloDoVideo(r);
   r.detalhe = txt(b.detalhe, 600); r.livre = txt(b.livre, 2000);
+  // O jeito guardado no cliente: a cor da palavra forte, o que manter e o que não usar.
+  r.cor = /^#[0-9a-f]{6}$/i.test(b.cor) ? b.cor.toLowerCase() : ""; r.manter = txt(b.manter, 600); r.evitar = txt(b.evitar, 600);
   return r;
 }
 export const modeloDe = (op) => LISTA.modelos.find((m) => m.id === op.modelo);

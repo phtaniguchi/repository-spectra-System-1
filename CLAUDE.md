@@ -44,6 +44,7 @@ python3 scripts/teste-material.py                                  # material do
 python3 scripts/teste-videos.py                                    # vídeos brutos no R2 simulado (precisa do wrangler dev; veja o topo do arquivo)
 node scripts/teste-espiao.mjs && python3 scripts/teste-espiao.py    # Espião: regras das fontes, concorrentes, estudo e promessa
 python3 scripts/teste-edicao.py && node scripts/teste-fala-repetida.mjs && node scripts/teste-estilos.mjs  # Editar vídeo: escolhas por vídeo, pedido, ajuste e fala repetida (o banco: scripts/teste-edicao.mjs)
+python3 scripts/teste-jeito.py                                     # jeito de editar de cada cliente: guardar, abrir marcado, mudar só um vídeo
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-andamento.py                                 # andamento dos pedidos: enviado, em produção, em Aprovações, falha, Mac desligado
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões

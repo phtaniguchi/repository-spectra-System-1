@@ -72,8 +72,13 @@ export interface Cliente {
   portalToken?: string;
   portalAtivo?: boolean;
   meta?: { metaLeadsMes?: number; mensalidade?: number };
+  /** O jeito de editar os Reels deste cliente: "Editar vídeo" já abre com ele. */
+  edicao?: JeitoDeEditar | null;
   atualizadoEm?: string;
 }
+
+/** As escolhas de edição guardadas no cliente (ver lib/edicaoOpcoes) e o que o Editor precisa saber dele. */
+export interface JeitoDeEditar { estilo: string; legenda?: string; gancho?: string; ritmo?: string; visual?: string; letra?: string; forca?: string; som?: string; /** Cor da palavra forte, #rrggbb. */ cor?: string; manter?: string; evitar?: string; em?: string }
 
 export const APROV = ["Rascunho", "Em aprovação", "Ajuste", "Aprovado"] as const;
 export type Aprov = (typeof APROV)[number];

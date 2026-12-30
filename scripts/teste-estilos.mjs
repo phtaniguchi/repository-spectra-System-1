@@ -29,4 +29,8 @@ c = cen([C("cena2", 3, 8, 0)]); assert.ok(Math.abs(c[0].sai - 5.4) < 0.01); // c
 assert.equal(cen([C("cena1", 3, 5, 1), C("cena1", 9, 11, 1.5)]).length, 1); assert.equal(cen([C("cena1", 3, 5, 0), C("cena1", 9, 11, 3)]).length, 2);
 assert.equal(cen([C("cena9", 3, 5, 0), C("cena1", 3, 5, 0, { fala: "" })]).length, 0);
 c = cen([C("cena1", 3, 5, 0), C("cena2", 5, 7, 0)]); assert.equal(c[0].sai, 5); // uma emenda na outra
+// O jeito do cliente: cor da palavra forte, o que manter e o que não usar
+o = r({ cor: "#F2B23A", manter: "tom calmo", evitar: "<b>zoom</b>" }); assert.equal(o.cor, "#f2b23a"); assert.equal(o.manter, "tom calmo"); assert.ok(!o.evitar.includes("<")); assert.equal(r({ cor: "red" }).cor, "");
+const { estiloComCor, estiloDaMarca } = await import("../especialistas/verificador/editar.mjs"), kit = [{ hex: "#101014", proporcao: 60 }, { hex: "#ffffff", proporcao: 30 }, { hex: "#6a45c9", proporcao: 10 }];
+assert.deepEqual(estiloComCor(kit, ""), estiloDaMarca(kit)); assert.equal(estiloComCor(kit, "#ffffff").base, "#ffffff"); assert.equal(estiloComCor(kit, "#ffffff").sobre_base, "#141014"); assert.equal(estiloComCor(kit, "#ffffff").destaque, estiloDaMarca(kit).destaque); assert.equal(estiloComCor([], "#f2b23a").base, "#f2b23a");
 console.log("estilos: ok");
