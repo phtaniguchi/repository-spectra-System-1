@@ -35,7 +35,7 @@ function Demo({ id }: { id: string }) {
     {id === "verde" && <span className="dm-img">{cenas}</span>}
     {id === "dividida" && <span className="dm-img">{cenas}</span>}
     <span className="dm-q">{pessoa}</span>
-    {id === "animacoes" && <><span className="dm-pop a">🔥</span><span className="dm-pop b">💧</span><span className="dm-pop c">🌈</span></>}
+    {id === "animacoes" && <span className="dm-palco"><i>🔥</i><i>🌈</i></span>}
     {id === "destaque" && <span className="dm-forte"><i><small>tinha o</small>FOGO</i><i><small>virou</small>LUZ</i></span>}
     {id === "reais" && <span className="dm-reais"><i>🌊</i><i>💡</i></span>}
     <span className="dm-leg"><b>TINHA O FOGO</b><b>E A ÁGUA</b><b>VIROU LUZ</b></span></span>;
