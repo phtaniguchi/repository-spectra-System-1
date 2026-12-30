@@ -9,7 +9,9 @@
       "orientacao": "Estilo Tela verde: a pessoa fica recortada na frente das imagens do post. Troque a imagem quando o assunto muda. Pelo menos metade do vídeo é com fundo trocado, somando no máximo 40 segundos." },
     { "id": "animacoes", "nome": "Com animações", "desc": "O que você fala vira desenho na hora.", "pronta": true, "muda": {} },
     { "id": "destaque", "nome": "Destaque", "desc": "Legenda pequena e a palavra forte bem grande.", "pronta": false, "muda": { "pessoa": "cheia" }, "sugere": { "legenda": "pequena", "gancho": "fala" }, "base": ["imagens", "numero", "final"], "tira": ["frases"],
-      "orientacao": "Estilo Destaque: a legenda é pequena e, nas frases que carregam a ideia, a própria frase falada cresce: uma palavra enorme na cor da marca e o resto pequeno em volta. Use a peça destaque. É ela que dá força ao vídeo; as outras peças são apoio." }
+      "orientacao": "Estilo Destaque: a legenda é pequena e, nas frases que carregam a ideia, a própria frase falada cresce: uma palavra enorme na cor da marca e o resto pequeno em volta. Use a peça destaque. É ela que dá força ao vídeo; as outras peças são apoio." },
+    { "id": "reais", "nome": "Cenas reais", "desc": "O produto ou o serviço aparece enquanto você fala.", "pronta": false, "cenas": true, "muda": { "pessoa": "cheia" }, "sugere": { "legenda": "pequena" }, "base": ["imagens", "final"], "soma": ["imagens"], "tira": ["ilustracoes", "animada"],
+      "orientacao": "Estilo Cenas reais: a pessoa abre o vídeo e, enquanto a voz continua, entram as cenas gravadas do produto, do serviço ou do lugar, em tela cheia. Use a peça cena. Cada cena entra na palavra que fala dela e fica de 1,5 a 5 segundos; várias podem vir em seguida, sem voltar para a pessoa. De um terço a dois terços do vídeo é de cenas. A pessoa volta nas frases de opinião e no fecho." }
   ],
   "modelos": [
     { "id": "ia", "nome": "A IA decide", "desc": "Escolhe tudo pelo roteiro.", "pronta": true, "muda": {} },

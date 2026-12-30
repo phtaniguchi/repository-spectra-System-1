@@ -25,6 +25,7 @@ description: Como escrever o roteiro cena por cena de um Reels da Spectra (15 a 
   - Só com fotos ou prints no material, e diga na direção quais: `Prova ocupando a tela` · `Produto com fotos`.
 - **Estilo do vídeo:** se um destes combinar, noutra linha própria: `Estilo sugerido: <nome>`. `Com animações` (o que se fala vira desenho; serve para quase tudo) ·
   `Tela dividida` (a fala pede imagem em vários pontos) · `Limpa` (depoimento ou assunto delicado, só a pessoa) ·
-  `Destaque` (a força está no que é dito: opinião, dica direta, autoridade; a palavra que pesa aparece enorme) · `Tela verde` (só com fotos no material, que vão no fundo).
+  `Destaque` (a força está no que é dito: opinião, dica direta, autoridade; a palavra que pesa aparece enorme) ·
+  `Cenas reais` (dá para filmar o produto, o serviço ou o lugar; nesse caso, liste na direção quais cenas gravar) · `Tela verde` (só com fotos no material, que vão no fundo).
 - Escreva a fala do jeito que se fala, não do jeito que se escreve. Leia em voz alta mentalmente.
 - Nunca coloque na boca do cliente uma promessa de resultado ou um número que ele não deu.
