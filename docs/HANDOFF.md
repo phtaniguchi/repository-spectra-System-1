@@ -311,6 +311,9 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     (`perfil: true`, `atual`, `anterior`): quem lê `analises` precisa pular `perfil === true` (nos materiais, `perfil` é um texto), como já pula `materiais` e `concorrencia`.
     Fotos: as do cliente têm preferência; faltando, o verificador busca fotos CC0 no Openverse com até três termos genéricos em inglês (`termosDeFoto` barra nome e cidade do cliente). Sem conta, o limite é de cerca
     de 10 buscas por dia (uns três perfis); acima disso o feed sai com formas e cores do kit. Migração `20261224050000_v2_estruturar_perfil.sql`. A etapa abre sozinha mesmo concluída, para o resultado não ficar escondido. Testes: `teste-perfil.mjs` e `teste-perfil.py`.
+  - **Três começos por Reels** (30/12/2026): o Redator manda três `ganchos` e o roteiro a partir da cena 2; `montarGanchos` (`verificador/ganchos.mjs`) põe o primeiro no alto do roteiro, num bloco `GANCHO (0–3 s)`.
+    A equipe troca em Aprovações ou na tela do post (`EscolherGancho.tsx`, `src/lib/ganchos.ts`); sem escolha, vale a sugestão. As opções ficam em `etapas.roteiro.ganchos`, e a escolhida é a que está no texto: pasta de gravação,
+    portal e Editor leem só o roteiro. Trocar depois de aprovado devolve o roteiro para Aprovações. Sem migração. Testes: `teste-ganchos.mjs` e `teste-ganchos.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

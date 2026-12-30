@@ -43,6 +43,7 @@ Responda **somente** com um bloco JSON, sem texto antes ou depois:
       "formato": "Estático, Carrossel ou Reels",
       "tema": "A ideia central em uma frase",
       "roteiro": "Cena por cena (reels) ou tela por tela (carrossel) ou texto da arte (estático)",
+      "ganchos": [{ "jeito": "…", "fala": "…", "cena": "…", "tela": "…" }],
       "direcao": "Orientação visual e de gravação para o time",
       "legenda": "Legenda final, pronta para publicar, com CTA e hashtags se fizer sentido"
     }
@@ -59,6 +60,7 @@ Responda **somente** com um bloco JSON, sem texto antes ou depois:
 }
 ```
 
+- `ganchos`: só no Reels, sempre três começos diferentes para a equipe escolher (veja a habilidade `roteiro-reels`). Nos outros formatos, omita.
 - `memorias`: só o que for do cliente e ainda não estiver no cérebro da marca. Entra no cérebro quando a equipe aprovar.
 - `aprendizados_oficio`: frases curtas e genéricas (ex.: "Ganchos com pergunta direta funcionam melhor que frases de efeito").
   Nunca coloque ali nome ou dado de cliente. Não repita o que já está em `aprendizados.md`.

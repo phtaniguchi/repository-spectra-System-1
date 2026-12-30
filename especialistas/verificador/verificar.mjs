@@ -16,8 +16,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editarVideo, editorPronto } from "./editar.mjs";
 import { textosNaTela } from "./pecas-edicao.mjs";
+import { montarGanchos } from "./ganchos.mjs";
 
-const VERSAO = "1.23.0";
+const VERSAO = "1.25.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -1206,6 +1207,7 @@ export function juntarTextos(posts, escritos) {
     if (!x) return p;
     const novo = { ...p };
     for (const k of ["roteiro", "direcao", "legenda"]) if (!temTexto(p[k]) && temTexto(x[k])) novo[k] = x[k].trim();
+    if (!temTexto(p.roteiro) && temTexto(x.roteiro) && Array.isArray(x.ganchos)) novo.ganchos = x.ganchos;
     return novo;
   });
 }
@@ -1292,6 +1294,9 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
     }
   }
   const { aprendizados_oficio, proposta_habilidade, sugestao_habilidade, ...conteudo } = saida;
+
+  // Reels: os três começos do Redator, com o primeiro já no roteiro. O Revisor confere os três.
+  if (Array.isArray(conteudo.posts)) conteudo.posts = conteudo.posts.map((p) => montarGanchos(p, d.entrada?.post_atual));
 
   // Pedido feito de dentro de um post: a entrega volta para o mesmo post.
   if (d.agente_id === "redator" && typeof d.entrada?.post_id === "string") conteudo.post_id = d.entrada.post_id;

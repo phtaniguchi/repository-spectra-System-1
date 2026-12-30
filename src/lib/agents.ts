@@ -3,7 +3,7 @@ import type { PublicacaoPedida } from "./publicar";
 import { getDoc, listDocs, patchDoc, recarregar, saveDoc } from "./db";
 import { ehImagem } from "./anexos";
 import { idDaProposta, postDaProposta } from "./fila";
-import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrencia, type Concorrente, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
+import { resumoPortal, type Aprovacao, type Arquivo, type Briefing, type Concorrencia, type Concorrente, type Gancho, type KitVisual, type MidiaItem, type Oferta, type PedidoVideo, type Post, type Promessa } from "./types";
 
 export interface AgentResult {
   execucao_id: string;
@@ -16,7 +16,7 @@ export interface AgentOutput {
   titulo?: string;
   resumo?: string;
   resultado?: string;
-  posts?: { titulo: string; data?: string; hora?: string; canal?: string; formato?: string; tema?: string; roteiro?: string; direcao?: string; legenda?: string }[];
+  posts?: { titulo: string; data?: string; hora?: string; canal?: string; formato?: string; tema?: string; roteiro?: string; /** Só no Reels: os começos para a equipe escolher. */ ganchos?: Gancho[]; direcao?: string; legenda?: string }[];
   memorias?: { categoria: string; texto: string }[];
   /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
   /** Só na capa de Reels: o vídeo de onde ela saiu. */ capa_de?: string;
@@ -104,7 +104,7 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
     const et = alvo.etapas;
     const etapas = {
       ...et,
-      roteiro: p.roteiro ? { ...et.roteiro, texto: p.roteiro, status: "Em aprovação" as const } : et.roteiro,
+      roteiro: p.roteiro ? { ...et.roteiro, texto: p.roteiro, ...(p.ganchos ? { ganchos: p.ganchos } : {}), status: "Em aprovação" as const } : et.roteiro,
       direcao: p.direcao ? { ...et.direcao, texto: p.direcao, status: "Em aprovação" as const } : et.direcao,
       legenda: p.legenda ? { ...et.legenda, texto: p.legenda, status: "Em aprovação" as const } : et.legenda,
     };
