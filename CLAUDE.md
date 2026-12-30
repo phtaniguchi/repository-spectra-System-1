@@ -46,6 +46,7 @@ node scripts/teste-espiao.mjs && python3 scripts/teste-espiao.py    # Espião: r
 python3 scripts/teste-edicao.py && node scripts/teste-fala-repetida.mjs && node scripts/teste-estilos.mjs  # Editar vídeo: escolhas por vídeo, pedido, ajuste e fala repetida (o banco: scripts/teste-edicao.mjs)
 python3 scripts/teste-jeito.py                                     # jeito de editar de cada cliente: guardar, abrir marcado, mudar só um vídeo
 node scripts/teste-ganchos.mjs && python3 scripts/teste-ganchos.py      # três começos do Reels: opções do Redator, escolha em Aprovações e na tela do post
+node scripts/teste-modelo.mjs && python3 scripts/teste-modelo.py        # peça aprovada vira modelo: marcar, trocar, o que cada agente recebe (o banco: scripts/teste-modelo-banco.mjs)
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-andamento.py                                 # andamento dos pedidos: enviado, em produção, em Aprovações, falha, Mac desligado
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões

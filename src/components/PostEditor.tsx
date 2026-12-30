@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { comGancho } from "@/lib/ganchos";
 import EscolherGancho from "./EscolherGancho";
 import { Link } from "react-router-dom";
-import { Bold, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { Bold, Bookmark, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { useClientes, useFila } from "@/lib/hooks";
 import { comEntregaDeMidia, podeEnviar, retrato, situacaoGeral, situacoes } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
-import { ETAPAS_POST, FORMATOS, REDES_POST, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type MidiaItem, type Post } from "@/lib/types";
+import { ETAPAS_POST, FORMATOS, REDES_POST, postStatus, resumoPortal, type Arquivo, type Doc, type EtapaKey, type Mensagem, type MidiaItem, type Post } from "@/lib/types";
 import { clienteDecide, ROTULO_CLIENTE, situacaoCliente, useRespostas } from "@/lib/cliente";
 import { ehImagem, passaDoLimite } from "@/lib/anexos";
 import { useEnvios } from "@/lib/publicar";
@@ -18,6 +18,7 @@ import { semCapaVelha, situacaoCapa, videoDoReels } from "@/lib/capa";
 import CapaReels from "./CapaReels";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
+import ModeloPost from "./ModeloPost";
 import { semEdicaoVelha } from "@/lib/edicao";
 import DirectorRequest from "./DirectorRequest";
 import PublicacaoPost from "./PublicacaoPost";
@@ -63,12 +64,13 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const { respostas } = useRespostas(p.clienteId);
   const resposta = id ? respostas.get(id) : undefined;
   const doCliente = situacaoCliente(vivo ?? p, resposta);
+  const podeModelo = !!vivo && (postStatus(vivo) === "Aprovado" || !!vivo.modelo);
   const capa = situacaoCapa(vivo ?? p, id, cartoes, demandas);
   const noPortal = !!vivo && clienteDecide(vivo, !!cartoes.find((c) => c.postId === id)?.entregas.length || capa.s === "fazendo");
   const mudou = (k: EtapaKey) => retrato(p, k) !== retrato(base.current, k);
   const programado = (vivo ?? p).publicacao === "Programação automática";
   const [etapa, setEtapa] = useState<EtapaKey>("tema");
-  const [painel, setPainel] = useState<null | "formato" | "notas" | "replicar">(null);
+  const [painel, setPainel] = useState<null | "formato" | "notas" | "replicar" | "modelo">(null);
   const [nota, setNota] = useState("");
   const [rep, setRep] = useState<string[]>([]);
   const [repMidia, setRepMidia] = useState(false);
@@ -133,7 +135,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       if (capaNova && capaNova.id !== capaAntes && etapas.midia.capa?.id === capaAntes) etapas.midia = { ...etapas.midia, capa: capaNova, capaId: capaNova.id };
       etapas.midia = semCapaVelha(etapas.midia);
       const publicacao = agora && p.publicacao === base.current.publicacao ? agora.publicacao : p.publicacao;
-      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null };
+      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null, modelo: agora?.modelo ?? null };
       body.status = resumoPortal(body);
       const novoId = await saveDoc<Post>("posts", body, id);
       base.current = body; setP(body); setId(novoId); recarregar("posts");
@@ -170,7 +172,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const replicar = async () => {
     try {
       for (const cid of rep) {
-        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null,
+        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null, modelo: null,
           etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...p.etapas[e.k], status: "Rascunho", ...(e.k !== "midia" ? {} : !repMidia ? { itens: [], capaId: undefined, capa: undefined } : p.etapas.midia.capa ? { capaId: undefined, capa: undefined } : {}) /* a capa leva a logo deste cliente */ }])) as Post["etapas"] };
         await saveDoc<Post>("posts", copia);
       }
@@ -263,7 +265,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
 
         {painel && (
           <aside className="col card soft" style={{ padding: 14 }}>
-            <div className="row"><b className="grow">{painel === "formato" ? "Formato e redes" : painel === "notas" ? "Notas internas do post" : "Replicar conteúdo"}</b><button className="btn sm icon" aria-label="Fechar painel lateral" onClick={() => setPainel(null)}><X size={14} /></button></div>
+            <div className="row"><b className="grow">{painel === "formato" ? "Formato e redes" : painel === "notas" ? "Notas internas do post" : painel === "modelo" ? "Modelo para os próximos" : "Replicar conteúdo"}</b><button className="btn sm icon" aria-label="Fechar painel lateral" onClick={() => setPainel(null)}><X size={14} /></button></div>
             {painel === "formato" && <>
               <Field label="Canal do conteúdo"><select className="sel" value={p.canal} onChange={(e) => setP({ ...p, canal: e.target.value as Post["canal"] })}><option>Feed</option><option>Stories</option></select></Field>
               <div className="field">Formato do conteúdo{FORMATOS.map((f) => <label key={f} className="row small"><input type="radio" name="fmt" checked={p.formato === f} onChange={() => setP({ ...p, formato: f })} />{f} <span className="muted">{f === "Estático" ? "Mídia única" : f === "Carrossel" ? "Múltiplos slides" : "Vídeo vertical"}</span></label>)}</div>
@@ -276,6 +278,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
               {!id && <span className="small">Salve o conteúdo primeiro para registrar mensagens internas.</span>}
               <textarea className="ta" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="O que a equipe precisa saber?" /><button className="btn sm dark" onClick={enviarNota}>Enviar mensagem</button>
             </>}
+            {painel === "modelo" && vivo && <ModeloPost key={vivo.modelo?.em ?? ""} post={vivo} posts={posts} cliente={cli?.nome} onPronto={() => setPainel(null)} />}
             {painel === "replicar" && <>
               <span className="small muted">Escolha os clientes que receberão uma cópia como rascunho. Aprovações e programação não são copiadas.</span>
               {clientes.map((c) => <label key={c.id} className="row small"><input type="checkbox" disabled={c.id === p.clienteId} checked={c.id === p.clienteId || rep.includes(c.id)} onChange={(e) => setRep(e.target.checked ? [...rep, c.id] : rep.filter((x) => x !== c.id))} />{c.nome}{c.id === p.clienteId && <span className="muted"> (atual)</span>}</label>)}
@@ -290,6 +293,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
           <button className="btn ghost" aria-pressed={painel === "formato"} onClick={() => alternar("formato")}><SlidersHorizontal size={17} />Formato e redes</button>
           <button className="btn ghost" title="Mensagens da equipe. O cliente não vê." aria-pressed={painel === "notas"} onClick={() => alternar("notas")}><MessageCircle size={17} />Notas internas</button>
           <button className="btn ghost" title="Copia este post para outros clientes" aria-pressed={painel === "replicar"} onClick={() => alternar("replicar")}><CopyPlus size={17} />Replicar</button>
+          {podeModelo && <button className="btn ghost" title="Os próximos posts deste tipo seguem o jeito deste" aria-pressed={painel === "modelo"} onClick={() => alternar("modelo")}><Bookmark size={17} fill={vivo?.modelo ? "currentColor" : "none"} />{vivo?.modelo ? "É o modelo" : "Usar como modelo"}</button>}
           {id && <button className="btn ghost danger" aria-label="Excluir conteúdo" onClick={() => setDel(true)}><Trash2 size={17} />Excluir</button>}
         </div>
         <span className="grow" />

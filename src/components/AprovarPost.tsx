@@ -12,6 +12,8 @@ import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
 import { situacaoCapa, videoDoReels } from "@/lib/capa";
 import { comGancho } from "@/lib/ganchos";
+import { tipoDeModelo } from "@/lib/modelo";
+import type { AgentOutput } from "@/lib/agents";
 import { entregaDoVideo } from "@/lib/edicao";
 import { AJUSTES, textoDoAjuste } from "@/lib/edicaoOpcoes";
 import EscolherGancho from "./EscolherGancho";
@@ -95,6 +97,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const IconeEtapa = ICONE_ETAPA[etapa];
   const origem = c.etapas[etapa] ?? null;
   const ag = origem && agentes.find((x) => x.id === origem.agente_id);
+  const modelo = etapa === "tema" ? undefined : (origem?.conteudo as AgentOutput | undefined)?.modelos?.find((m) => m.tipo === tipoDeModelo(c.post));
   const novaVersao = !!origem && c.postId !== null;
   const recusavel = c.proposta !== undefined || novaVersao;
 
@@ -166,6 +169,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             {!!edicao.avisos?.length && <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{edicao.avisos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
             {!!edicao.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
               {edicao.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}</>}
+          {modelo && <span className="small muted">Feito com base no modelo “{modelo.titulo}”.</span>}
           {origem?.resumo && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
           </div>
