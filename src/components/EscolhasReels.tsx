@@ -1,13 +1,15 @@
 // "Como você quer este vídeo?": a equipe escolhe a edição de cada Reels antes de mandar para o Editor de vídeo.
-import { Fragment, useRef, useState } from "react";
-import { Clapperboard, Upload } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Check, Clapperboard, Upload } from "lucide-react";
 import { MAX_MB, passaDoLimite } from "@/lib/anexos";
 import { saveDoc, uploadFile } from "@/lib/db";
 import { edicoesDoPost, type EntregaEdicao } from "@/lib/edicao";
 import { cabe, ESTILOS, estiloDe, faltaNaEscolha, GANCHO, GRUPOS, LEGENDA, limpar, modeloDe, MODELOS, nomes, trocarModelo, valor, type Escolhas, type ItemEdicao } from "@/lib/edicaoOpcoes";
 import { fmtDay } from "@/lib/format";
 import type { Arquivo, Demanda, Doc, Post } from "@/lib/types";
+import { ehArquivoDeVideo, enviarVideo, useEnviosVideo } from "@/lib/videos";
 import { Field, Modal, errMsg, useToast } from "./ui";
+import { EnviosVideo } from "./VideosBrutos";
 
 /** Desenho de cada modelo: a pessoa, a imagem e o texto, no lugar em que aparecem. */
 function Mini({ id }: { id: string }) {
@@ -35,6 +37,7 @@ function Demo({ id }: { id: string }) {
     <span className="dm-q">{pessoa}</span>
     {id === "animacoes" && <><span className="dm-pop a">🔥</span><span className="dm-pop b">💧</span><span className="dm-pop c">🌈</span></>}
     {id === "destaque" && <span className="dm-forte"><i><small>tinha o</small>FOGO</i><i><small>virou</small>LUZ</i></span>}
+    {id === "reais" && <span className="dm-reais"><i>🌊</i><i>💡</i></span>}
     <span className="dm-leg"><b>TINHA O FOGO</b><b>E A ÁGUA</b><b>VIROU LUZ</b></span></span>;
 }
 
@@ -58,7 +61,12 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
   const topo = useRef<HTMLDivElement>(null);
   const [enviadas, setEnviadas] = useState<string[]>([]);
   const m = modeloDe(e.modelo), est = estiloDe(e), imagens = new Set([...arquivos.filter((a) => a.postId === postId && a.assetId && /^image\//.test(a.tipo ?? "")).map((a) => a.id), ...enviadas]).size;
-  const falta = faltaNaEscolha(e, imagens), por = (k: string, v: unknown) => setE((x) => ({ ...x, [k]: v }));
+  // Vídeos do post: a gravação de quem fala e, no estilo Cenas reais, as cenas de apoio. A cena enviada por aqui já chega marcada.
+  const videos = arquivos.filter((a) => a.postId === postId && (a.videoId || (a.assetId && /^video\//.test(a.tipo ?? "")))).map((a) => ({ id: (a.videoId || a.assetId)!, nome: a.nome }));
+  const [mandadas, setMandadas] = useState<{ nome: string; antes: string[] }[]>([]), envios = useEnviosVideo(postId);
+  const chegou = mandadas.map((x) => videos.find((v) => v.nome === x.nome && !x.antes.includes(v.id))?.id).filter(Boolean).join();
+  useEffect(() => { if (!chegou) return; const ids = chegou.split(","); setE((x) => ({ ...x, cenas: [...new Set([...(x.cenas ?? []), ...ids])] })); setMandadas((l) => l.filter((x) => !videos.some((v) => v.nome === x.nome && !x.antes.includes(v.id)))); }, [chegou]); // eslint-disable-line react-hooks/exhaustive-deps
+  const falta = est.cenas && envios.length ? "Espere os vídeos terminarem de subir." : faltaNaEscolha(e, imagens, videos.map((v) => v.id)), por = (k: string, v: unknown) => setE((x) => ({ ...x, [k]: v }));
   const aprovados = m.aprovado ? demandas.filter((d) => d.tipo === "editar_reels" && d.status === "entregue" && !(d.resultado as EntregaEdicao | null)?.amostra && !edicoesDoPost(postId, demandas).includes(d)) : [];
   const marcar = (i: ItemEdicao, id: string) => {
     if (!i.varios) return por(i.id, id);
@@ -88,6 +96,12 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
     <div className="row"><label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{busy === "imagens" ? "Enviando…" : "Enviar imagens"}
       <input type="file" hidden multiple accept="image/*" disabled={!!busy} onChange={(ev) => { const fs = [...(ev.target.files ?? [])]; ev.target.value = ""; mandarImagens(fs); }} /></label>
       <span className="small muted">{imagens ? `${imagens} ${imagens === 1 ? "imagem" : "imagens"} neste post.` : est.imagens || m.imagens ? "Nenhuma imagem neste post ainda." : "Sem imagem, a IA desenha uma ilustração do que você fala."}</span></div>);
+  const mandarCenas = (fs: File[]) => { for (const f of fs) { const motivo = ehArquivoDeVideo(f) ? enviarVideo(f, post.clienteId, postId) : `${f.name} não é um vídeo.`; if (motivo) toast(motivo); else setMandadas((l) => [...l, { nome: f.name, antes: videos.map((v) => v.id) }]); } };
+  const cenasDoPost = (
+    <div className="col" style={{ gap: 8 }}><span className="small"><b>Quais vídeos são cenas de apoio?</b> Marque os que mostram o produto, o serviço ou o lugar. O vídeo de quem fala fica sem marcar.</span>
+      <div className="row" style={{ gap: 6 }} role="group" aria-label="Cenas de apoio">{videos.map((v) => { const on = !!e.cenas?.includes(v.id); return <button key={v.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => por("cenas", on ? e.cenas!.filter((x) => x !== v.id) : [...(e.cenas ?? []), v.id])}>{on && <Check size={13} aria-hidden="true" />}{v.nome}</button>; })}
+        <label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />Enviar cenas<input type="file" hidden multiple accept="video/*,.mov,.mp4,.m4v" onChange={(ev) => { const fs = [...(ev.target.files ?? [])]; ev.target.value = ""; mandarCenas(fs); }} /></label></div>
+      <EnviosVideo envios={envios} /></div>);
   const Arq = ({ campo, rotulo, aceita }: { campo: "referencia" | "musica_arquivo"; rotulo: string; aceita: string }) => (
     <div className="row"><label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{busy === campo ? "Enviando…" : e[campo] ? "Trocar arquivo" : rotulo}
       <input type="file" hidden accept={aceita} disabled={!!busy} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; mandar(campo, f); }} /></label>
@@ -102,9 +116,10 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
     <Modal size="mid" title="Como você quer este vídeo?" sub={post.titulo} onClose={onClose}
       footer={<><span className="small grow" role="status" style={falta ? { color: "var(--danger)" } : undefined}>{falta ?? [est.nome, `Legenda: ${nomes(e, LEGENDA)[0].toLowerCase()}`, `Gancho: ${nomes(e, GANCHO)[0].toLowerCase()}`, m.nome, ...resumo].join(" · ")}</span>
         <button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="button" className="btn primary" disabled={!!busy || !!falta} onClick={pedir}><Clapperboard size={15} />{busy === "pedir" ? "Enviando…" : "Editar vídeo"}</button></>}>
-      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-5" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
+      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-6" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
         <button key={x.id} type="button" className="mv-b" aria-pressed={est.id === x.id} onClick={() => por("estilo", x.id)}>
           <Demo id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
+      {est.cenas && cenasDoPost}
       {(est.imagens || est.id === "dividida") && imagensDoPost}
       {([[2, LEGENDA], [3, GANCHO]] as const).map(([n, i]) => <Fragment key={i.id}><Passo n={n} nome={n === 2 ? "Legenda" : "Gancho"} />
         {n === 3 && m.id === "pergunta" ? <span className="small muted">Neste tipo de vídeo, a abertura é o cartão com a pergunta.</span>

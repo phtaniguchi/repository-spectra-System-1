@@ -21,4 +21,12 @@ let [d] = ver([D("virou um *espectro* de luz", "Luz.", 2.1)]); assert.equal(d.em
 assert.equal(ver([D("frase que ninguém disse", "frase", 2)]).length, 0); assert.equal(ver([D("um espectro de luz", "gato", 2.4)]).length, 0);
 assert.equal(ver([D("a gente juntou os dois", "juntou", 0), D("um espectro de luz", "luz", 2.4)], { forca: "poucas" }).length, 1); // no máximo o que a equipe pediu
 assert.equal(ver([D("a gente juntou os dois", "gente", 0), D("a gente pensou", "gente", 4)]).length, 1); // a mesma palavra só uma vez
+// Cenas reais: só pedaço que existe, com fala ligada a ele e sem repetir
+o = r({ estilo: "reais" }); const cs = [{ nome: "cena1", video: true, seg: 6, ver: "", original: "a" }, { nome: "cena2", video: true, seg: 2.5, ver: "", original: "b" }]; assert.equal(o.legenda, "pequena"); assert.ok(!o.elementos.includes("ilustracoes")); assert.ok(tiposPermitidos(o, cs).has("cena") && !tiposPermitidos(o, cs).has("imagem") && !tiposPermitidos(o, img).has("cena"));
+const C = (cena, em, sai, inicio, x = {}) => ({ tipo: "cena", cena, em, sai, inicio, fala: "a gente juntou os dois", ...x }), cen = (l) => conferirPecas(l, 30, o, cs, fala).pecas;
+let c = cen([C("cena1", 3, 6, 5)]); assert.equal(c[0].inicio, 2.9); assert.equal(c[0].sai, 6); // começa antes para caber
+c = cen([C("cena2", 3, 8, 0)]); assert.ok(Math.abs(c[0].sai - 5.4) < 0.01); // cena curta encurta a peça
+assert.equal(cen([C("cena1", 3, 5, 1), C("cena1", 9, 11, 1.5)]).length, 1); assert.equal(cen([C("cena1", 3, 5, 0), C("cena1", 9, 11, 3)]).length, 2);
+assert.equal(cen([C("cena9", 3, 5, 0), C("cena1", 3, 5, 0, { fala: "" })]).length, 0);
+c = cen([C("cena1", 3, 5, 0), C("cena2", 5, 7, 0)]); assert.equal(c[0].sai, 5); // uma emenda na outra
 console.log("estilos: ok");

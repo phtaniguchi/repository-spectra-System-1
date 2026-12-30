@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { cenaCartao, cenaDestaque, cenaDoKit, cenaGancho, cenaImagem, cenaPergunta, estiloDaLegenda } from "./cenas-edicao.mjs";
 import { lerFala, suspeitas, tirarDoCorte, tirarRepeticoes } from "./repeticoes-edicao.mjs";
 import { cenaDesenho, desenhar, lerPalavras } from "./desenhos-edicao.mjs";
-import { completarOpcoes, conferirPecas, estiloDe, LISTA, modeloDe, pedidoDeEstilo, resolverOpcoes, textosNaTela, txt } from "./pecas-edicao.mjs";
+import { completarOpcoes, conferirPecas, estiloDe, LISTA, modeloDe, pedidoDeEstilo, resolverOpcoes, textosNaTela, tiposPermitidos, txt } from "./pecas-edicao.mjs";
 
 const CASA = homedir();
 export const SKILL = process.env.SPECTRA_EDITOR ?? join(CASA, ".claude", "skills", "editor-video");
@@ -76,9 +76,9 @@ const conferirVideo = (final, proj, montagem, fala, o) => {
 
 /** Tamanho, duração e som de um vídeo. */
 export async function medir(arq) {
-  const { out } = await rodar(FFPROBE, ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", arq], { limite: 60_000 });
+  const { out } = await rodar(FFPROBE, ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,color_transfer", "-of", "json", arq], { limite: 60_000 });
   const j = JSON.parse(out), v = j.streams?.find((s) => s.codec_type === "video");
-  return { seg: Number(j.format?.duration) || 0, som: !!j.streams?.some((s) => s.codec_type === "audio"), video: !!v, w: v?.width, h: v?.height };
+  return { seg: Number(j.format?.duration) || 0, som: !!j.streams?.some((s) => s.codec_type === "audio"), video: !!v, w: v?.width, h: v?.height, hdr: ["arib-std-b67", "smpte2084"].includes(v?.color_transfer) };
 }
 
 // ---------- decisões do Claude, conferidas ----------
@@ -203,6 +203,24 @@ async function comporImagem(img, w, h, area, saida) {
   return { x, y, w: iw, h: ih };
 }
 
+// Vídeo do iPhone em HDR fica lavado sem esta conversão.
+const SDR = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,";
+/** Folha de quadros de uma cena de apoio, com o segundo de cada quadro, para o Claude escolher o pedaço. */
+async function folhaDaCena(arq, m, alvo) {
+  const n = Math.min(20, Math.max(4, Math.round(m.seg / 1.5))), passo = m.seg / n;
+  await rodar(FFMPEG, ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", arq, "-an", "-vf", `fps=${(1 / passo).toFixed(5)}:start_time=0:round=down,${m.hdr ? SDR : ""}scale=300:300:force_original_aspect_ratio=decrease,pad=300:300:(ow-iw)/2:(oh-ih)/2,drawtext=fontfile=${join(SKILL, "modelo-projeto", "assets", "fontes", "Montserrat.ttf")}:text='%{pts\\:flt}':fontsize=26:fontcolor=white:box=1:boxcolor=black@0.7:boxborderw=5:x=8:y=8,tile=5x${Math.ceil(n / 5)}`, "-frames:v", "1", "-q:v", "3", alvo], { limite: 5 * 60_000 });
+}
+/** O pedaço da cena que entra no vídeo: tela cheia, sem som. Cena deitada é recortada em volta do assunto, e só cena clara ganha uma sombra suave atrás da legenda, para não apagar o produto. */
+async function recortarCena(c, inicio, seg, { foco = 0.5, encaixe }, saida) {
+  const cheia = (x) => `scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*${x.toFixed(3)}:(ih-1920)/2`, cor = c.hdr ? SDR : "", fim = "fps=30,setsar=1,tpad=stop_mode=clone:stop_duration=0.5[v]";
+  // Inteira: o quadro todo na largura, acima da faixa da legenda, sobre ele mesmo desfocado.
+  const quadro = encaixe === "inteira" && c.w / c.h > 0.7 ? `[0:v]${cor}split[a][b];[a]${cheia(0.5)},gblur=sigma=34,eq=brightness=-0.16[f];[b]scale=1080:-2:flags=lanczos[i];[f][i]overlay=0:max(230\\,(1330-h)/2),${fim}` : `[0:v]${cor}${cheia(foco)},${fim}`;
+  const { out: luz } = await rodar(FFMPEG, ["-hide_banner", "-nostdin", "-ss", inicio.toFixed(3), "-i", c.arq, "-t", seg.toFixed(3), "-an", "-filter_complex", `${quadro};[v]fps=2,crop=800:240:140:1180,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-[o]`, "-map", "[o]", "-f", "null", "-"]);
+  const claro = Math.max(0, ...[...luz.matchAll(/YAVG=([\d.]+)/g)].map((m) => +m[1])), forte = Math.round(Math.min(1, Math.max(0, (claro - 70) / 110)) * 140);
+  await rodar(FFMPEG, ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", inicio.toFixed(3), "-i", c.arq, "-t", (seg + 0.3).toFixed(3), "-f", "lavfi", "-i", `color=black:s=1080x1920:r=1:d=1,format=rgba,geq=r=8:g=6:b=14:a='${forte}*min(clip((Y-980)/240,0,1),1-0.6*clip((Y-1420)/260,0,1))'`, "-an",
+    "-filter_complex", `[1]loop=-1:1:0[s];${quadro};[v][s]overlay=shortest=1,format=yuv420p`, "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-g", "15", "-movflags", "+faststart", saida], { limite: 5 * 60_000 });
+}
+
 /** Transforma as peças conferidas em blocos, animações e cenas do projeto. */
 async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, desenhos }) {
   // Onde cada ilustração cabe: acima da cabeça, na metade de cima (a pessoa desce) ou na tela cheia.
@@ -233,8 +251,21 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
       }
     }
   }
+  // Cenas de apoio: em tela cheia, com a voz por baixo. Menos de 0,7 s entre duas não dá para voltar à pessoa: a primeira segue até a outra, se tiver imagem.
+  // Sobra de menos de 0,9 s da pessoa entre um corte e a cena vira um pisca: a cena encosta no corte, quando tem imagem para isso.
+  const cortes = JSON.parse(readFileSync(join(edit, "cut_timeline.json"), "utf8")).segments.slice(1).map((s) => s.out_start);
+  const reais = pecas.filter((p) => p.tipo === "cena");
+  for (const [i, p] of reais.entries()) {
+    const c = imagens.find((x) => x.nome === p.cena), nome = `assets/${p.id}.mp4`, prox = reais[i + 1], cabe = (a, b) => b - a <= c.seg - 0.1, antes = cortes.findLast((x) => x < p.em && p.em - x < 0.9 && x >= (reais[i - 1]?.sai ?? 0));
+    let ate = dur - p.sai < 0.5 ? dur : prox && prox.em - p.sai < 0.7 ? prox.em : p.sai;
+    const em = p.em < 0.4 ? 0 : antes !== undefined && cabe(antes, ate) ? antes : p.em, depois = cortes.find((x) => x > ate && x - ate < 0.9 && x <= (prox?.em ?? dur));
+    if (depois !== undefined && cabe(em, depois)) ate = depois;
+    await recortarCena(c, Math.max(0, Math.min(p.inicio, c.seg - 0.1 - (ate - em))), ate - em, p, join(proj, nome));
+    Object.assign(p, { em, sai: ate }); // quem confere o vídeo vê os tempos de verdade
+    blocos.push({ cena: "prova", de: em, ate, arquivo: nome, encaixe: "cobrir" });
+  }
   // A divisão da tela troca no corte mais perto, e a ilustração troca junto: sem metade vazia nem rosto fora do quadro.
-  const cortes = JSON.parse(readFileSync(join(edit, "cut_timeline.json"), "utf8")).segments.slice(1).map((s) => s.out_start), noCorte = (t, folga) => cortes.find((c) => Math.abs(c - t) <= folga) ?? t;
+  const noCorte = (t, folga) => cortes.find((c) => Math.abs(c - t) <= folga) ?? t;
   const livre = (a, b) => !blocos.some((x) => a < x.ate && b > x.de);
   for (const p of pecas) {
     const id = `c_${p.id}`;
@@ -357,6 +388,7 @@ ${dados("roteiro", o.roteiro || "Sem roteiro.")}
 ${dados("pecas_na_tela", JSON.stringify([...montagem.animacoes.map(({ tipo, texto, titulo, principal, rotulo, o_que, mostra, em, sai }) => ({ tipo, texto: texto ?? titulo ?? principal ?? rotulo, mostra: o_que ?? mostra, em, sai })), montagem.final && { tipo: "cartão do fim", ...montagem.final }].filter(Boolean)))}
 
 O cartão do fim é nosso: ninguém precisa ter dito. A legenda fica o tempo todo: ela embaixo e um texto grande em cima ao mesmo tempo é o certo. Reprove só por defeito que o público notaria: texto em cima dos olhos ou da boca, palavra cortada ou escrita errada, peças uma em cima da outra, texto que ninguém disse, imagem ou ilustração que não tem a ver com a fala daquele momento ou que não dá para reconhecer.
+Cena de apoio cortada nas beiradas é normal; só reprove se o assunto dela ficou fora do quadro.
 Letra aparecendo pela metade ou legenda mais apagada num quadro é a animação de entrada e saída, não é defeito.
 Formato: {"ok":true} ou {"ok":false,"problemas":["o que está errado, em que tempo, e como corrigir"]}`;
 
@@ -364,7 +396,7 @@ Formato: {"ok":true} ou {"ok":false,"problemas":["o que está errado, em que tem
 const CORTE_DA_AMOSTRA = 12;
 
 /**
- * o: { pasta, videos: [caminho], titulo, roteiro, direcao, edicao, cliente, cores, opcoes, imagens: [{ arq, nome }], musica, referencia, modelo_aprovado,
+ * o: { pasta, videos: [caminho], titulo, roteiro, direcao, edicao, cliente, cores, opcoes, imagens: [{ arq, nome }], cenas: [{ arq, nome }] (vídeos de apoio), musica, referencia, modelo_aprovado,
  *      ajuste, anterior, continuar (faz inteiro o que a amostra mostrou), pensar(prompt) → objeto, avisar(texto) }
  * Devolve { arquivo, seg, fala, decisoes, nota, avisos, amostra, outras: [{ arquivo, seg, nome }] }.
  */
@@ -376,10 +408,11 @@ export async function editarVideo(o) {
   o.op = resolverOpcoes(o.opcoes); if (o.ajuste) ajusteDeSom(o.op, o.ajuste);
 
   // 1. Gravações: com som, e em tamanho que o Mac aguenta. Com o pedido, o barulho de fundo sai já aqui.
-  const fontes = {}, avisos = []; let total = 0;
+  const fontes = {}, avisos = [], cenas = estiloDe(o.op).cenas ? [...(o.cenas ?? [])] : []; let total = 0;
   for (const [i, v] of o.videos.entries()) {
     const m = await medir(v).catch(() => null);
     if (!m?.video) { avisos.push(`Não consegui abrir ${basename(v)}.`); continue; }
+    if (!m.som && estiloDe(o.op).cenas) { cenas.push({ arq: v, nome: basename(v) }); continue; } // sem som, só pode ser cena de apoio
     if (!m.som) { avisos.push(`${basename(v)} não tem som e ficou de fora.`); continue; }
     const nome = `v${i + 1}`, alvo = join(brutos, nome + extname(v).toLowerCase());
     if (o.reaproveitar && existsSync(alvo)) { /* teste: a gravação já está aqui */ }
@@ -397,7 +430,12 @@ export async function editarVideo(o) {
     const nome = `img${i + 1}`;
     try { imagens.push({ nome, original: txt(x.nome, 80), ver: join(vistas, `${nome}.jpg`), ...(await abrirImagem(x.arq, join(vistas, `${nome}.jpg`))) }); } catch { avisos.push(`Não consegui abrir a imagem ${txt(x.nome, 60)}.`); }
   }
-  if (modeloDe(o.op).imagens && !imagens.length) throw naoServe(`O modelo "${modeloDe(o.op).nome}" precisa de fotos ou prints no material do post.`);
+  for (const [i, x] of cenas.slice(0, 12).entries()) {
+    const nome = `cena${i + 1}`, ver = join(vistas, `${nome}.jpg`);
+    try { const m = await medir(x.arq); if (!m.video || m.seg < 1.5) throw new Error("curta"); await folhaDaCena(x.arq, m, ver); imagens.push({ nome, original: txt(x.nome, 80), ver, arq: x.arq, video: true, ...m }); } catch { avisos.push(`Não consegui usar a cena ${txt(x.nome, 60)}.`); }
+  }
+  if (estiloDe(o.op).cenas && !imagens.some((i) => i.video)) throw naoServe(`O estilo "${estiloDe(o.op).nome}" precisa de vídeos do produto, do serviço ou do lugar. Envie e marque quais são as cenas de apoio.`);
+  if (modeloDe(o.op).imagens && !imagens.some((i) => !i.video)) throw naoServe(`O modelo "${modeloDe(o.op).nome}" precisa de fotos ou prints no material do post.`);
   if (estiloDe(o.op).imagens && !imagens.length) throw naoServe(`O estilo "${estiloDe(o.op).nome}" precisa de fotos ou prints no material do post.`);
   if (o.op.musica === "arquivo" && !o.musica) throw naoServe("Falta o arquivo da música no pedido.");
   let guia = "", corDaReferencia = null;
@@ -559,7 +597,9 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
     ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(M.fim_sem_corte(t, 0.7), B), duration=0.7, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["{'opacity': 1, 'duration': 0.6}, t)\n            M.som('whoosh', t + 0.35, -12, 'moldura')", "{'opacity': 1, 'duration': 0.01}, t)\n            M.som('whoosh', t, -12, 'moldura')"],
     ["M.FT('#frame', {'clipPath': M.clip(MOL, R)}, {'clipPath': M.clip(FULL, 0), 'duration': 0.55, 'ease': 'power3.inOut'}, t)", "M.SET('#frame', {'clipPath': M.clip(FULL, 0)}, t)"], ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(t + 0.55, B), duration=0.55, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["M.TO('#bg', {'opacity': 0, 'duration': 0.3}, t + 0.4)", "M.TO('#bg', {'opacity': 0, 'duration': 0.01}, t)"]]);
   // No Destaque a legenda é só a letra, sem a faixa: a sombra segura a leitura no fundo claro.
-  if (op.estilo === "destaque" && legenda === "discreta") retocar(proj, [["background:rgba(18,14,28,.74);text-shadow:0 1px 2px rgba(0,0,0,.35)", "text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7);-webkit-text-stroke:7px rgba(20,16,30,.62);paint-order:stroke fill"], ["fs = F['fonte_leg_discreta']", "fs = 54"]]);
+  if (["destaque", "reais"].includes(op.estilo) && legenda === "discreta") retocar(proj, [["background:rgba(18,14,28,.74);text-shadow:0 1px 2px rgba(0,0,0,.35)", "text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7);-webkit-text-stroke:7px rgba(20,16,30,.62);paint-order:stroke fill"], ["fs = F['fonte_leg_discreta']", "fs = 54"]]);
+  // Com uma cena atrás da outra, um som a cada troca cansa: só entra se a equipe pediu som em tudo.
+  if (op.estilo === "reais" && op.som !== "cada") retocar(proj, [["            M.som('whoosh', b['de'], SOM_PEQUENO, f'prova{i}')", "            pass"]]);
   const palavrasPorVez = op.estilo_legenda === "gigante" ? 1 : { calmo: 4, equilibrado: 3, rapido: 2 }[op.ritmo];
   const base = { ...JSON.parse(readFileSync(cfgArq, "utf8")), titulo: txt(o.titulo, 80) || "Reels", estilo, legenda: { ligada: legenda !== "sem", estilo: legenda === "discreta" ? "discreta" : "padrao", max_palavras: palavrasPorVez, na_moldura: false }, segura_fim: 0.8, blocos: [{ cena: "tela_cheia", de: 0, zoom: 1 }], animacoes: [], sons: [] };
   if (op.pessoa !== "quadro") base.moldura = { caixa: METADE };
@@ -577,7 +617,7 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
   // Montagem: o Claude escolhe as peças; o que o editor recusar volta para ele uma vez.
   const amostra = op.entrega === "amostra" && !o.ajuste && !o.continuar && dur > CORTE_DA_AMOSTRA + 3;
   const final = join(proj, "renders", "final.mp4"), folha = join(proj, "renders", "portao.png");
-  let montagem, problema = "", resultado, recusas = 0;
+  let montagem, problema = "", resultado, recusas = 0, semCena = false, cobrou = false;
   for (let volta = 0; volta < 3; volta++) {
     const repetir = o.continuar && volta === 0 && !problema ? { animacoes: [...(o.anterior?.montagem?.animacoes ?? []), ...(o.anterior?.montagem?.final ? [{ tipo: "final", ...o.anterior.montagem.final }] : [])], correcoes: o.anterior?.montagem?.correcoes, rodape: o.anterior?.montagem?.rodape, nota: o.anterior?.montagem?.nota } : null;
     const r = repetir ?? await o.pensar(promptMontagem(o, palavras, dur, "Texto grande vai no topo, acima da cabeça.", estiloPedido) + (problema ? `\n\nSua montagem anterior:\n${JSON.stringify(semDesenho(montagem))}\nO que precisa mudar:\n${problema}\nMande a montagem inteira de novo, corrigida.` : ""));
@@ -591,6 +631,8 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
     rmSync(join(proj, "assets", "sfx"), { recursive: true, force: true });
     try {
       const m = await montarProjeto({ proj, edit, pecas: c.pecas, dur, op, imagens, rostos, desenhos });
+      // Vídeo de cenas sem cena nenhuma não é o que a equipe pediu: volta uma vez, e depois sai com o aviso.
+      semCena = tiposPermitidos(op, imagens).has("cena") && !c.pecas.some((p) => p.tipo === "cena");
       montagem = { animacoes: c.pecas.filter((p) => !m.tiradas.has(p.id)).map((p) => (desenhos.has(p.id) ? { ...p, desenho: desenhos.get(p.id) } : p)), ...(c.final ? { final: c.final } : {}), correcoes: conferirCorrecoes(r?.correcoes), nota: txt(r?.nota, 500), rodape: txt(r?.rodape, 70) };
       const cfg = { ...base, animacoes: m.animacoes, correcoes: montagem.correcoes, blocos: m.blocos, cenas_proprias: m.cenas };
       // No destaque, a própria frase é a legenda daquele instante: a pequena sai para não escrever duas vezes.
@@ -615,6 +657,7 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
       problema = `O editor recusou: ${e.message.slice(-1500)}`; avisar(problema); if (++recusas > 2) throw new FalhaNaEdicao(`A montagem não passou na conferência. ${e.message.slice(-300)}`); volta--; continue;
     }
     passo("conferência do projeto");
+    if (semCena && !cobrou) { cobrou = true; problema = `${problema ? `${problema}\n` : ""}A equipe pediu o estilo Cenas reais e a montagem ficou sem nenhuma cena. Use as que combinam com a fala; a que não cabe na tela em pé entra com "encaixe":"inteira".`; avisar(problema); volta--; continue; }
     await py(["hf", "render", "--quality", "delivery", "--output", "renders/final.mp4"], { limite: 40 * 60_000 });
     passo("render");
     const portao = await conferirVideo(final, proj, montagem, fala, { aceita: "tudo", limite: 10 * 60_000 });
@@ -631,6 +674,8 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
   }
   if (!resultado?.passou) throw new FalhaNaEdicao(`O vídeo ficou pronto, mas não passou na conferência de qualidade. ${problema.slice(0, 400)}`);
   if (resultado.defeitos.length) avisos.push(...resultado.defeitos.map((d) => `Conferir: ${d}`));
+
+  if (semCena) avisos.push("Nenhuma cena de apoio entrou no vídeo. Veja o motivo no resumo e envie outras cenas, de preferência gravadas em pé.");
 
   // Música por baixo da voz, e o arquivo para as redes (o de entrega sai com mais de 100 MB).
   let pronta = final;
@@ -666,7 +711,7 @@ async function teste() {
   const agente = op.agente ?? join(dirname(fileURLToPath(import.meta.url)), "..", "agentes", "editor_video");
   const cliente = op.cliente ? JSON.parse(readFileSync(op.cliente, "utf8")) : null;
   const r = await editarVideo({ pasta: resolve(pasta), videos: videos.map((v) => resolve(v)), titulo: op.titulo, roteiro: op.roteiro ? readFileSync(op.roteiro, "utf8") : "", cliente, cores: cliente?.kit_visual?.cores,
-    ajuste: op.ajuste, opcoes: op.opcoes ? JSON.parse(readFileSync(op.opcoes, "utf8")) : null, imagens: (op.imagens ?? "").split(",").filter(Boolean).map((x) => ({ arq: resolve(x), nome: basename(x) })), musica: op.musica && resolve(op.musica), referencia: op.referencia && resolve(op.referencia),
+    ajuste: op.ajuste, opcoes: op.opcoes ? JSON.parse(readFileSync(op.opcoes, "utf8")) : null, imagens: (op.imagens ?? "").split(",").filter(Boolean).map((x) => ({ arq: resolve(x), nome: basename(x) })), cenas: (op.cenas ?? "").split(",").filter(Boolean).map((x) => ({ arq: resolve(x), nome: basename(x) })), musica: op.musica && resolve(op.musica), referencia: op.referencia && resolve(op.referencia),
     anterior: op.anterior ? JSON.parse(readFileSync(op.anterior, "utf8")) : null, reaproveitar: op.reaproveitar === "sim", continuar: op.continuar === "sim", foto: fotografar(), avisar: (t) => console.log(new Date().toISOString().slice(11, 19), t),
     pensar: async (p) => { const c = await rodarClaude(acharClaude(), agente, p, { ...EDITAR, extras: [...(EDITAR.extras ?? []), "--add-dir", resolve(pasta)] }); if (!c.ok) throw new FalhaNaEdicao(c.erro, c.cota); return extrairJson(c.texto); } });
   console.log(JSON.stringify({ ...r, fala: undefined }, null, 2));

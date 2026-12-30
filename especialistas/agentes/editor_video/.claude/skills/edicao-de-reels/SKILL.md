@@ -47,6 +47,10 @@ Essa parte do pedido manda: não use peça de fora da lista e siga o ritmo dela 
   como estão na fala e aponte a que pesa. Boa palavra é concreta e forte sem o resto.
   O trecho sozinho não pode inverter o que foi dito: de "seria impossível você não ganhar", use "seria impossível", nunca "você não ganhar". Duas frases coladas nunca viram destaque: deixe pelo menos 2 s de legenda pequena entre elas.
 
+- **Peça cena:** vídeo de apoio por cima da voz. Abra a folha de cada cena com Read antes de escolher. A cena mostra a coisa que está sendo dita naquele instante
+  (falou da pintura, aparece a pintura), entra na palavra e sai quando o assunto muda. A pessoa aparece primeiro, para o público saber quem fala, e volta no fecho.
+  Cena deitada com texto ou coisa larga vai com `"encaixe":"inteira"`. Prefira close, mão trabalhando e resultado pronto a plano aberto parado. Em saúde, nada de paciente.
+
 - **Imagem do post:** abra com Read antes de usar.
   Em saúde, imagem de antes e depois de paciente nunca entra.
 - O gancho quase sempre pede um `lettering` nos primeiros 3 segundos. Lettering de 2 ou 3 palavras lê melhor que de 6, e o editor

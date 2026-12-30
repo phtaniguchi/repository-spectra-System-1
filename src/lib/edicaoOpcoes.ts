@@ -2,11 +2,11 @@
 import lista from "../../especialistas/verificador/opcoes-edicao.json";
 
 export interface Opcao { id: string; nome: string; desc?: string; pronta: boolean }
-export interface EstiloVideo { id: string; nome: string; desc: string; pronta: boolean; imagens?: boolean; muda: Record<string, string>; /** Legenda e gancho que combinam com o estilo, enquanto a equipe não marcar outros. */ sugere?: Record<string, string>; base?: string[]; so?: string[]; soma?: string[]; tira?: string[] }
+export interface EstiloVideo { id: string; nome: string; desc: string; pronta: boolean; imagens?: boolean; /** Usa vídeos de apoio, marcados entre os do post. */ cenas?: boolean; muda: Record<string, string>; /** Legenda e gancho que combinam com o estilo, enquanto a equipe não marcar outros. */ sugere?: Record<string, string>; base?: string[]; so?: string[]; soma?: string[]; tira?: string[] }
 export interface ItemEdicao { id: string; nome: string; oculto?: boolean; /** Só aparece neste estilo. */ estilo?: string; varios?: boolean; padrao: string | string[]; opcoes: Opcao[] }
 export interface ModeloEdicao { id: string; nome: string; desc: string; pronta: boolean; muda: Record<string, string | string[]>; imagens?: boolean; pergunta?: string; aprovado?: boolean; referencia?: boolean }
 /** O que vai no pedido. Só o que a equipe mudou de verdade vai marcado; o resto segue o modelo. */
-export type Escolhas = { modelo: string; estilo?: string; detalhe?: string; livre?: string; referencia?: string; musica_arquivo?: string; aprovado?: string } & Record<string, unknown>;
+export type Escolhas = { modelo: string; estilo?: string; detalhe?: string; livre?: string; referencia?: string; musica_arquivo?: string; aprovado?: string; /** Ids dos vídeos do post que são cena de apoio. */ cenas?: string[] } & Record<string, unknown>;
 
 export const MODELOS = lista.modelos as unknown as ModeloEdicao[];
 export const ESTILOS = lista.estilos as unknown as EstiloVideo[];
@@ -29,7 +29,7 @@ export function valor(e: Escolhas, i: ItemEdicao): string | string[] {
 export const nomes = (e: Escolhas, i: ItemEdicao) => { const v = valor(e, i); return i.opcoes.filter((o) => (Array.isArray(v) ? v.includes(o.id) : v === o.id)).map((o) => o.nome); };
 
 /** Trocar o tipo de vídeo volta as opções para as dele; estilo, legenda, gancho e texto livre ficam. */
-export const trocarModelo = (e: Escolhas, modelo: string): Escolhas => ({ modelo, ...Object.fromEntries(["estilo", "legenda", "gancho", "livre"].filter((k) => e[k]).map((k) => [k, e[k]])) });
+export const trocarModelo = (e: Escolhas, modelo: string): Escolhas => ({ modelo, ...Object.fromEntries(["estilo", "cenas", "legenda", "gancho", "livre"].filter((k) => e[k]).map((k) => [k, e[k]])) });
 
 /** O Redator pode deixar sugestões na direção: "Edição sugerida: Aula curta" e "Estilo sugerido: Tela dividida". */
 export function sugestaoDoRedator(direcao: string): { modelo?: string; estilo?: string } {
@@ -38,8 +38,10 @@ export function sugestaoDoRedator(direcao: string): { modelo?: string; estilo?: 
 }
 
 /** O que falta para o modelo escolhido funcionar. */
-export function faltaNaEscolha(e: Escolhas, imagens: number): string | null {
-  const m = modeloDe(e.modelo);
+export function faltaNaEscolha(e: Escolhas, imagens: number, videos: string[] = []): string | null {
+  const m = modeloDe(e.modelo), cenas = videos.filter((v) => e.cenas?.includes(v)).length;
+  if (estiloDe(e).cenas && !cenas) return "Marque, no passo 1, quais vídeos são cenas de apoio.";
+  if (estiloDe(e).cenas && cenas === videos.length) return "Deixe sem marcar o vídeo de quem fala.";
   if (estiloDe(e).imagens && !imagens) return "A tela verde usa fotos no fundo. Envie as imagens aqui em cima, no passo 1.";
   if (m.imagens && !imagens) return "Este tipo de vídeo usa fotos ou prints. Envie as imagens no passo 4.";
   if (m.id === "pergunta" && !e.detalhe?.trim()) return "Escreva a pergunta que o vídeo responde.";
@@ -53,6 +55,7 @@ export function faltaNaEscolha(e: Escolhas, imagens: number): string | null {
 export function limpar(e: Escolhas): Escolhas {
   const r: Escolhas = { modelo: modeloDe(e.modelo).id, estilo: estiloDe(e).id };
   for (const i of ITENS) if (e[i.id] !== undefined && (!i.estilo || i.estilo === r.estilo)) r[i.id] = valor(e, i);
+  if (estiloDe(e).cenas && e.cenas?.length) r.cenas = e.cenas;
   for (const k of ["detalhe", "livre", "referencia", "musica_arquivo", "aprovado"] as const) { const v = e[k]?.trim(); if (v) r[k] = v; }
   return r;
 }

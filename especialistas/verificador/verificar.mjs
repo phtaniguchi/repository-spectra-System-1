@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { editarVideo, editorPronto } from "./editar.mjs";
 import { textosNaTela } from "./pecas-edicao.mjs";
 
-const VERSAO = "1.20.0";
+const VERSAO = "1.21.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -1477,11 +1477,15 @@ async function atenderEdicao(chave, bin, d) {
   try {
     const videos = await baixarGravacoes(Array.isArray(d.entrada?.videos) ? d.entrada.videos : [], join(pasta, "gravacoes"));
     if (!videos.length) return await falhar("definitivo", "Nenhuma gravação neste pedido.");
+    // A equipe marca na tela quais vídeos são cenas de apoio; o resto é a fala.
+    const deApoio = new Set(d.entrada?.opcoes?.estilo === "reais" && Array.isArray(d.entrada.opcoes.cenas) ? d.entrada.opcoes.cenas : []), ehCena = (_, i) => deApoio.has(d.entrada.videos[i]?.id);
+    const cenas = videos.map((arq, i) => ({ arq, nome: String(d.entrada.videos[i]?.nome ?? "cena") })).filter(ehCena), falados = videos.filter((_, i) => !ehCena(_, i));
+    if (!falados.length) return await falhar("definitivo", "Todos os vídeos foram marcados como cena de apoio. Deixe sem marcar a gravação de quem fala.");
     const en = d.entrada ?? {}, apoio = join(pasta, "apoio"); rmSync(apoio, { recursive: true, force: true });
     const imagens = await baixarApoio(en.imagens, join(apoio, "imagens"), EH_IMAGEM, false);
     const [musica] = await baixarApoio(en.musica ? [en.musica] : [], join(apoio, "musica"), EH_SOM, true), [referencia] = await baixarApoio(en.referencia ? [en.referencia] : [], join(apoio, "referencia"), EH_VIDEO, true);
     const trabalho = join(pasta, "trabalho"); rmSync(trabalho, { recursive: true, force: true }); mkdirSync(trabalho, { recursive: true });
-    const r = await editarVideo({ pasta: trabalho, videos, titulo: post.titulo, roteiro: post.roteiro, direcao: post.direcao, edicao: post.edicao, cliente: d.cliente, cores: d.cliente?.kit_visual?.cores,
+    const r = await editarVideo({ pasta: trabalho, videos: falados, cenas, titulo: post.titulo, roteiro: post.roteiro, direcao: post.direcao, edicao: post.edicao, cliente: d.cliente, cores: d.cliente?.kit_visual?.cores,
       opcoes: en.opcoes, imagens, musica: musica?.arq, referencia: referencia?.arq, modelo_aprovado: en.modelo_aprovado,
       ajuste: en.ajuste_pedido, anterior: en.decisoes_anteriores, continuar: en.continuar === true, foto: fotografar(), pensar, avisar: (t) => log(`edição ${id.slice(0, 8)}: ${String(t).slice(0, 300)}`) });
 

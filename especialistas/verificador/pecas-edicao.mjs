@@ -55,7 +55,8 @@ const DE_ELEMENTO = { ilustracoes: ["ilustracao"], frases: ["lettering"], nome: 
 export function tiposPermitidos(op, imagens = []) {
   // No ajuste a equipe pode pedir qualquer peça, mesmo uma que não estava marcada.
   const t = new Set((op.ajuste ? Object.keys(DE_ELEMENTO) : op.elementos).flatMap((e) => DE_ELEMENTO[e] ?? []));
-  if (!imagens.length) t.delete("imagem");
+  if (!imagens.some((i) => !i.video)) t.delete("imagem");
+  if (imagens.some((i) => i.video)) t.add("cena");
   if (op.modelo === "pergunta") t.add("pergunta");
   if (op.estilo === "destaque" || op.gancho === "fala") t.add("destaque");
   if (op.modelo === "pergunta" || op.gancho === "fala") return t;
@@ -79,6 +80,7 @@ const FORMATO = {
   busca: `{"tipo":"busca","termo":"o que se busca, até 6 palavras","em":14.2,"envio":16,"chamada":{"texto":"Comenta PALAVRA","em":17.8},"sai":20} (só se a fala chama para comentar ou pesquisar)`,
   esquema: `{"tipo":"esquema","forma":"etapas, grupos ou causa","titulo":"até 4 palavras","partes":[{"rotulo":"1 a 3 palavras","em":8.2}],"em":7.6,"sai":15} (tela cheia, a pessoa sai e a voz continua; de 2 a 5 partes, com 1 s ou mais entre elas; na forma "causa" a última é o efeito)`,
   imagem: `{"tipo":"imagem","imagem":"img1","mostra":"o que se vê nela","fala":"a frase exata da fala que fala disso","detalhe":[0.2,0.3,0.4,0.2],"em":5,"sai":9} (imagem do post, sem nenhum texto em cima; sem frase que fale dela, não use; "detalhe" é opcional: [x, y, largura, altura] de 0 a 1 do pedaço que a fala cita)`,
+  cena: `{"tipo":"cena","cena":"cena1","mostra":"o que se vê neste pedaço","fala":"a frase exata da fala que combina com ele","inicio":3.5,"encaixe":"cheia ou inteira","foco":0.5,"em":5,"sai":8} (vídeo de apoio em tela cheia, sem o som dele: a voz e a legenda continuam; "inicio" é o segundo da cena em que o pedaço começa; "encaixe": "cheia" preenche a tela e corta as sobras, para cena em pé ou assunto que cabe no meio; "inteira" mostra o quadro todo na largura, sobre ele mesmo desfocado, para tela de computador, texto ou coisa larga; "foco" só vale na cheia: onde está o assunto na largura do quadro, de 0, esquerda, a 1, direita)`,
   final: `{"tipo":"final","titulo":"a chamada, até 4 palavras","sub":"uma linha curta, até 5 palavras, ou vazio","botao":"até 3 palavras"} (cartão no fim, depois da fala; só repete a chamada dita ou a do roteiro)`,
 };
 const FORCA = { poucas: "Uma peça destaque a cada 8 a 10 segundos.", medias: "Uma peça destaque a cada 4 a 6 segundos.", muitas: "Uma peça destaque a cada 3 a 4 segundos." }, CADA = { poucas: 7, medias: 4, muitas: 2.6 };
@@ -91,11 +93,12 @@ export function pedidoDeEstilo(op, imagens = [], extra = "") {
     t.has("destaque") ? `${op.gancho === "fala" ? "O gancho é a peça destaque: a primeira começa na primeira frase do vídeo. " : ""}${op.estilo === "destaque" ? `${FORCA[op.forca]} Escolha a palavra que alguém lembraria no dia seguinte: número, resultado, problema, nome, virada. Nunca artigo, preposição ou verbo fraco. Lida sozinha, sem o resto do vídeo, a frase tem que dizer o mesmo que a pessoa disse: nunca corte uma negação ao meio (de \"seria impossível você não ganhar\", destaque \"seria impossível\", jamais \"você não ganhar\"). Distribua até o fim, sem repetir a mesma palavra.` : "Só essa: nenhuma outra peça destaque no vídeo."}` : "",
     op.gancho === "fala" ? "" : op.gancho === "sem" ? "Sem gancho escrito: nada na tela nos primeiros 3 segundos." : op.modelo === "pergunta" ? "" : t.has("gancho") ? "O gancho dos primeiros 3 segundos usa a peça gancho." : "O gancho dos primeiros 3 segundos usa a peça lettering, no topo.",
     `REGRAS DO PEDRO, acima de qualquer outra:
-${op.estilo === "destaque" ? "- A peça destaque não é caixa de texto: ela é a própria legenda, crescida. Conta como o texto daquele instante.\n" : ""}${op.estilo === "destaque" && !t.has("ilustracao") && !t.has("imagem") ? "" : `- Mostre, não escreva. Se a fala fala de uma coisa que dá para ver, ela vira ilustração${t.has("imagem") ? " ou imagem do post" : ""}, não texto. Ex.: "virou um espectro de luz" é um espectro de luz na tela, nunca a frase escrita.\n`}- A legenda aparece do começo ao fim, sozinha. Além dela, no máximo um texto por vez, sempre do mesmo tipo no vídeo inteiro. Nada de caixa de texto nova a cada frase.
+${op.estilo === "destaque" ? "- A peça destaque não é caixa de texto: ela é a própria legenda, crescida. Conta como o texto daquele instante.\n" : ""}${(op.estilo === "destaque" || t.has("cena")) && !t.has("ilustracao") && !t.has("imagem") ? "" : `- Mostre, não escreva. Se a fala fala de uma coisa que dá para ver, ela vira ilustração${t.has("imagem") ? " ou imagem do post" : ""}, não texto. Ex.: "virou um espectro de luz" é um espectro de luz na tela, nunca a frase escrita.\n`}- A legenda aparece do começo ao fim, sozinha. Além dela, no máximo um texto por vez, sempre do mesmo tipo no vídeo inteiro. Nada de caixa de texto nova a cada frase.
 - Imagem só entra se a fala fala do que ela mostra, e nunca leva texto em cima.
 ${t.has("ilustracao") ? `- A maior parte das peças é ilustração. Escolha coisas concretas e fáceis de reconhecer, com começo, meio e fim no movimento. Distribua até o fim do vídeo: nenhum trecho de mais de ${op.ritmo === "calmo" ? 10 : 6} segundos só com a pessoa falando.` : ""}`,
     `Peças que valem neste vídeo (nenhuma outra, mesmo que a habilidade cite):\n${Object.keys(FORMATO).filter((k) => t.has(k)).map((k) => `- ${FORMATO[k]}`).join("\n")}`,
-    imagens.length && t.has("imagem") ? `Imagens do post, para abrir com Read antes de decidir:\n${imagens.map((i) => `- ${i.nome}: ${i.ver} (${i.original})`).join("\n")}\nUse só imagem que combina com a fala. Texto ou dado pessoal de outra pessoa visível na imagem: não use e diga na nota.` : "",
+    t.has("cena") ? `Cenas de apoio, para abrir com Read antes de decidir. Cada folha tem quadros da cena, da esquerda para a direita e de cima para baixo, com o segundo escrito em cada um:\n${imagens.filter((i) => i.video).map((i) => `- ${i.nome}: ${i.ver} (${i.original}, ${i.seg.toFixed(1)} s, ${i.w > i.h ? "deitada" : "em pé"})`).join("\n")}\nEscolha o pedaço mais nítido e com movimento, não o começo tremido. Nunca repita o mesmo pedaço. Cena que não combina com nenhuma fala fica de fora: diga na nota. Dado pessoal, placa, tela ou rosto de cliente que não devia aparecer: não use e diga na nota.` : "",
+    t.has("imagem") ? `Imagens do post, para abrir com Read antes de decidir:\n${imagens.filter((i) => !i.video).map((i) => `- ${i.nome}: ${i.ver} (${i.original})`).join("\n")}\nUse só imagem que combina com a fala. Texto ou dado pessoal de outra pessoa visível na imagem: não use e diga na nota.` : "",
     extra].filter(Boolean).join("\n");
 }
 
@@ -120,7 +123,7 @@ export function acharDestaque(frase, palavra, em, fala, dur) {
 }
 
 const TEXTOS = ["lettering", "rotulo", "carimbo", "cartao"];
-const MIN = { ilustracao: 2, imagem: 1.8, notas: 2.5, medidor: 2.2, comando: 2.2, busca: 3, esquema: 3.5, lettering: 1, gancho: 1.5, pergunta: 2.5, cartao: 1.4 };
+const MIN = { ilustracao: 2, imagem: 1.8, cena: 1.2, notas: 2.5, medidor: 2.2, comando: 2.2, busca: 3, esquema: 3.5, lettering: 1, gancho: 1.5, pergunta: 2.5, cartao: 1.4 };
 
 /** Confere cada peça: tipo permitido, textos e tempos. Uma peça por vez: a que entra depois encurta ou tira a anterior. Devolve { pecas, final, avisos }. */
 export function conferirPecas(lista, dur, op, imagens = [], fala = []) {
@@ -168,6 +171,16 @@ export function conferirPecas(lista, dur, op, imagens = [], fala = []) {
       const d = Array.isArray(a.detalhe) && a.detalhe.length === 4 ? a.detalhe.map(num) : null;
       if (d && d.every((x) => x !== null && x >= 0 && x <= 1) && d[2] >= 0.08 && d[3] >= 0.08 && d[0] + d[2] <= 1.001 && d[1] + d[3] <= 1.001) p.detalhe = d;
     }
+    if (a.tipo === "cena") {
+      const c = imagens.find((i) => i.video && i.nome === a.cena); if (!c) continue; if (txt(a.fala, 200).length < 6) { avisos.push(`tirei ${a.cena}: sem fala ligada a ela`); continue; }
+      p.cena = c.nome; p.mostra = txt(a.mostra, 120); p.encaixe = a.encaixe === "inteira" ? "inteira" : "cheia"; p.foco = Math.min(1, Math.max(0, num(a.foco) ?? 0.5)); p.inicio = Math.max(0, num(a.inicio) ?? 0);
+      sai = Math.min(sai ?? em + 3, em + 8);
+      // Pedaço que passa do fim da cena começa mais cedo; cena mais curta que o trecho encurta a peça.
+      if (p.inicio + (sai - em) > c.seg - 0.1) p.inicio = Math.max(0, +(c.seg - 0.1 - (sai - em)).toFixed(3));
+      sai = Math.min(sai, em + c.seg - 0.1 - p.inicio);
+      if (pecas.some((x) => x.cena === p.cena && p.inicio < x.inicio + (x.sai - x.em) - 0.3 && p.inicio + (sai - em) > x.inicio + 0.3)) { avisos.push(`tirei ${a.cena} em ${em.toFixed(1)} s: o mesmo pedaço já apareceu`); continue; }
+      if (sai - em < MIN.cena) continue;
+    }
     p.sai = sai ?? Math.min(dur, p.em + Math.max(2.2, MIN[p.tipo] ?? 1.5));
     if (p.sai - p.em < 0.6) continue;
     pecas.push(p);
@@ -188,7 +201,7 @@ export function conferirPecas(lista, dur, op, imagens = [], fala = []) {
   for (const grupo of [pecas.filter(fundo), pecas.filter((p) => !fundo(p))]) {
     grupo.sort((x, y) => x.em - y.em);
     for (let i = 1; i < grupo.length; i++) {
-      const a = grupo[i - 1], b = grupo[i], livre = b.em - antes(b) - (a.tipo === "imagem" && b.tipo === "imagem" ? 0 : 0.15);
+      const a = grupo[i - 1], b = grupo[i], livre = b.em - antes(b) - (["imagem", "cena"].includes(a.tipo) && ["imagem", "cena"].includes(b.tipo) ? 0 : 0.15);
       if (a.sai <= livre) continue;
       const ultima = Math.max(...[...(a.itens ?? []), ...(a.partes ?? []), ...(a.acoes ?? []), ...(a.chamada ? [a.chamada] : []), ...(a.partes_ditas ?? [])].map((x) => x.em + (a.partes_ditas ? 0.35 : 0.8)), a.em + (MIN[a.tipo] ?? 0.9));
       if (livre >= ultima) a.sai = +livre.toFixed(3);
