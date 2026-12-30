@@ -2,11 +2,11 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, Clapperboard, Upload } from "lucide-react";
 import { MAX_MB, passaDoLimite } from "@/lib/anexos";
-import { saveDoc, uploadFile } from "@/lib/db";
+import { patchDoc, saveDoc, uploadFile } from "@/lib/db";
 import { edicoesDoPost, type EntregaEdicao } from "@/lib/edicao";
-import { cabe, ESTILOS, estiloDe, faltaNaEscolha, GANCHO, GRUPOS, LEGENDA, limpar, modeloDe, MODELOS, nomes, trocarModelo, valor, type Escolhas, type ItemEdicao } from "@/lib/edicaoOpcoes";
+import { cabe, comJeito, COR, ESTILOS, estiloDe, faltaNaEscolha, GANCHO, GRUPOS, jeitoDaEscolha, LEGENDA, limpar, mesmoJeito, modeloDe, MODELOS, nomes, trocarModelo, valor, type Escolhas, type ItemEdicao } from "@/lib/edicaoOpcoes";
 import { fmtDay } from "@/lib/format";
-import type { Arquivo, Demanda, Doc, Post } from "@/lib/types";
+import type { Arquivo, Cliente, Demanda, Doc, Post } from "@/lib/types";
 import { ehArquivoDeVideo, enviarVideo, useEnviosVideo } from "@/lib/videos";
 import { Field, Modal, errMsg, useToast } from "./ui";
 import { EnviosVideo } from "./VideosBrutos";
@@ -37,7 +37,7 @@ function Demo({ id }: { id: string }) {
     <span className="dm-q">{pessoa}</span>
     {id === "animacoes" && <span className="dm-palco"><i>🔥</i><i>🌈</i></span>}
     {id === "destaque" && <span className="dm-forte"><i><small>tinha o</small>FOGO</i><i><small>virou</small>LUZ</i></span>}
-    {id === "reais" && <span className="dm-reais"><i>🌊</i><i>💡</i></span>}
+    {id === "reais" && <span className="dm-apoio"><i>🌊</i><i>💡</i></span>}
     <span className="dm-leg"><b>TINHA O FOGO</b><b>E A ÁGUA</b><b>VIROU LUZ</b></span></span>;
 }
 
@@ -50,13 +50,14 @@ const Novo = ({ pronta }: { pronta: boolean }) => (pronta ? null : <span classNa
 
 const Passo = ({ n, nome }: { n: number; nome: string }) => <h3 className="mv-passo"><span aria-hidden="true">{n}</span>{nome}</h3>;
 
-export default function EscolhasReels({ post, postId, inicial, sugerido, arquivos, demandas, onClose, onPedir }: {
-  post: Post; postId: string; inicial: Escolhas; /** O que o Redator indicou na direção. */ sugerido: { modelo?: string; estilo?: string };
+export default function EscolhasReels({ post, postId, inicial, trocou, cliente, sugerido, arquivos, demandas, onClose, onPedir }: {
+  post: Post; postId: string; inicial: Escolhas; /** O estilo do cliente, quando este post não tem o material que ele pede. */ trocou?: string; cliente?: Doc<Cliente>; /** O que o Redator indicou na direção. */ sugerido: { modelo?: string; estilo?: string };
   arquivos: Doc<Arquivo>[]; demandas: Demanda[]; onClose: () => void; onPedir: (e: Escolhas) => Promise<boolean>;
 }) {
   const toast = useToast();
   const [e, setE] = useState<Escolhas>(inicial);
-  const [busy, setBusy] = useState<null | "pedir" | "imagens" | "referencia" | "musica_arquivo">(null);
+  const jeito = cliente?.edicao, [guardando, setGuardando] = useState(false);
+  const [busy, setBusy] = useState<null | "pedir" | "jeito" | "imagens" | "referencia" | "musica_arquivo">(null);
   const [nomeArq, setNomeArq] = useState<Record<string, string>>({});
   const topo = useRef<HTMLDivElement>(null);
   const [enviadas, setEnviadas] = useState<string[]>([]);
@@ -110,12 +111,43 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
     <div className="row" style={{ gap: 6 }} role="group" aria-label={i.nome}>{i.opcoes.filter((o) => !i.varios || cabe(e, o.id)).map((o) => { const v = valor(e, i), on = Array.isArray(v) ? v.includes(o.id) : v === o.id; return <button key={o.id} type="button" className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => marcar(i, o.id)}>{o.nome}<Novo pronta={o.pronta} /></button>; })}</div>);
   const vale = (i: ItemEdicao) => !i.estilo || i.estilo === est.id;
   const pedir = async () => { setBusy("pedir"); if (!await onPedir(limpar(e))) setBusy(null); };
+  // Aberto em Limpa só por falta de material: o estilo guardado no cliente continua o mesmo.
+  const doCliente = trocou && jeito && e.estilo === "limpa" ? { ...e, estilo: jeito.estilo } : e;
+  const guardar = async () => {
+    if (!cliente) return;
+    setBusy("jeito");
+    try { await patchDoc<Cliente>("clientes", cliente.id, { edicao: { ...jeitoDaEscolha(doCliente), em: new Date().toISOString() } }); setGuardando(false); toast(`Pronto. Os próximos vídeos de ${cliente.nome} já abrem assim.`); }
+    catch (er) { toast(errMsg(er)); } finally { setBusy(null); }
+  };
+  const igual = !!jeito && mesmoJeito(doCliente, jeito);
+  const oJeito = cliente && (
+    <div className="mv-jeito" role="group" aria-label="Jeito do cliente">
+      <div className="row" style={{ gap: 8 }}>
+        <span className="grow small"><b>{jeito ? `O jeito de ${cliente.nome}` : `${cliente.nome} ainda não tem um jeito guardado`}</b><br />
+          <span className="muted">{trocou && e.estilo === "limpa" ? `O estilo deste cliente é ${trocou}, mas este post ainda não tem o material que ele usa. Abri em Limpa.` : igual ? "Já está tudo marcado como este cliente costuma usar. Mude só o que quiser neste vídeo." : jeito ? "Você mudou algo só para este vídeo." : "Escolha como quer os vídeos deste cliente e guarde. Os próximos já abrem assim."}</span></span>
+        {jeito && !igual && <button type="button" className="btn sm" onClick={() => setE((x) => comJeito({ modelo: x.modelo, ...Object.fromEntries(["cenas", "detalhe", "livre", "elementos", "duracao", "referencia", "aprovado", "musica", "musica_arquivo"].filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) }, jeito))}>Voltar ao jeito do cliente</button>}
+        {!guardando && <button type="button" className="btn sm" onClick={() => setGuardando(true)}>{jeito ? "Mudar o jeito do cliente" : "Guardar um jeito"}</button>}
+      </div>
+      {guardando && <>
+        <Field label="O que manter sempre" hint="O Editor lê isto em todo vídeo deste cliente."><textarea className="ta" rows={2} maxLength={600} value={e.manter ?? ""} onChange={(ev) => por("manter", ev.target.value)} placeholder="Ex.: tom calmo e pausas; nome e cargo quando a pessoa se apresenta" /></Field>
+        <Field label="O que não usar"><textarea className="ta" rows={2} maxLength={600} value={e.evitar ?? ""} onChange={(ev) => por("evitar", ev.target.value)} placeholder="Ex.: letra grande em maiúsculas; desenho no lugar do produto real" /></Field>
+        <span className="small muted">Também guarda o que está marcado abaixo: estilo, legenda, gancho, ritmo, cores e som. Marque antes de guardar.</span>
+        <div className="row"><button type="button" className="btn sm primary" disabled={!!busy} onClick={guardar}>{busy === "jeito" ? "Guardando…" : `Guardar para ${cliente.nome}`}</button><button type="button" className="btn sm" onClick={() => { setGuardando(false); setE((x) => ({ ...x, manter: jeito?.manter, evitar: jeito?.evitar })); }}>Agora não</button></div></>}
+    </div>);
+  const daMarca = GRUPOS.flatMap((g) => g.itens).find((i) => i.id === "visual")!;
+  const corForte = valor(e, daMarca) === "marca" && (
+    <div className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>Cor da palavra forte</span>
+      <div className="row" style={{ gap: 6 }} role="group" aria-label="Cor da palavra forte">
+        <button type="button" className={`chip ${e.cor ? "" : "on"}`} aria-pressed={!e.cor} onClick={() => por("cor", undefined)}>A da marca</button>
+        <button type="button" className={`chip ${e.cor === "#ffffff" ? "on" : ""}`} aria-pressed={e.cor === "#ffffff"} onClick={() => por("cor", "#ffffff")}>Branco</button>
+        <label className={`chip ${e.cor && e.cor !== "#ffffff" ? "on" : ""}`} style={{ cursor: "pointer" }}>Outra cor<input type="color" aria-label="Escolher a cor da palavra forte" value={e.cor && COR.test(e.cor) ? e.cor : "#f2b23a"} onChange={(ev) => por("cor", ev.target.value)} style={{ width: 26, height: 20, border: 0, padding: 0, background: "none" }} /></label></div></div>);
   const resumo = GRUPOS.flatMap((g) => g.itens).filter((i) => e[i.id] !== undefined && vale(i) && !(i.varios && est.so)).map((i) => `${i.varios ? "Na tela" : i.nome}: ${nomes(e, i).join(", ").toLowerCase() || "nada"}`);
 
   return (
     <Modal size="mid" title="Como você quer este vídeo?" sub={post.titulo} onClose={onClose}
       footer={<><span className="small grow" role="status" style={falta ? { color: "var(--danger)" } : undefined}>{falta ?? [est.nome, `Legenda: ${nomes(e, LEGENDA)[0].toLowerCase()}`, `Gancho: ${nomes(e, GANCHO)[0].toLowerCase()}`, m.nome, ...resumo].join(" · ")}</span>
         <button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="button" className="btn primary" disabled={!!busy || !!falta} onClick={pedir}><Clapperboard size={15} />{busy === "pedir" ? "Enviando…" : "Editar vídeo"}</button></>}>
+      {oJeito}
       <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-6" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
         <button key={x.id} type="button" className="mv-b" aria-pressed={est.id === x.id} onClick={() => por("estilo", x.id)}>
           <Demo id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
@@ -126,7 +158,7 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
           : <div className="mv-grade" role="group" aria-label={i.nome}>{i.opcoes.map((o) => <button key={o.id} type="button" className="mv-b" aria-pressed={valor(e, i) === o.id} onClick={() => marcar(i, o.id)}>
             <Letra tipo={n === 2 ? "legenda" : "gancho"} id={o.id} /><b>{o.nome}<Novo pronta={o.pronta} /></b><span className="small muted">{o.desc}</span></button>)}</div>}</Fragment>)}
       <Passo n={4} nome="Tipo de vídeo" /><div className="mv-grade" role="group" aria-label="Tipo de vídeo">{MODELOS.map((x) => (
-        <button key={x.id} type="button" className="mv-b" aria-pressed={e.modelo === x.id} onClick={() => setE(trocarModelo(e, x.id))}>
+        <button key={x.id} type="button" className="mv-b" aria-pressed={e.modelo === x.id} onClick={() => setE(comJeito(trocarModelo(e, x.id), jeito))}>
           <Mini id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.modelo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
       {m.imagens && !est.imagens && imagensDoPost}
       {m.aprovado ? <Field label="Qual vídeo serve de modelo?" hint={aprovados.length ? undefined : "Ainda não há outro vídeo editado aqui para este cliente."}>
@@ -140,6 +172,7 @@ export default function EscolhasReels({ post, postId, inicial, sugerido, arquivo
         <details key={g.nome} className="mv-d"><summary><b>{g.nome}</b><span className="small muted">{g.itens.filter(vale).map((i) => nomes(e, i).join(", ") || "nada").join(" · ")}</span></summary>
           {g.itens.filter(vale).map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
             {chips(i)}
+            {i.id === "visual" && corForte}
             {i.id === "musica" && e.musica === "arquivo" && <><Arq campo="musica_arquivo" rotulo="Enviar a música" aceita="audio/*,.mp3,.m4a,.wav" /><span className="small muted">Use só música que o cliente pode usar em anúncio e nas redes.</span></>}</div>)}
         </details>))}</div>
     </Modal>

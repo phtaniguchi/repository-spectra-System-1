@@ -861,6 +861,7 @@ a.semana-post, a.semana-post:hover { color: var(--text); text-decoration: none; 
 @media (max-width: 560px) { .mv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mv-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 720px) { .mv-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mv-jeito { display: flex; flex-direction: column; gap: 10px; background: var(--violet-soft); border-radius: 14px; padding: 12px 14px; }
 .mv-passo { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; font-size: 17px; }
 .mv-passo span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 13px; font-weight: 700; }
 .mv-novo { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--violet-dark); background: var(--violet-soft); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
@@ -894,7 +895,7 @@ a.semana-post, a.semana-post:hover { color: var(--text); text-decoration: none; 
 .dm-dividida .dm-img { bottom: 50%; animation: dm-desce 6s infinite; z-index: 2; } .dm-dividida .dm-cena { place-items: center; padding: 0; } .dm-dividida .dm-q { animation: dm-metade 6s infinite; } .dm-dividida .dm-leg { bottom: 6%; }
 .dm-destaque .dm-q { animation: dm-zoom 6s infinite; } .dm-destaque .dm-leg { font-size: 10px; text-transform: lowercase; } .dm-destaque .dm-leg b { font-weight: 600; } .dm-destaque .dm-leg b:not(:nth-child(2)) { visibility: hidden; }
 .dm-forte i { position: absolute; z-index: 4; left: 6%; right: 6%; top: 8%; text-align: center; font: 900 32px/.9 Montserrat, Inter, sans-serif; letter-spacing: -1px; color: #c7b7ef; text-shadow: 0 2px 8px rgba(0,0,0,.55); opacity: 0; animation: dm-troca 6s infinite; } .dm-forte i + i { animation-delay: 4s; font-size: 42px; }
-.dm-reais i { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: 58px; font-style: normal; opacity: 0; background: linear-gradient(#7cc4ec, #2f6f9f); animation: dm-troca 6s infinite 2s; } .dm-reais i + i { background: linear-gradient(#ffd98a, #b8743a); animation-delay: 4s; } .dm-reais ~ .dm-leg { font-size: 10px; text-transform: lowercase; }
+.dm-apoio i { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: 58px; font-style: normal; opacity: 0; background: linear-gradient(#7cc4ec, #2f6f9f); animation: dm-troca 6s infinite 2s; } .dm-apoio i + i { background: linear-gradient(#ffd98a, #b8743a); animation-delay: 4s; } .dm-apoio ~ .dm-leg { font-size: 10px; text-transform: lowercase; }
 .dm-forte small { display: block; font: 700 11px/1.3 Inter, sans-serif; letter-spacing: 0; color: #fff; }
 .mg-fala { display: inline-block; text-align: center; color: #c7b7ef; line-height: .95; } .mg-fala b { display: block; font-size: 1.7em; font-weight: 900; letter-spacing: -.04em; } .mg-fala small { display: block; color: #fff; font-size: .7em; }
 .dm-verde .dm-cab, .dm-verde .dm-corpo { box-shadow: 0 0 0 2px #fff; }
