@@ -7,6 +7,7 @@ import { useMetaConexoes } from "@/lib/meta";
 import { useAuth } from "@/lib/auth";
 import type { Envio, StatusEnvio } from "@/lib/publicar";
 import type { Cliente, Doc, Post } from "@/lib/types";
+import { MexerNoPost } from "@/components/MexerNoPost";
 import { SpectraMark } from "@/components/Brand";
 import { Facebook, Instagram } from "@/components/RedeIcone";
 import { Empty, Field, Modal, errMsg, useToast } from "@/components/ui";
@@ -62,14 +63,14 @@ function Redes({ c }: { c: Doc<ClienteDemo> }) {
 
 function Publicar({ c }: { c: Doc<ClienteDemo> }) {
   const { items: posts, loading } = useDocs<Post>("posts");
-  const { rows: envios } = useRows<Envio>("meta_envios", (q) => q.select("id,post_id,conexao_id,rede,conta,status,link,publicado_em,erro,criado_em").order("criado_em", { ascending: false }));
+  const { rows: envios } = useRows<Envio>("meta_envios", (q) => q.select("id,post_id,conexao_id,rede,conta,status,link,publicado_em,erro,criado_em,legenda,editado_em").order("criado_em", { ascending: false }));
   const [edita, setEdita] = useState<Doc<Post> | "novo" | null>(null);
   const [envia, setEnvia] = useState<Doc<Post> | null>(null);
   const reler = () => { recarregar("posts"); recarregar("meta_envios"); };
   return (
     <>
       <Guia passos={["Create a post or edit an existing one: pick an image and write the caption.", "Click Publish, choose the connected accounts and confirm.",
-        "The post goes live in about 1 minute. The status changes to Published and a link opens it on Instagram or Facebook.", "For the agency's team, posts also go through an internal review and approval before this step. The demo skips it so you can test alone."]} />
+        "The post goes live in about 1 minute. The status changes to Published and a link opens it on Instagram or Facebook.", "On a published Facebook post, use Edit caption or Delete to change or remove it from the Page.", "For the agency's team, posts also go through an internal review and approval before this step. The demo skips it so you can test alone."]} />
       <div className="row"><h1 className="h2 grow">Posts of {c.nome}</h1><button className="btn primary" onClick={() => setEdita("novo")}><Plus size={16} aria-hidden="true" />New post</button></div>
       {!posts.length && !loading && <Empty title="No posts yet">Create the first one to test publishing.</Empty>}
       <div className="grid g3">{posts.map((p) => {
@@ -79,7 +80,7 @@ function Publicar({ c }: { c: Doc<ClienteDemo> }) {
             <img src={blobUrl(p.etapas.midia.itens[0]?.id)} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 12 }} />
             <b>{p.titulo}</b><p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{p.etapas.legenda.texto}</p>
             {meus.map((e) => <div key={e.id} className="col small" style={{ gap: 4 }}><div className="row">{e.rede === "facebook" ? <Facebook size={14} /> : <Instagram size={14} />}<span className="grow">{e.conta}</span><span className={`pill ${STATUS[e.status][1]}`}>{STATUS[e.status][0]}</span></div>
-              {e.link && <a href={e.link} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden="true" /> Open the post</a>}{e.erro && <span style={{ color: "var(--danger)" }}>{e.erro}</span>}</div>)}
+              {e.link && <a href={e.link} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden="true" /> Open the post</a>}{e.erro && <span style={{ color: "var(--danger)" }}>{e.erro}</span>}<MexerNoPost envio={e} lingua="en" /></div>)}
             <div className="row" style={{ marginTop: "auto" }}><button className="btn sm" disabled={travado} onClick={() => setEdita(p)}><Pencil size={14} aria-hidden="true" />Edit</button><button className="btn sm primary" onClick={() => setEnvia(p)}><Send size={14} aria-hidden="true" />Publish</button></div>
           </article>);
       })}</div>

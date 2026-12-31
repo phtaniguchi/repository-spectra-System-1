@@ -11,6 +11,7 @@ import { situacaoCapa } from "@/lib/capa";
 import { useFila } from "@/lib/hooks";
 import type { Post } from "@/lib/types";
 import { Facebook, Instagram } from "./RedeIcone";
+import { MexerNoPost } from "./MexerNoPost";
 import { Modal, errMsg, useToast } from "./ui";
 
 const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook size={16} /> : <Instagram size={16} />);
@@ -88,12 +89,13 @@ export default function PublicarPost({ id, post, modoInicial, onClose, onPedido,
         {ativos.map((e) => { const [n, cor] = STATUS_ENVIO[e.status]; return (
           <div key={e.id} className="col" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, gap: 6 }}>
             <div className="row"><Icone rede={e.rede} /><b className="grow">{e.conta}</b><span className={`pill ${cor}`}>{n}</span></div>
-            <div className="row small muted"><span className="grow">{e.publicado_em ? `Saiu em ${fmtDateTime(e.publicado_em)}` : e.quando ? `Para ${fmtDateTime(e.quando)}` : "Sai assim que for aprovada"}</span>
+            <div className="row small muted"><span className="grow">{e.publicado_em ? `Saiu em ${fmtDateTime(e.publicado_em)}${e.editado_em ? " · texto editado" : ""}` : e.quando ? `Para ${fmtDateTime(e.quando)}` : "Sai assim que for aprovada"}</span>
               {e.status === "aguardando_aprovacao" && <Link className="btn sm" to="/aprovacoes">Abrir a fila</Link>}
               {e.link && <a className="btn sm" href={e.link} target="_blank" rel="noreferrer"><ExternalLink size={14} />Ver o post</a>}
               {e.status === "erro" && !(e.limite && new Date(e.limite) < new Date()) && <button className="btn sm" onClick={() => fazer(repetirEnvio, e.id, "Vou tentar de novo.")}>Tentar de novo</button>}
               {["em_revisao", "aguardando_aprovacao", "agendado", "erro"].includes(e.status) && <button className="btn sm danger" onClick={() => fazer(cancelarEnvio, e.id, "Publicação cancelada.")}>Cancelar</button>}</div>
             {e.erro && <span className="small" style={{ color: "var(--danger)" }}>{e.erro}</span>}
+            <MexerNoPost envio={e} />
           </div>); })}
       </section>}
 

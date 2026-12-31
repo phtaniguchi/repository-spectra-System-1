@@ -8,7 +8,7 @@ import type { MetaConexao } from "./meta";
 export type StatusEnvio = "em_revisao" | "aguardando_aprovacao" | "agendado" | "enviando" | "processando" | "publicado" | "erro" | "conferir" | "cancelado";
 export interface Envio { id: string; grupo: string; cliente_id: string; post_id: string | null; conexao_id: string | null; rede: "instagram" | "facebook"; conta: string | null;
   formato: FormatoEnvio; quando: string | null; status: StatusEnvio; aprovado_em: string | null; link: string | null; publicado_em: string | null; erro: string | null; criado_em: string;
-  /** Até quando pode sair. Vazio = sem horário marcado, sem prazo. */ limite?: string | null; vencido_em?: string | null }
+  /** Até quando pode sair. Vazio = sem horário marcado, sem prazo. */ limite?: string | null; vencido_em?: string | null; legenda?: string; editado_em?: string | null }
 export type FormatoEnvio = "imagem" | "carrossel" | "reels" | "story";
 export interface MidiaPronta { id: string; tipo: string; /** Tela de carrossel com movimento: vai para o Instagram no lugar da imagem. */ video?: string }
 export interface PublicacaoPedida { grupo: string; contas: { rede: string; conta: string }[]; formato: FormatoEnvio; legenda: string; midias: MidiaPronta[]; capa_id?: string | null; quando?: string | null }
@@ -21,7 +21,7 @@ export const STATUS_ENVIO: Record<StatusEnvio, [string, string]> = {
 };
 
 export const useEnvios = (postId: string) =>
-  useRows<Envio>("meta_envios", (q) => q.select("id,grupo,cliente_id,post_id,conexao_id,rede,conta,formato,quando,status,aprovado_em,link,publicado_em,erro,criado_em,limite,vencido_em")
+  useRows<Envio>("meta_envios", (q) => q.select("id,grupo,cliente_id,post_id,conexao_id,rede,conta,formato,quando,status,aprovado_em,link,publicado_em,erro,criado_em,limite,vencido_em,legenda,editado_em")
     .eq("post_id", postId).order("criado_em", { ascending: false }), [postId]);
 
 const ehVideo = (m: MidiaItem) => /^video\//.test(m.tipo ?? "") || /\.(mp4|mov|m4v)$/i.test(m.id);
@@ -109,4 +109,11 @@ export async function pedirPublicacao(id: string, p: Post, contas: MetaConexao[]
 
 const acao = async (fn: string, id: string) => { const { error } = await sb.rpc(fn, { p_envio: id }); if (error) throw error; };
 export const cancelarEnvio = (id: string) => acao("publicacao_cancelar", id);
+/** Edita o texto ou apaga um post que já está no Facebook. */
+export async function mexerNoPost(envio: string, acao: "editar" | "apagar", texto?: string) {
+  const { error } = await sb.functions.invoke("meta-post", { body: { envio, acao, texto } });
+  if (!error) return;
+  const d = await (error as { context?: Response }).context?.json?.().catch(() => null);
+  throw new Error(d?.erro ?? "Não consegui falar com o Facebook agora.");
+}
 export const repetirEnvio = (id: string) => acao("publicacao_repetir", id);
