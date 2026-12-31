@@ -47,7 +47,6 @@ export default function ClientModal({ cliente, onClose }: { cliente?: Doc<Client
           <Field label="Pasta do cliente no Drive"><input className="in" value={d.drive ?? ""} onChange={(e) => set("drive", e.target.value)} placeholder="https://drive.google.com/…" /></Field>
           <Field label="WhatsApp"><input className="in" type="tel" value={d.whatsapp ?? ""} onChange={(e) => set("whatsapp", e.target.value)} /></Field>
           <Field label="E-mail"><input className="in" type="email" value={d.email ?? ""} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label="Mensalidade (R$)" hint="Usada no cálculo de margem."><input className="in" type="number" min={0} value={d.meta?.mensalidade ?? ""} onChange={(e) => set("meta", { ...d.meta, mensalidade: Number(e.target.value) || 0 })} /></Field>
         </div>
         <Field label="Cor do espaço">
           <div className="row" style={{ gap: 6 }}>
