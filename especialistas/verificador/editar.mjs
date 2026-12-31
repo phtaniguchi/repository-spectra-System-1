@@ -69,6 +69,47 @@ def texto_fora(*a, **k):
 portao.texto_fora = texto_fora; portao.FOLGA_PX = 20
 raise SystemExit(portao.main(sys.argv[2:]))
 `;
+/**
+ * Gravação com zumbido (ventilador, ar, trânsito): o barulho grave cobre as pausas e o corte pela onda não acha nenhuma.
+ * Só nesse caso a medida das pausas é refeita ouvindo a faixa da voz. O som do vídeo não muda.
+ */
+const ONDA = `
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, "helpers")
+import numpy as np
+import corte_por_onda as onda
+from common import require_binary
+chao = lambda db: float(np.percentile(db, 10))
+r = {}
+for nome, arq in json.loads(sys.argv[1]).items():
+    p, cache = Path(arq), Path(sys.argv[2]) / "regions" / f"onda_{nome}.npy"
+    db = onda.envelope(p, cache)
+    if onda.threshold(db) >= chao(db) + 3: continue
+    voz = cache.with_name(f"voz_{nome}.wav")
+    subprocess.run([require_binary("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(p), "-vn", "-ac", "1", "-ar", "48000", "-af", "highpass=f=250,highpass=f=250", "-c:a", "pcm_f32le", str(voz)], check=True)
+    limpo = onda.envelope(voz, None); voz.unlink()
+    antes = int(round(onda.audio_offset(p) / onda.HOP_S))
+    if antes: limpo = np.concatenate([np.full(antes, -120.0, dtype=np.float32), limpo])
+    lim = onda.threshold(limpo); r[nome] = bool(lim >= chao(limpo) + 3)
+    if not r[nome]: continue
+    np.save(cache, limpo)
+    # A transcrição estica a palavra por cima da pausa que não ouviu ("Sai" com 4 s): o tempo dela volta para onde há voz.
+    arq = Path(sys.argv[2]) / "transcripts" / f"{nome}.json"; j = json.loads(arq.read_text(encoding="utf-8")); pausas = onda.Source(limpo, lim).pauses(0, len(limpo) * onda.HOP_S)
+    for w in j.get("words") or [w for s in j.get("segments", []) for w in s.get("words", [])]:
+        for a, b in pausas:
+            if b - a < 0.45 or b <= w["start"] or a >= w["end"]: continue
+            if a <= w["start"] + 0.15 and b < w["end"]: w["start"] = round(b - 0.05, 3)
+            elif a > w["start"] + 0.15: w["end"] = round(a + 0.05, 3); break
+            elif b >= w["end"] and b - w["end"] < 0.3: w["start"], w["end"] = round(b - 0.05, 3), round(b + 0.15, 3)
+    arq.write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+print("ONDA " + json.dumps(r))
+`;
+/** Mede as pausas de cada gravação. Devolve { v1: true } para as que tinham zumbido e deram certo, { v1: false } para as que não deram. */
+export async function medirPausas(fontes, edit) {
+  const { out } = await rodar(acharUv(), ["run", "--offline", "--directory", SKILL, "python", "-c", ONDA, JSON.stringify(Object.fromEntries(Object.entries(fontes).map(([k, f]) => [k, f.arq]))), edit]);
+  return JSON.parse(out.match(/^ONDA (.*)$/m)?.[1] ?? "{}");
+}
 const conferirVideo = (final, proj, montagem, fala, o) => {
   const pecas = [montagem.rodape, ...textosNaTela(montagem.animacoes, montagem.final)].filter(Boolean);
   return rodar(acharUv(), ["run", "--offline", "--directory", SKILL, "python", "-c", PORTAO, JSON.stringify({ pecas, fala }), final, "--projeto", proj, "--ajustar-volume"], o);
@@ -502,6 +543,10 @@ export async function editarVideo(o) {
   // 3. Transcrever e escolher as falas.
   const nomes = [o.cliente?.nome, ...(o.nomes ?? [])].map((x) => txt(x, 40)).filter(Boolean).join(", ");
   await helper("transcribe_batch", [brutos, ...(nomes ? ["--prompt", nomes] : [])], { limite: 25 * 60_000 });
+  for (const [k, ok] of Object.entries(await medirPausas(fontes, edit))) {
+    avisar(`${k}: gravação com barulho de fundo, pausas medidas pela voz: ${ok ? "sim" : "não deu"}`);
+    if (!ok) avisos.push(`${fontes[k].original} tem muito barulho de fundo: conferir se sobrou pausa longa na fala.`);
+  }
   await helper("pack_transcripts", ["--edit-dir", edit]);
   passo("transcrição");
   const falas = readFileSync(join(edit, "takes_packed.md"), "utf8").slice(0, 60_000), limite = LIMITES[o.op.duracao] ? LIMITES[o.op.duracao] * 1.12 + 1 : undefined;
