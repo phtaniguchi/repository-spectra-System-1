@@ -314,7 +314,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Três começos por Reels** (30/12/2026): o Redator manda três `ganchos` e o roteiro a partir da cena 2; `montarGanchos` (`verificador/ganchos.mjs`) põe o primeiro no alto do roteiro, num bloco `GANCHO (0–3 s)`.
     A equipe troca em Aprovações ou na tela do post (`EscolherGancho.tsx`, `src/lib/ganchos.ts`); sem escolha, vale a sugestão. As opções ficam em `etapas.roteiro.ganchos`, e a escolhida é a que está no texto: pasta de gravação,
     portal e Editor leem só o roteiro. Trocar depois de aprovado devolve o roteiro para Aprovações. Sem migração. Testes: `teste-ganchos.mjs` e `teste-ganchos.py`.
-  - **Peça aprovada vira modelo** (30/12/2026, verificador 1.26.0, migração `20261230200000_v2_peca_modelo.sql`): num post aprovado, "Usar como modelo" (`ModeloPost.tsx`, `src/lib/modelo.ts`)
+  - **Peça aprovada vira modelo** (30/12/2026, verificador 1.27.0, migração `20261230200000_v2_peca_modelo.sql`): num post aprovado, "Usar como modelo" (`ModeloPost.tsx`, `src/lib/modelo.ts`)
     grava `posts.data.modelo` (`em`, `nota`). Vale um por cliente e por tipo (Estático, Carrossel, Reels, Stories); marcar outro desmarca o anterior, e modelo em ajuste não vale.
     `especialista_pegar` manda os modelos na hora em que o pedido começa, então serve para Diretor, passagens automáticas e calendário. `verificador/modelos.mjs` escolhe o do tipo certo:
     o Redator lê os textos, o Estrategista a direção, e o Designer a imagem e a página que gerou a arte, sem as fotos dela. A edição do vídeo não muda: segue o jeito de editar do cliente.

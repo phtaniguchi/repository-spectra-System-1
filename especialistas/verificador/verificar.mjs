@@ -19,7 +19,7 @@ import { textosNaTela } from "./pecas-edicao.mjs";
 import { montarGanchos } from "./ganchos.mjs";
 import { artesParaVer, avisoDosModelos, modelosDoPedido, montagemDoModelo, planoDosModelos, textoDosModelos } from "./modelos.mjs";
 
-const VERSAO = "1.26.0";
+const VERSAO = "1.27.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
