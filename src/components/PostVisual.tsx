@@ -39,6 +39,7 @@ export function Previa({ post }: { post: Post }) {
   return (
     <figure className="previa" style={{ aspectRatio: emPe ? "9/16" : "4/5" }}>
       {!m ? <div className="previa-vazia"><span className="etapa-ic" style={{ width: 54, height: 54 }}><Image size={24} aria-hidden="true" /></span><b>{post.titulo || "Post sem título"}</b><span className="small">A arte aparece aqui quando ficar pronta.</span></div>
+        : m.video ? <video key={m.video} src={blobUrl(m.video)} controls loop playsInline preload="metadata" poster={blobUrl(m.id)} aria-label={`${m.nome || "Tela do carrossel"}, com movimento`} />
         : video ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" poster={capaId && capaId !== m.id ? blobUrl(capaId) : undefined} aria-label={m.nome || "Vídeo do post"} />
         : <a href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={m.nome || "Arte do post"} /></a>}
       {itens.length > 1 && <>

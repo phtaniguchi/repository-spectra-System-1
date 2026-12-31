@@ -1,13 +1,13 @@
 // Janela de decisão de um post na aba Aprovações: uma etapa de cada vez, com a arte ao lado.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, Hourglass, MessageCircle, PartyPopper, RotateCcw, Type, ShieldCheck, X } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, Hourglass, MessageCircle, Play, Square, PartyPopper, RotateCcw, Type, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { useAgentes, useClientes } from "@/lib/hooks";
 import type { RespostaCliente } from "@/lib/cliente";
-import { ajustarEtapa, aprovarEtapas, etapasAbertas, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
+import { ajustarEtapa, aprovarEtapas, etapasAbertas, mudarMovimento, temMovimento, nomeAgente, nomeEtapa, recusar, situacoes, type Cartao, type Resultado } from "@/lib/fila";
 import { fmtDateTime, plural } from "@/lib/format";
 import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/types";
 import { situacaoCapa, videoDoReels } from "@/lib/capa";
@@ -31,7 +31,7 @@ function Conteudo({ c, k }: { c: Cartao; k: EtapaKey }) {
   if (k === "midia") return e.midia.itens.length ? (
     <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>{e.midia.capa && <a href={blobUrl(e.midia.capa.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" className="small" style={{ width: 150, textDecoration: "none" }}>
       <img src={blobUrl(e.midia.capa.id)} alt="Capa do Reels" style={{ width: 150, borderRadius: 12, border: "1px solid var(--line)", display: "block" }} /><b>Capa</b></a>}{e.midia.itens.map((m) => (
-      <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" className="small" style={{ width: 150, textDecoration: "none" }}>
+      <a key={m.id} href={blobUrl(m.video ?? m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real" className="small" style={{ width: 150, textDecoration: "none" }}>
         {/image/.test(m.tipo ?? "") ? <img src={blobUrl(m.id)} alt={m.nome || "Arte"} loading="lazy" style={{ width: 150, borderRadius: 12, border: "1px solid var(--line)", display: "block" }} /> : <span className="empty" style={{ height: 150 }}>Vídeo</span>}
         <span className="muted" style={{ overflowWrap: "anywhere" }}>{m.nome}</span></a>))}</div>) : <div className="empty">A arte ainda não ficou pronta.</div>;
   const refs = k === "tema" ? e.tema.refs?.filter(Boolean) ?? [] : [];
@@ -120,6 +120,9 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
 
   /** Texto errado na arte do Designer: a equipe escreve o certo, e o resto fica igual. */
   const textoAberto = etapa === "midia" && !!c.postId && (comCapa ? temTextoEditavel(c.post.etapas.midia.capa!) : c.post.etapas.midia.itens.some(temTextoEditavel));
+  /** Carrossel feito aqui: dá para ligar ou tirar o movimento sem refazer a arte. */
+  const comMovimento = temMovimento(c.post), entregue = etapa === "midia" ? (origem?.conteudo as AgentOutput | undefined)?.movimento : undefined;
+  const mudaMovimento = trocaEstilo && !!c.postId && c.post.etapas.midia.itens.length > 1 && c.post.etapas.midia.itens.every(temTextoEditavel);
   const correcao = etapa === "midia" ? (origem?.conteudo as AgentOutput | undefined)?.correcao : undefined;
 
   const depois = (r: Pick<Resultado, "postId" | "postAprovado"> | null, sobraram: number) => {
@@ -132,6 +135,14 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
       const r = await aprovarEtapas(c, ks, me?.id), sobraram = abertas.length - ks.length;
       toast(ks.length === 1 ? `${nomeEtapa(ks[0])}: aprovado.` : `${plural(ks.length, "etapa aprovada", "etapas aprovadas")}.`);
       depois(r, sobraram);
+    } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
+  };
+  const mexer = async () => {
+    setBusy(true);
+    try {
+      await mudarMovimento({ postId: c.postId!, post: c.post, cartao: c, movimento: !comMovimento }, me?.id);
+      toast(comMovimento ? "Pedido enviado. O carrossel volta para cá parado." : "Pedido enviado. O carrossel volta para cá com movimento e som.");
+      depois(null, abertas.length - 1);
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
   const devolver = async () => {
@@ -185,6 +196,8 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
               {edicao.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}</>}
           {!!correcao?.trocas.length && <div className="col" style={{ gap: 6 }}><b className="small">Só o texto mudou</b><ul className="ct-trocas">{correcao.trocas.map((t, i) => <li key={i}><s>{t.de.replace(/\n/g, " / ")}</s> → {t.para ? <b>{t.para.replace(/\n/g, " / ")}</b> : "saiu da arte"}</li>)}</ul></div>}
           {estiloFeito && <span className="small muted">Estilo do carrossel: {estiloFeito.nome}.</span>}
+          {comMovimento && etapa === "midia" && <span className="small muted">Com movimento e som: toque na prévia para ver e ouvir. No Facebook, sai a versão parada.</span>}
+          {!!entregue?.paradas && <div className="faixa warn"><span>O movimento não deu certo em {plural(entregue.paradas, "tela, que ficou parada", "telas, que ficaram paradas")}.</span></div>}
           {modelo && <span className="small muted">Feito com base no modelo “{modelo.titulo}”.</span>}
           {origem?.resumo && (!correcao || origem.resumo.startsWith("⚠")) && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
@@ -193,6 +206,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             <button className="btn ok" disabled={busy} onClick={() => aprovar([etapa])}><Check size={16} />Aprovar {nomeEtapa(etapa).toLowerCase()}</button>
             <button className="btn" disabled={busy} onClick={() => { setModo("ajuste"); if (!fb && resposta?.status === "ajuste" && resposta.etapas?.includes(etapa)) setFb(resposta.nota ?? ""); }}><RotateCcw size={16} />Pedir ajuste</button>
             {textoAberto && <button className="btn" disabled={busy} title="Troca só o texto da arte, sem refazer o resto" onClick={() => setCorrigindo(true)}><Type size={16} />Corrigir texto</button>}
+            {mudaMovimento && <button className="btn" disabled={busy} title={comMovimento ? "Volta a ser só imagem, sem refazer a arte" : "Cada tela vira um vídeo curto com som, sem refazer a arte"} onClick={mexer}>{comMovimento ? <><Square size={16} />Deixar parado</> : <><Play size={16} />Pôr movimento</>}</button>}
             {recusavel && <button className="btn ghost danger" disabled={busy} onClick={() => setModo("recusar")}>{c.proposta !== undefined ? "Recusar o post" : daCapa ? "Recusar a capa" : "Recusar esta versão"}</button>}
           </footer>}
           {espera && modo && <div className="ap-pe ap-motivo">

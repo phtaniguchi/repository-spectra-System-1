@@ -73,7 +73,7 @@ with sync_playwright() as p:
     c=[json.loads(x) for u,x in CHAMADAS if "publicacao_pedir" in u]; assert len(c)==1 and c[0]["p_capa"].endswith(".jpg") and c[0]["p_midias"][0]["id"]==VID["id"],c
 
     # portal do cliente
-    x=linha("posts","pronto")["data"]; RPC["portal_dados"]={"cliente":{"id":"c1","nome":"Spectra"},"ideias":[],"arquivos":[],"posts":[{"id":"pronto","titulo":x["titulo"],"data":x["data"],"hora":"10:00","mes":x["mes"],"formato":"Reels","canal":"Feed","status":EA,"versao":"v","etapas":x["etapas"],"conversa":[]}]}
+    x=linha("posts","pronto")["data"]; RPC["portal_dados"]={"cliente":{"id":"c1","nome":"Spectra"},"ideias":[],"arquivos":[],"posts":[{"id":"pronto","titulo":x["titulo"],"data":x["data"],"hora":"10:00","mes":agora[:7],"formato":"Reels","canal":"Feed","status":EA,"versao":"v","etapas":x["etapas"],"conversa":[]}]}
     pg.goto(BASE+"/p/tok"); pg.get_by_role("button",name="Reels pronto").click(); pg.wait_for_timeout(500); assert pg.get_by_role("dialog").locator("img[alt='Capa do vídeo']").count()==1; foto("portal")
     # celular
     pg.set_viewport_size({"width":390,"height":844}); cenario()

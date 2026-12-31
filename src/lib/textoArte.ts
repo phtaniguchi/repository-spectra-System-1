@@ -4,7 +4,7 @@ import { SUPA_URL, blobUrl, sb } from "./supabase";
 import type { Aprovacao, MidiaItem } from "./types";
 
 export { arrumarTexto, textosDaArte, trocarTextos } from "../../especialistas/verificador/textos-arte.mjs";
-export interface ArteComTexto { id: string; nome: string; formato: string; html: string }
+export interface ArteComTexto { id: string; nome: string; formato: string; html: string; video?: string }
 
 /** Arte feita pelo Designer do Mac: só ela tem a página guardada. O que a equipe enviou pronto é só imagem. */
 export const temTextoEditavel = (m: { id: string }) => /^esp-[0-9a-f]{64}-\d+\.png$/.test(m.id);
@@ -22,7 +22,7 @@ export async function buscarArtes(clienteId: string, itens: MidiaItem[], entrega
     if (error) throw error;
     for (const x of data ?? []) juntar(x.conteudo);
   }
-  return itens.flatMap((m) => { const a = achadas.get(m.id); return a ? [{ id: a.id, nome: a.nome, formato: a.formato, html: a.html }] : []; });
+  return itens.flatMap((m) => { const a = achadas.get(m.id); return a ? [{ id: a.id, nome: a.nome, formato: a.formato, html: a.html, ...(a.video ? { video: a.video } : {}) }] : []; });
 }
 
 /** A mesma trava que o Mac usa: nenhum código e só os endereços permitidos. A cena do vídeo entra no lugar do código dela. */

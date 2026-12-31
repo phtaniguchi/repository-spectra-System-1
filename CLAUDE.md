@@ -49,6 +49,7 @@ node scripts/teste-ganchos.mjs && python3 scripts/teste-ganchos.py      # três 
 node scripts/teste-modelo.mjs && python3 scripts/teste-modelo.py        # peça aprovada vira modelo: marcar, trocar, o que cada agente recebe (o banco: scripts/teste-modelo-banco.mjs)
 node scripts/teste-texto-arte.mjs && python3 scripts/teste-texto-arte.py  # corrigir só o texto da arte: troca, prévia, capa do Reels, volta para Aprovações
 node scripts/teste-estilo-carrossel.mjs && python3 scripts/teste-estilo-carrossel.py  # estilo do carrossel: escolher no material, trocar no ajuste (exemplos da tela: scripts/fotos-estilos.py)
+node scripts/teste-movimento.mjs && python3 scripts/teste-movimento.py  # carrossel com movimento: escolher, vídeo de cada tela, ligar e tirar, Instagram e Facebook (o banco: scripts/teste-movimento-banco.mjs)
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-andamento.py                                 # andamento dos pedidos: enviado, em produção, em Aprovações, falha, Mac desligado
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões

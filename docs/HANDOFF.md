@@ -333,6 +333,11 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     A lista única é `verificador/estilos-carrossel.json`; a montagem de cada um é uma página na habilidade `estilos-de-carrossel` do Designer. Estilo novo = item na lista + página + linha na habilidade e na direção de arte do
     Redator + `scripts/fotos-estilos.py --site` (gera as miniaturas; fotos de exemplo CC0). A entrega guarda `conteudo.estilo`.
     Ordem para pôr no ar: `instalar.sh` no Mac → site. Testes: `teste-estilo-carrossel.mjs` e `teste-estilo-carrossel.py`.
+  - **Carrossel com movimento** (31/12/2026, verificador 1.30.0, migração `20261231200000_v2_carrossel_com_movimento.sql`): ao confirmar as fotos, a equipe escolhe "Parado" (padrão) ou "Com movimento" (`posts.data.material.movimento`).
+    A arte é a mesma: depois da revisão, o Mac anima cada tela (`verificador/movimento-carrossel.js`, posto por fora na página já travada) e grava um MP4 de 5 s com som gerado por nós (`movimento.mjs`; nada de arquivo de terceiros).
+    O item de mídia continua sendo a imagem e ganha o campo `video`. O fim do vídeo é comparado com a arte; a tela que não der certo fica parada e a entrega avisa (`conteudo.movimento`).
+    Em Aprovações, "Pôr movimento" e "Deixar parado" trocam sem refazer a arte (`mudarMovimento`, pelo caminho da correção de texto). O Instagram recebe os vídeos; o Facebook, que só aceita imagens em carrossel, a versão parada.
+    Ordem para pôr no ar: migração → `instalar.sh` no Mac → site. Testes: `teste-movimento.mjs`, `teste-movimento.py` e `teste-movimento-banco.mjs`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

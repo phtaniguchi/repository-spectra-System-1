@@ -19,14 +19,16 @@ const Icone = ({ rede }: { rede: string }) => (rede === "facebook" ? <Facebook s
 export function PreviaPublicacao({ p, pendente }: { p: PublicacaoPedida; pendente: boolean }) {
   const passou = !p.quando || new Date(p.quando) <= new Date();
   const venceu = !!p.quando && limiteDe(p.quando) < new Date(); // programado: só sai até 15 minutos depois
+  const noInsta = p.contas.some((c) => c.rede === "instagram"), movimento = p.midias.some((m) => m.video);
   return (
     <div className="pub">
-      <div className="pub-midias">{p.midias.map((m, i) => m.tipo.startsWith("video/")
-        ? <video key={m.id} src={blobUrl(m.id)} controls preload="metadata" poster={p.capa_id ? blobUrl(p.capa_id) : undefined} aria-label={`Vídeo ${i + 1}`} />
+      <div className="pub-midias">{p.midias.map((m, i) => m.tipo.startsWith("video/") || (m.video && noInsta)
+        ? <video key={m.id} src={blobUrl(m.video ?? m.id)} controls preload="metadata" poster={m.video ? blobUrl(m.id) : p.capa_id ? blobUrl(p.capa_id) : undefined} aria-label={`Vídeo ${i + 1}`} />
         : <a key={m.id} href={blobUrl(m.id)} target="_blank" rel="noreferrer" title="Abrir em tamanho real"><img src={blobUrl(m.id)} alt={`Mídia ${i + 1}`} loading="lazy" /></a>)}{p.capa_id && <a href={blobUrl(p.capa_id)} target="_blank" rel="noreferrer" title="Abrir a capa em tamanho real"><img src={blobUrl(p.capa_id)} alt="Capa do Reels" loading="lazy" /></a>}</div>
       <div className="pub-info">
         <div className="pub-quando"><small>{!p.quando ? "Sem horário marcado" : !pendente ? "Horário pedido" : passou ? `O horário pedido já passou (${fmtDateTime(p.quando)})` : "Vai ao ar em"}</small><b>{pendente && venceu ? "Não sai mais" : pendente && passou ? "Assim que você aprovar" : p.quando ? fmtDateTime(p.quando) : "Logo após a aprovação"}</b></div>
         <div className="row" style={{ gap: 6 }}><span className="pill violet">{FORMATO_ENVIO[p.formato]}{p.midias.length > 1 ? ` · ${p.midias.length} mídias` : ""}</span>{p.contas.map((c) => <span key={c.rede + c.conta} className="pill"><Icone rede={c.rede} />{c.conta}</span>)}</div>
+        {movimento && <span className="small muted">{!noInsta ? "O Facebook só aceita imagens em carrossel: este vai parado." : p.contas.some((c) => c.rede === "facebook") ? "Com movimento no Instagram. No Facebook, que só aceita imagens em carrossel, vai a versão parada." : "Carrossel com movimento e som."}</span>}
         {p.legenda && <div className="pub-legenda"><small>Legenda</small>{p.legenda}</div>}
         {pendente && <p className="pub-aviso">{venceu ? `Passou de ${PRAZO_MIN} minutos do horário marcado. Escolha outro horário no post.` : p.quando && passou ? `Ao aprovar, o post vai ao ar em cerca de 1 minuto. Só dá tempo até ${fmtHora(limiteDe(p.quando))}.` : passou ? "Ao aprovar, o post vai ao ar em cerca de 1 minuto." : `Ao aprovar, o post fica agendado e vai ao ar em ${fmtDateTime(p.quando)}. Aprove até ${fmtHora(limiteDe(p.quando!))}, senão ele não sai.`}</p>}
       </div>
