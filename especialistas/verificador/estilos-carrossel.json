@@ -1,0 +1,8 @@
+[
+  { "id": "revista", "nome": "Revista", "desc": "Foto em bloco, título grande e muito respiro. Bom para contar uma história ou explicar com calma.", "fotos": true },
+  { "id": "cartaz", "nome": "Cartaz", "desc": "Letras enormes sobre cor cheia. Bom para frase forte e opinião. Funciona sem foto na arte." },
+  { "id": "foto-inteira", "nome": "Foto inteira", "desc": "A foto ocupa a tela toda, com o texto por cima. Pede uma foto boa para quase toda tela.", "fotos": true },
+  { "id": "caminho", "nome": "Caminho", "desc": "Uma linha atravessa todas as telas e passa por cada passo. Bom para passo a passo e listas." },
+  { "id": "dois-lados", "nome": "Dois lados", "desc": "A tela dividida em dois. Bom para mito e verdade, erro e acerto, antes e agora." },
+  { "id": "recortes", "nome": "Recortes", "desc": "Fotos com borda branca, presas com fita, e marca-texto. Bom para bastidores, equipe e dia a dia.", "fotos": true }
+]

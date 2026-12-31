@@ -5,6 +5,8 @@ description: Como criar as telas de um carrossel da Spectra (5 a 10 artes que fo
 
 # Carrossel
 
+0. **Estilo primeiro:** sem `modelos` no pedido, leia a habilidade `estilos-de-carrossel` e monte as telas a partir da página do estilo. Onde ela e esta lista
+   brigam (setinha da capa, numeração, fundos), vale o estilo.
 1. **Formato:** todas as telas em `4:5`, mesma grade, mesmas margens e mesma fonte. Uma arte por tela, na ordem.
 2. **Textos:** siga o roteiro tela por tela (`entrada.post.roteiro` ou a direção). Não resuma nem reescreva.
 3. **Tela 1 (capa):** o gancho em letras grandes e um sinal de que há mais ("arrasta pro lado →").

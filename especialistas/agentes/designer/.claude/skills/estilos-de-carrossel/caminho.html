@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>caminho</title>
+<!-- Caminho: uma linha só atravessa o carrossel inteiro. Ela sai por um lado de uma tela e entra na mesma altura na seguinte, passando por cada passo. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Manrope:wght@500;700;800&display=block">
+<style>
+:root{ /* troque pelas cores e fontes do kit do cliente */
+  --fundo:#F6F1E9; --texto:#2B211C; --cor:#2F6B4A; --sobre-cor:#F6F1E9; --apoio:#C6692C; --suave:#E6D8C3;
+  --titulo:'Fraunces',Georgia,serif; --corpo:'Manrope',Arial,sans-serif }
+*{box-sizing:border-box;margin:0;padding:0}
+.tela{position:relative;width:1080px;height:1350px;overflow:hidden;background:var(--fundo);color:var(--texto);font-family:var(--corpo)}
+.tela>*{position:absolute}
+img{display:block;object-fit:cover}
+h1,h2,.frase{word-spacing:.06em;text-wrap:balance}
+.bloco{left:80px;right:80px;display:flex;flex-direction:column;gap:34px;align-items:flex-start} /* título e apoio juntos: o texto cresce sem bater em nada */
+.bloco>*{position:static!important;width:auto!important}
+/* A linha entra e sai SEMPRE em y=420, na horizontal. Assim qualquer tela encaixa na outra. */
+.linha{left:0;top:0;width:1080px;height:1350px}
+.par{background:var(--suave)}
+h1{left:80px;bottom:220px;width:920px;font:600 164px/.96 var(--titulo);letter-spacing:-.03em}
+h2{font:600 124px/1 var(--titulo);letter-spacing:-.03em}
+.bloco{bottom:100px}
+.texto{max-width:860px;font-size:44px;line-height:1.4;font-weight:500}
+.passo{width:230px;height:230px;border-radius:50%;background:var(--cor);color:var(--sobre-cor);display:grid;place-items:center;font:600 140px/1 var(--titulo)}
+.bola{border-radius:50%;border:16px solid var(--apoio)}
+.arroba{left:80px;bottom:88px;font-size:34px;font-weight:700}
+.dica{right:80px;bottom:88px;font-size:34px;font-weight:700}
+</style></head><body>
+
+<!-- capa: a linha nasce aqui -->
+<section class="tela ">
+<svg class="linha" viewBox="0 0 1080 1350" fill="none" stroke-linecap="round"><path d="M150 250 C 330 60 560 120 560 280 S 860 420 1080 420" stroke="var(--apoio)" stroke-width="16"/><circle cx="150" cy="250" r="34" fill="var(--cor)"/></svg>
+<h1>Do grão à xícara em três passos</h1>
+<span class="arroba">@casagrao</span><span class="dica">Siga a linha →</span>
+</section>
+
+<!-- passo com número e foto -->
+<section class="tela par">
+<svg class="linha" viewBox="0 0 1080 1350" fill="none" stroke-linecap="round"><path d="M0 420 C 120 420 130 240 290 240 S 560 420 760 420 L 1080 420" stroke="var(--apoio)" stroke-width="16"/></svg>
+<b class="passo" style="left:175px;top:125px">1</b>
+<img class="bola" src="FOTO-1" style="left:500px;top:180px;width:480px;height:480px">
+<div class="bloco">
+<h2>Moa na hora</h2>
+<p class="texto">O aroma vai embora em poucos minutos. Moa só o que vai usar.</p>
+</div>
+</section>
+
+<!-- passo só com número -->
+<section class="tela ">
+<svg class="linha" viewBox="0 0 1080 1350" fill="none" stroke-linecap="round"><path d="M0 420 C 260 420 200 230 540 230 S 820 420 1080 420" stroke="var(--apoio)" stroke-width="16"/></svg>
+<b class="passo" style="left:425px;top:115px">2</b>
+<div class="bloco">
+<h2>Espere a água baixar</h2>
+<p class="texto">Desligou o fogo, conte até sessenta e só então despeje.</p>
+</div>
+</section>
+
+<!-- última tela: a linha termina aqui -->
+<section class="tela ">
+<svg class="linha" viewBox="0 0 1080 1350" fill="none" stroke-linecap="round"><path d="M0 420 C 160 420 160 230 330 230 S 520 420 700 420" stroke="var(--apoio)" stroke-width="16"/></svg>
+<img class="bola" src="FOTO-2" style="left:460px;top:130px;width:580px;height:580px">
+<h2 style="position:absolute;left:80px;bottom:230px;width:920px;font-size:150px">Agora é só servir</h2>
+<span class="arroba">Salve este passo a passo</span><span class="dica">@casagrao</span>
+</section>
+
+</body></html>

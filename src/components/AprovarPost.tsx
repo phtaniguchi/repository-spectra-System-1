@@ -13,11 +13,13 @@ import { ETAPAS_POST, type Demanda, type EtapaKey, type Memoria } from "@/lib/ty
 import { situacaoCapa, videoDoReels } from "@/lib/capa";
 import { comGancho } from "@/lib/ganchos";
 import { tipoDeModelo } from "@/lib/modelo";
+import { nomeDoEstilo, temEstilo } from "@/lib/estiloCarrossel";
 import type { AgentOutput } from "@/lib/agents";
 import { entregaDoVideo } from "@/lib/edicao";
 import { AJUSTES, textoDoAjuste } from "@/lib/edicaoOpcoes";
 import { temTextoEditavel } from "@/lib/textoArte";
 import CorrigirTexto from "./CorrigirTexto";
+import EscolherEstilo from "./EscolherEstilo";
 import EscolherGancho from "./EscolherGancho";
 import { CartoesEtapa, ICONE_ETAPA, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, Seg, errMsg, useToast } from "./ui";
@@ -60,6 +62,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const [modo, setModo] = useState<null | "ajuste" | "recusar">(null);
   const [alvo, setAlvo] = useState<"capa" | "video">("capa");
   const [marcas, setMarcas] = useState<string[]>([]); const [de, setDe] = useState(""); const [ate, setAte] = useState("");
+  const [estilo, setEstilo] = useState(""); // carrossel refeito em outro estilo
   const [fb, setFb] = useState(""); const [vira, setVira] = useState(true);
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
   const [escolha, setEscolha] = useState<null | { chave: string; i: number }>(null);
@@ -102,6 +105,9 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const origem = c.etapas[etapa] ?? null;
   const ag = origem && agentes.find((x) => x.id === origem.agente_id);
   const modelo = etapa === "tema" ? undefined : (origem?.conteudo as AgentOutput | undefined)?.modelos?.find((m) => m.tipo === tipoDeModelo(c.post));
+  const estiloFeito = etapa === "midia" ? (origem?.conteudo as AgentOutput | undefined)?.estilo : undefined;
+  /** Carrossel feito em imagem: dá para pedir a mesma arte em outro estilo. */
+  const trocaEstilo = etapa === "midia" && temEstilo(c.post) && !c.post.etapas.midia.itens.some((m) => /^video\//.test(m.tipo ?? ""));
   const novaVersao = !!origem && c.postId !== null;
   const recusavel = c.proposta !== undefined || novaVersao;
 
@@ -117,7 +123,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const correcao = etapa === "midia" ? (origem?.conteudo as AgentOutput | undefined)?.correcao : undefined;
 
   const depois = (r: Pick<Resultado, "postId" | "postAprovado"> | null, sobraram: number) => {
-    setModo(null); setFb(""); setMarcas([]); setDe(""); setAte("");
+    setModo(null); setFb(""); setEstilo(""); setMarcas([]); setDe(""); setAte("");
     if (!sobraram) { if (r) setFesta({ aprovado: r.postAprovado, postId: r.postId, clienteId: c.clienteId, titulo: c.post.titulo || "Sem título" }); else if (total > 1) onIr(0); else onClose(); onDecidiu(); }
   };
   const aprovar = async (ks: EtapaKey[]) => {
@@ -129,7 +135,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
   const devolver = async () => {
-    const texto = modo === "ajuste" && noEditor ? textoDoAjuste(marcas, de, ate, fb) : fb.trim();
+    const texto = modo === "ajuste" && noEditor ? textoDoAjuste(marcas, de, ate, fb) : fb.trim() || (modo === "ajuste" && trocaEstilo && estilo ? `Refazer no estilo ${nomeDoEstilo(estilo)}, com os mesmos textos.` : "");
     if (!texto) { toast("Explique o motivo: é assim que o agente aprende."); return; }
     setBusy(true);
     try {
@@ -137,7 +143,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
       const sobraram = tudo ? 0 : abertas.length - 1;
       let r: Resultado | null = null, msg: string;
       if (modo === "ajuste") {
-        const x = await ajustarEtapa(c, etapa, texto, me?.id, alvo); r = x;
+        const x = await ajustarEtapa(c, etapa, texto, me?.id, alvo, trocaEstilo && estilo ? estilo : undefined); r = x;
         msg = x.quem === "editor" ? "Ajuste enviado ao Editor de vídeo. A nova versão volta para cá, e a capa é refeita com ela." : x.quem === "equipe" ? comCapa ? "Ajuste anotado. A equipe troca o vídeo no post, e a capa é refeita com o vídeo novo." : "Ajuste anotado. Como a mídia é um vídeo, a equipe troca o arquivo no post." : `O Diretor repassou o ajuste ao ${x.quem === "designer" ? "Designer" : "Redator"}. A nova versão volta para cá.`;
       } else { await recusar(c, tudo ? null : etapa, texto, me?.id); msg = tudo ? "Post recusado. Ele não entra no calendário." : "Versão recusada. O post fica como estava."; }
       if (vira && fb.trim()) await sb.from("marca_memoria").insert({ cliente_id: c.clienteId, categoria: cat, texto: fb.trim(), fonte: "feedback" });
@@ -178,6 +184,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             {!!edicao.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
               {edicao.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}</>}
           {!!correcao?.trocas.length && <div className="col" style={{ gap: 6 }}><b className="small">Só o texto mudou</b><ul className="ct-trocas">{correcao.trocas.map((t, i) => <li key={i}><s>{t.de.replace(/\n/g, " / ")}</s> → {t.para ? <b>{t.para.replace(/\n/g, " / ")}</b> : "saiu da arte"}</li>)}</ul></div>}
+          {estiloFeito && <span className="small muted">Estilo do carrossel: {estiloFeito.nome}.</span>}
           {modelo && <span className="small muted">Feito com base no modelo “{modelo.titulo}”.</span>}
           {origem?.resumo && (!correcao || origem.resumo.startsWith("⚠")) && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
@@ -193,6 +200,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             {modo === "ajuste" && noEditor && <>
               <div className="row" style={{ gap: 6 }} role="group" aria-label="Ajustes no vídeo">{AJUSTES.map((x) => <button key={x} type="button" className={`chip ${marcas.includes(x) ? "on" : ""}`} aria-pressed={marcas.includes(x)} onClick={() => setMarcas((m) => (m.includes(x) ? m.filter((y) => y !== x) : [...m, x]))}>{x}</button>)}</div>
               <div className="row"><Field label="Do segundo" style={{ width: 120 }}><input className="in" value={de} maxLength={8} onChange={(e) => setDe(e.target.value)} placeholder="0:12" /></Field><Field label="até" style={{ width: 120 }}><input className="in" value={ate} maxLength={8} onChange={(e) => setAte(e.target.value)} placeholder="0:15" /></Field></div></>}
+            {modo === "ajuste" && trocaEstilo && <details className="mv-d"><summary><b>Trocar o estilo</b><span className="small muted">{estilo ? nomeDoEstilo(estilo) : "opcional"}</span></summary><EscolherEstilo valor={estilo} onEscolher={setEstilo} atual={estiloFeito?.id} semTroca /></details>}
             <Field label={modo === "ajuste" ? `O que precisa mudar em ${nomeEtapa(etapa)}, e por quê?` : "Por que recusar?"} hint="Explicar o porquê ensina o agente para as próximas vezes.">
               <textarea className="ta" autoFocus value={fb} onChange={(e) => setFb(e.target.value)} placeholder={modo === "ajuste" && noEditor ? "Ex.: põe a legenda mais para cima" : "Ex.: não prometer resultado em números; o público é dono de empresa, não gerente."} /></Field>
             <label className="row small"><input type="checkbox" checked={vira} onChange={(e) => setVira(e.target.checked)} />Transformar em regra do cérebro da marca

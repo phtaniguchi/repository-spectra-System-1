@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>revista</title>
+<!-- Revista: página de revista. Foto recortada em bloco, título grande sobreposto à borda da foto, fio fino e muito respiro. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Manrope:wght@500;700;800&display=block">
+<style>
+:root{ /* troque pelas cores e fontes do kit do cliente */
+  --fundo:#F6F1E9; --texto:#2B211C; --cor:#2F6B4A; --sobre-cor:#F6F1E9; --apoio:#C6692C; --suave:#E6D8C3;
+  --titulo:'Fraunces',Georgia,serif; --corpo:'Manrope',Arial,sans-serif }
+*{box-sizing:border-box;margin:0;padding:0}
+.tela{position:relative;width:1080px;height:1350px;overflow:hidden;background:var(--fundo);color:var(--texto);font-family:var(--corpo)}
+.tela>*{position:absolute}
+img{display:block;object-fit:cover}
+h1,h2,.frase{word-spacing:.06em;text-wrap:balance}
+.bloco{left:80px;right:80px;display:flex;flex-direction:column;gap:34px;align-items:flex-start} /* título e apoio juntos: o texto cresce sem bater em nada */
+.bloco>*{position:static!important;width:auto!important}
+.cabeco{left:80px;right:80px;top:72px;display:flex;justify-content:space-between;padding-bottom:22px;border-bottom:2px solid var(--texto);font-size:26px;font-weight:700;letter-spacing:.02em}
+.capa .foto{right:0;top:170px;width:760px;height:760px}
+.capa h1{left:0;bottom:176px;width:max-content;max-width:900px;padding:34px 50px 24px 80px;background:var(--fundo);font:600 128px/1 var(--titulo);letter-spacing:-.03em}
+.capa .apoio{left:80px;bottom:86px;width:640px;font-size:36px;line-height:1.35;font-weight:500}
+.capa .seta,.fim .seta{right:80px;bottom:92px;width:110px;height:30px}
+.numero{left:72px;top:150px;font:400 330px/1 var(--titulo);letter-spacing:-.05em;color:var(--cor)}
+.meio .foto{right:80px;top:190px;width:430px;height:560px}
+.meio h2{left:80px;top:800px;width:920px;font:600 112px/1 var(--titulo);letter-spacing:-.025em}
+.meio .texto{left:400px;bottom:110px;width:600px;font-size:40px;line-height:1.42;font-weight:500}
+.meio .fio{left:80px;bottom:204px;width:250px;height:2px;background:var(--texto)}
+.pausa{background:var(--cor);color:var(--sobre-cor)} .pausa .cabeco{border-color:var(--sobre-cor)}
+.pausa h2{left:80px;top:300px;width:900px;font:400 112px/1.06 var(--titulo);letter-spacing:-.03em}
+.pausa .texto{left:400px;bottom:110px;width:600px;font-size:40px;line-height:1.42;font-weight:500}
+.fim .foto{left:0;top:170px;width:1080px;height:520px}
+.fim h2{left:80px;top:770px;width:900px;font:600 104px/1 var(--titulo);letter-spacing:-.03em}
+.fim .texto{left:80px;bottom:92px;font-size:36px;font-weight:700}
+</style></head><body>
+
+<!-- capa -->
+<section class="tela capa">
+<div class="cabeco"><span>Casa Grão</span><span>1/5</span></div>
+<img class="foto" src="FOTO-1" style="object-position:50% 50%">
+<h1>O café da<br>manhã pede<br>calma</h1>
+<p class="apoio">Três cuidados que mudam a xícara.</p>
+<svg class="seta" viewBox="0 0 110 30" fill="none" stroke="var(--texto)" stroke-width="3"><path d="M0 15H106M92 2l14 13-14 13"/></svg>
+</section>
+
+<!-- tela do meio com foto -->
+<section class="tela meio">
+<div class="cabeco"><span>Casa Grão</span><span>2/5</span></div>
+<div class="numero">1</div>
+<img class="foto" src="FOTO-2">
+<h2>Moa na hora</h2>
+<i class="fio"></i>
+<p class="texto">O aroma vai embora em poucos minutos. Moa só o que vai usar.</p>
+</section>
+
+<!-- tela do meio só com texto -->
+<section class="tela pausa">
+<div class="cabeco"><span>Casa Grão</span><span>3/5</span></div>
+<h2>Água fervendo queima o pó. Espere um minuto.</h2>
+<p class="texto">Desligou o fogo, conte até sessenta e só então despeje.</p>
+</section>
+
+<!-- última tela -->
+<section class="tela fim">
+<div class="cabeco"><span>Casa Grão</span><span>5/5</span></div>
+<img class="foto" src="FOTO-3">
+<h2>Guarde para amanhã cedo</h2>
+<p class="texto">@casagrao</p>
+</section>
+
+</body></html>

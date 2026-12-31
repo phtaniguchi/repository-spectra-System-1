@@ -933,3 +933,11 @@ a.semana-post, a.semana-post:hover { color: var(--text); text-decoration: none; 
 .ct-telas img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; display: block; } .ct-telas i { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 11px; background: var(--violet); color: #fff; border-radius: 99px; padding: 1px 7px; }
 .ct-trocas { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; } .ct-trocas s { color: var(--muted); }
 @media (max-width: 760px) { .ct-corpo { grid-template-columns: minmax(0, 1fr); } .ct-corpo > :first-child { position: static; } .ct-arte { max-width: 300px; margin: 0 auto; } }
+
+/* Estilo do carrossel: três telas de exemplo em cada opção. */
+.ec-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.ec-b { text-align: left; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px; cursor: pointer; font: inherit; color: inherit; line-height: 1.35; min-width: 0; }
+.ec-b[aria-pressed="true"] { border-color: var(--violet); background: var(--violet-soft); box-shadow: inset 0 0 0 1px var(--violet); }
+.ec-b img, .ec-auto { width: 100%; height: auto; aspect-ratio: 732/300; border-radius: 8px; margin-bottom: 4px; }
+.ec-auto { display: grid; place-items: center; background: var(--soft-2); color: var(--violet-dark); }
+.ec-b[aria-pressed="true"] .pill.violet { background: #fff; }

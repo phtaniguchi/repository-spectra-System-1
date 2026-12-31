@@ -25,6 +25,8 @@ export interface AgentOutput {
   correcao?: { trocas: { nome: string; de: string; para: string }[]; itens: MidiaItem[]; sai: string[] };
   /** Os posts-modelo que o agente recebeu ao fazer esta entrega. */
   modelos?: { id: string; tipo: string; titulo: string }[];
+  /** Estilo visual do carrossel entregue. */
+  estilo?: { id: string; nome: string };
   /** Post de onde veio o pedido de arte. */
   post_id?: string;
   /** Kit visual proposto pelo Designer do Mac (só campos conhecidos, já conferidos no Mac). */
