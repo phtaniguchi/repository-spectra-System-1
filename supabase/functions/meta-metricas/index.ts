@@ -79,8 +79,15 @@ async function publicacoesInstagram(c: Conexao, token: string) {
 }
 
 async function publicacoesFacebook(c: Conexao, token: string) {
-  // published_posts pede só pages_read_engagement (o /posts exige pages_read_user_content, que o app não tem).
-  const d = await graph(`${c.conta_id}/published_posts`, { fields: "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)", limit: "25" }, token);
+  // published_posts pede só pages_read_engagement. A contagem de comentários (e, às vezes, a de reações) é conteúdo de outras
+  // pessoas e exige pages_read_user_content, que o app não tem: se a Meta recusar (#10), lê os posts sem essas contagens.
+  const base = "id,message,created_time,permalink_url,full_picture,shares";
+  const extras = [",reactions.summary(true).limit(0),comments.summary(true).limit(0)", ",reactions.summary(true).limit(0)", ""];
+  let d: { data?: any[] } = {};
+  for (const x of extras) {
+    try { d = await graph(`${c.conta_id}/published_posts`, { fields: base + x, limit: "25" }, token); break; }
+    catch (e) { if (!x || !(e instanceof ErroMeta) || e.codigo !== 10) throw e; }
+  }
   const limite = Date.now() - 30 * 864e5;
   return (d.data ?? []).filter((p: { created_time: string }) => Date.parse(p.created_time) >= limite).map((p: Record<string, any>) => ({
     conexao_id: c.id, cliente_id: c.cliente_id, rede: "facebook", midia_id: p.id, publicado_em: p.created_time, tipo: "POST",
