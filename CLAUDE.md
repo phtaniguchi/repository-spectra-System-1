@@ -47,6 +47,7 @@ python3 scripts/teste-edicao.py && node scripts/teste-fala-repetida.mjs && node 
 python3 scripts/teste-jeito.py                                     # jeito de editar de cada cliente: guardar, abrir marcado, mudar só um vídeo
 node scripts/teste-ganchos.mjs && python3 scripts/teste-ganchos.py      # três começos do Reels: opções do Redator, escolha em Aprovações e na tela do post
 node scripts/teste-modelo.mjs && python3 scripts/teste-modelo.py        # peça aprovada vira modelo: marcar, trocar, o que cada agente recebe (o banco: scripts/teste-modelo-banco.mjs)
+node scripts/teste-texto-arte.mjs && python3 scripts/teste-texto-arte.py  # corrigir só o texto da arte: troca, prévia, capa do Reels, volta para Aprovações
 python3 scripts/teste-diretor.py                                   # falar com o Diretor, responder, corrigir
 python3 scripts/teste-andamento.py                                 # andamento dos pedidos: enviado, em produção, em Aprovações, falha, Mac desligado
 python3 scripts/teste-tarefas-cliente.py                           # aba Tarefas do cliente: criar, concluir, permissões

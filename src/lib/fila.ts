@@ -9,7 +9,8 @@ import { pedirAoEspecialista } from "./especialistas";
 import { pedirCapa, videoDoReels } from "./capa";
 import { comGancho } from "./ganchos";
 import { pedirEdicao, type EntregaEdicao } from "./edicao";
-import { emptyPost, ETAPAS_POST, resumoPortal, type Aprovacao, type Arquivo, type Demanda, type EtapaKey, type Post } from "./types";
+import type { ArteComTexto } from "./textoArte";
+import { emptyPost, ETAPAS_POST, resumoPortal, type Aprovacao, type Arquivo, type Demanda, type EtapaKey, type MidiaItem, type Post } from "./types";
 
 type PostProposto = NonNullable<AgentOutput["posts"]>[number];
 type Decisao = "aprovado" | "ajuste" | "rejeitado" | "substituida";
@@ -78,9 +79,17 @@ function comVersao(post: Post, k: EtapaKey, a: Aprovacao, d?: Demanda): Post {
     const x = out.artes![0], m = post.etapas.midia;
     return { ...post, etapas: { ...post.etapas, midia: { ...m, capa: { id: x.id, nome: `${x.nome}.png`, video: out.capa_de! }, capaId: x.id } } };
   }
+  if (k === "midia" && out.correcao) {
+    // Só o texto mudou: a arte corrigida entra no lugar exato da outra, e as outras telas ficam onde estavam.
+    const m = post.etapas.midia, { itens: ordem, sai } = out.correcao;
+    const itens = [...ordem, ...m.itens.filter((x) => !sai.includes(x.id) && !ordem.some((o) => o.id === x.id))];
+    const lugar = m.itens.findIndex((x) => x.id === m.capaId);
+    const capaId = m.capaId && itens.some((x) => x.id === m.capaId) ? m.capaId : (m.itens.length === ordem.length && ordem[lugar] ? ordem[lugar] : itens[0])?.id;
+    return { ...post, etapas: { ...post.etapas, midia: { ...m, itens, capaId } } };
+  }
   if (k === "midia") {
     // No ajuste de uma arte, a nova entra no lugar da anterior.
-    const antigas = ((d?.entrada?.entrega_anterior as AgentOutput | undefined)?.artes ?? []).map((x) => x.id);
+    const antigas = [...((d?.entrada?.entrega_anterior as AgentOutput | undefined)?.artes ?? []).map((x) => x.id), ...((d?.entrada?.sai as string[] | undefined) ?? [])];
     const m = post.etapas.midia;
     const novos = (out.artes ?? []).map((x) => ({ id: x.id, nome: `${x.nome}.png`, tipo: "image/png" }));
     const itens = [...m.itens.filter((x) => !antigas.includes(x.id) && !novos.some((n) => n.id === x.id)), ...novos];
@@ -260,7 +269,8 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
     await patchDoc<Post>("posts", id, { etapas, status: resumoPortal({ ...post, etapas }) });
   }
   const quem = k !== "midia" ? "redator" : temCapa && alvo === "capa" ? "designer" : daEdicao ? "editor" : temVideo(c.post) ? "equipe" : "designer";
-  const orig = a ? c.entregas.find((e) => e.a.id === a.id)?.demanda : undefined;
+  const corrigida = a ? conteudo(a).correcao : undefined; // a entrega traz só a tela corrigida: o ajuste vale para a arte inteira
+  const orig = a && !corrigida ? c.entregas.find((e) => e.a.id === a.id)?.demanda : undefined;
   const comEscolha = comGancho(c.post, c.gancho), e = comEscolha.etapas, nome = nomeEtapa(k);
   const comum = { cliente_id: c.clienteId, prioridade: "normal" as const, titulo: `Ajuste em ${nome}: ${c.post.titulo || "post"}`.slice(0, 200) };
   const entrada = { post_id: id, etapas: [k], ajuste_pedido: texto, ...(orig ? { demanda_anterior: orig.id } : {}) };
@@ -272,11 +282,44 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
   if (quem === "designer" && temCapa) await pedirCapa({ ...c.post, id }, { texto, anterior: [{ id: e.midia.capa!.id, nome: e.midia.capa!.nome }], demandaAnterior: orig?.id });
   else if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",
     instrucoes: `Refaça a arte deste post (${c.post.formato}, ${c.post.canal}) seguindo o ajuste pedido.${orig ? ` Pedido original: ${orig.instrucoes}` : ""}`,
-    entrada: { ...entrada, ...(c.post.material ? { material: c.post.material } : {}), entrega_anterior: { artes: (a ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
+    entrada: { ...entrada, ...(c.post.material ? { material: c.post.material } : {}), ...(corrigida ? { sai: corrigida.sai } : {}), entrega_anterior: { artes: (a && !corrigida ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
       post: { titulo: c.post.titulo, data: c.post.data, formato: c.post.formato, canal: c.post.canal, tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto } } });
   // O vídeo vai ser trocado e a capa sai de uma cena dele: esta não chegou a ser avaliada.
   if (a?.tipo === "criar_capa" && (quem === "equipe" || quem === "editor")) return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "substituida", "O vídeo vai ser trocado; a capa não foi avaliada.", por) };
   return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "ajuste", `${nome}: ${texto}`, por) };
+}
+
+export interface Correcao {
+  postId: string; /** O post como a pessoa viu. */ post: Post; cartao?: Cartao; capa: boolean;
+  artes: ArteComTexto[]; trocas: { arte: string; i: number; de: string; para: string }[];
+}
+/** A equipe escreveu o texto certo: o Mac troca só ele, e a arte volta para Aprovações. Ninguém redesenha nada. */
+export async function corrigirTexto({ postId, post: visto, cartao: c, capa, artes, trocas }: Correcao, por?: string) {
+  const agora = await getDoc<Post>("posts", postId);
+  if (!agora) throw new Error("este post foi excluído");
+  if (["Publicado", "Programação automática"].includes(agora.publicacao ?? "")) throw new Error("este post já está programado ou publicado; cancele a programação antes de corrigir a arte");
+  const a = c?.etapas.midia ?? null, m = agora.etapas.midia, v = visto.etapas.midia, ids = (l: MidiaItem[]) => l.map((x) => x.id).join();
+  if (capa ? videoDoReels(agora)?.id !== v.capa?.video || (!a && m.capa?.id !== v.capa?.id) : !a && ids(m.itens) !== ids(v.itens)) throw new Error("a arte deste post mudou enquanto você olhava; abra de novo");
+  if (a) { const { data } = await sb.from("aprovacoes").select("status").eq("id", a.id).maybeSingle(); if (data?.status !== "pendente") throw new Error("outra pessoa já decidiu esta arte; abra de novo"); }
+  const tipo = capa ? "criar_capa" : "criar_arte";
+  const { data: fazendo, error } = await sb.from("demandas").select("id").eq("tipo", tipo).eq("entrada->>post_id", postId).in("status", ["na_fila", "em_producao", "aguardando_cota"]).limit(1);
+  if (error) throw error;
+  if (fazendo?.length) throw new Error(`${capa ? "a capa" : "a arte"} deste post já está sendo feita`);
+  const mudaram = new Set(trocas.map((t) => t.arte)), noPost = new Set(m.itens.map((x) => x.id)), video = videoDoReels(agora), e = visto.etapas;
+  const frase = trocas.map((t) => `“${t.de}” → ${t.para ? `“${t.para}”` : "tirar"}`.replace(/\n/g, " / ")).join("; ");
+  await pedirAoEspecialista({ agente_id: "designer", cliente_id: visto.clienteId, tipo, prioridade: "alta", titulo: `Corrigir texto: ${visto.titulo || "post"}`.slice(0, 200),
+    instrucoes: `A equipe corrigiu só o texto ${capa ? "desta capa" : "desta arte"}: ${frase}`.slice(0, 8000),
+    entrada: { post_id: postId, etapas: ["midia"], ...(capa ? { video: { id: video!.id, nome: video!.nome ?? "", tipo: video!.tipo ?? "" } } : {}),
+      post: { titulo: visto.titulo, data: visto.data, formato: visto.formato, canal: visto.canal, tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto },
+      correcao: { trocas, artes: artes.filter((x) => mudaram.has(x.id)), ...(capa ? {} : { itens: v.itens, sai: [...new Set([...m.itens, ...v.itens].map((x) => x.id))].filter((x) => mudaram.has(x) || !v.itens.some((y) => y.id === x)),
+        // Telas que ainda só existem na entrega que está sendo trocada: seguem junto, sem mudar.
+        junto: artes.filter((x) => !mudaram.has(x.id) && !noPost.has(x.id)) }) } } });
+  // Com o texto errado, a arte não pode ir para as redes. A capa nova já segura a publicação sozinha.
+  if (!capa || m.status !== "Aprovado") {
+    const etapas = { ...agora.etapas, midia: { ...m, status: "Ajuste" as const } };
+    await patchDoc<Post>("posts", postId, { etapas, status: resumoPortal({ ...agora, etapas }) });
+  }
+  if (c && a) await anotar(c, ["midia"], "ajuste", `Texto corrigido pela equipe: ${frase}`, por);
 }
 
 /** Recusa o que o agente propôs: o post novo não entra no calendário, ou a versão nova é descartada e o post fica como estava. */
