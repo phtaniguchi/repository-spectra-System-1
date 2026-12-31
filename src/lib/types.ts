@@ -100,7 +100,7 @@ export interface CapaDoReels { id: string; nome?: string; video: string }
 /** Um começo possível do Reels, escrito pelo Redator (ver lib/ganchos). */
 export interface Gancho { /** De que tipo é, em até 3 palavras: pergunta, erro comum… */ jeito?: string; fala: string; cena?: string; tela?: string }
 /** Fotos que a equipe escolheu e confirmou para a arte do post. */
-export interface MaterialDoPost { fotos: MidiaItem[]; em: string }
+export interface MaterialDoPost { fotos: MidiaItem[]; em: string; /** Estilo do carrossel escolhido pela equipe (ver lib/estiloCarrossel). Sem ele, o Designer decide. */ estilo?: string }
 /** O post é o modelo dos próximos do mesmo tipo (ver lib/modelo). */
 export interface MarcaDeModelo { em: string; /** O que a equipe quer que os próximos repitam. */ nota?: string }
 export interface Post {

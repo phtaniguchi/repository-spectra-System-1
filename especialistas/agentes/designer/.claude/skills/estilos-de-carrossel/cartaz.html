@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>cartaz</title>
+<!-- Cartaz: a letra é a imagem. Uma cor cheia por tela, texto enorme encostando nas margens e uma forma geométrica cortada pela borda. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Manrope:wght@500;700;800&display=block">
+<style>
+:root{ /* troque pelas cores e fontes do kit do cliente */
+  --fundo:#F6F1E9; --texto:#2B211C; --cor:#2F6B4A; --sobre-cor:#F6F1E9; --apoio:#C6692C; --suave:#E6D8C3;
+  --titulo:'Fraunces',Georgia,serif; --corpo:'Manrope',Arial,sans-serif }
+*{box-sizing:border-box;margin:0;padding:0}
+.tela{position:relative;width:1080px;height:1350px;overflow:hidden;background:var(--fundo);color:var(--texto);font-family:var(--corpo)}
+.tela>*{position:absolute}
+img{display:block;object-fit:cover}
+h1,h2,.frase{word-spacing:.06em;text-wrap:balance}
+.bloco{left:80px;right:80px;display:flex;flex-direction:column;gap:34px;align-items:flex-start} /* título e apoio juntos: o texto cresce sem bater em nada */
+.bloco>*{position:static!important;width:auto!important}
+.tela{background:var(--cor);color:var(--sobre-cor)}
+.b{background:var(--suave);color:var(--texto)} .c{background:var(--texto);color:var(--fundo)}
+.forma{border-radius:50%;background:var(--apoio)}
+.anel{border-radius:50%;border:70px solid var(--cor)}
+h1,h2{left:64px;right:40px;font-family:var(--titulo);font-weight:800;letter-spacing:-.04em}
+h1{top:64px;font-size:260px;line-height:.92}
+h2{bottom:270px;font-size:184px;line-height:.98}
+.texto{left:70px;bottom:88px;width:800px;font-size:42px;line-height:1.32;font-weight:700}
+.conta{right:70px;top:76px;font-size:34px;font-weight:800}
+.gigante{left:40px;top:-60px;font:800 760px/1 var(--titulo);letter-spacing:-.07em;color:var(--apoio)}
+.arroba{right:70px;bottom:92px;font-size:36px;font-weight:800}
+</style></head><body>
+
+<!-- capa -->
+<section class="tela ">
+<i class="forma" style="width:780px;height:780px;right:-360px;bottom:-400px"></i>
+<h1>Pare<br>de<br>ferver<br>a água</h1>
+<p class="texto" style="width:460px">Seu café agradece.</p>
+</section>
+
+<!-- tela do meio com número -->
+<section class="tela b">
+<div class="gigante">1</div>
+<span class="conta">2/5</span>
+<h2>Moa na hora</h2>
+<p class="texto">O aroma vai embora em poucos minutos. Moa só o que vai usar.</p>
+</section>
+
+<!-- tela do meio só com texto -->
+<section class="tela c">
+<i class="anel" style="width:820px;height:820px;right:-300px;top:-300px"></i>
+<span class="conta">3/5</span>
+<h2>Espere um minuto</h2>
+<p class="texto">Desligou o fogo, conte até sessenta e só então despeje.</p>
+</section>
+
+<!-- última tela -->
+<section class="tela ">
+<i class="forma" style="width:900px;height:900px;left:-300px;bottom:-420px"></i>
+<h1 style="font-size:250px">Salve<br>para<br>amanhã</h1>
+<span class="arroba">@casagrao</span>
+</section>
+
+</body></html>

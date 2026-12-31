@@ -22,4 +22,5 @@ Escreva sempre nestes blocos, nesta ordem, um por linha, com o nome do bloco no 
 Regras:
 - Frases curtas e concretas. Nada de "algo bonito" ou "moderno".
 - No carrossel, depois dos blocos gerais, escreva uma linha por tela: `Tela N: composição | destaque`.
+- No carrossel, termine com uma linha `Estilo do carrossel: nome`, escolhendo o que combina com o assunto: Revista (história, explicação com calma), Cartaz (frase forte, opinião), Foto inteira (produto, lugar ou pessoa, com foto para quase toda tela), Caminho (passo a passo, lista numerada), Dois lados (mito e verdade, erro e acerto) ou Recortes (bastidores, equipe). É sugestão: a equipe confirma. Varie entre os posts do cliente. Com modelo de carrossel em `modelos`, não escreva essa linha.
 - Não invente cores, fontes ou elementos de marca que não estejam no cadastro ou no cérebro. Se faltarem, diga no resumo.

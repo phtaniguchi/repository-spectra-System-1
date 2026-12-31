@@ -29,7 +29,7 @@ export function materialMudou(m: MaterialDoPost, fotos: MidiaItem[]) {
   return ids(m.fotos) !== ids(fotos);
 }
 
-export async function confirmarMaterial(postId: string, fotos: MidiaItem[]) {
-  await patchDoc<Post>("posts", postId, { material: { fotos, em: new Date().toISOString() } });
+export async function confirmarMaterial(postId: string, fotos: MidiaItem[], estilo?: string) {
+  await patchDoc<Post>("posts", postId, { material: { fotos, em: new Date().toISOString(), ...(estilo ? { estilo } : {}) } });
   recarregar("posts");
 }

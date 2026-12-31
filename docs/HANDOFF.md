@@ -327,6 +327,12 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     Só vale para arte feita pelo Designer (a que tem página guardada); arquivo enviado pela equipe não tem o botão.
     Ordem para pôr no ar: `instalar.sh` no Mac → site. Ao contrário não serve: um verificador antigo leria a correção como pedido de arte nova.
     Testes: `teste-texto-arte.mjs` e `teste-texto-arte.py`.
+  - **Estilos de carrossel** (31/12/2026, verificador 1.29.0, sem migração): seis montagens (Revista, Cartaz, Foto inteira, Caminho, Dois lados, Recortes), sempre com cores, letras e fotos do cliente.
+    A equipe escolhe ao confirmar as fotos do post (`EscolherEstilo.tsx`) e o estilo vai em `posts.data.material.estilo`, que o banco já leva inteiro no pedido. "Automático" segue o modelo do cliente; sem modelo, o Designer
+    decide, olhando a sugestão que o Redator deixa no fim da direção (`Estilo do carrossel: …`). Estilo escolhido vale mais que o modelo. Em Aprovações, "Pedir ajuste" → "Trocar o estilo" refaz a arte (`entrada.estilo`).
+    A lista única é `verificador/estilos-carrossel.json`; a montagem de cada um é uma página na habilidade `estilos-de-carrossel` do Designer. Estilo novo = item na lista + página + linha na habilidade e na direção de arte do
+    Redator + `scripts/fotos-estilos.py --site` (gera as miniaturas; fotos de exemplo CC0). A entrega guarda `conteudo.estilo`.
+    Ordem para pôr no ar: `instalar.sh` no Mac → site. Testes: `teste-estilo-carrossel.mjs` e `teste-estilo-carrossel.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

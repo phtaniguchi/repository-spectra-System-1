@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>foto-inteira</title>
+<!-- Foto inteira: a foto ocupa a tela toda e o texto entra na parte calma dela, sobre um escurecido suave na cor escura da marca. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Manrope:wght@500;700;800&display=block">
+<style>
+:root{ /* troque pelas cores e fontes do kit do cliente */
+  --fundo:#F6F1E9; --texto:#2B211C; --cor:#2F6B4A; --sobre-cor:#F6F1E9; --apoio:#C6692C; --suave:#E6D8C3;
+  --titulo:'Fraunces',Georgia,serif; --corpo:'Manrope',Arial,sans-serif }
+*{box-sizing:border-box;margin:0;padding:0}
+.tela{position:relative;width:1080px;height:1350px;overflow:hidden;background:var(--fundo);color:var(--texto);font-family:var(--corpo)}
+.tela>*{position:absolute}
+img{display:block;object-fit:cover}
+h1,h2,.frase{word-spacing:.06em;text-wrap:balance}
+.bloco{left:80px;right:80px;display:flex;flex-direction:column;gap:34px;align-items:flex-start} /* título e apoio juntos: o texto cresce sem bater em nada */
+.bloco>*{position:static!important;width:auto!important}
+.tela{background:var(--texto);color:#fff}
+.foto{inset:0;width:1080px;height:1350px}
+.sombra{inset:0;background:linear-gradient(to top,var(--texto) 4%,color-mix(in srgb,var(--texto) 78%,transparent) 30%,transparent 62%)}
+.alto .sombra{background:linear-gradient(to bottom,var(--texto) 17%,color-mix(in srgb,var(--texto) 80%,transparent) 30%,transparent 52%)}
+h1,h2{font-family:var(--titulo);font-weight:600;letter-spacing:-.03em}
+h1{font-size:146px;line-height:.98} h2{font-size:116px;line-height:1}
+.texto{max-width:820px;font-size:40px;line-height:1.36;font-weight:500}
+.bloco{bottom:110px} .alto .bloco{bottom:auto;top:90px;gap:22px}
+.passos{left:80px;right:80px;bottom:56px;display:flex;gap:10px} .passos i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.35)} .passos i.on{background:#fff}
+.alto .passos{bottom:56px}
+.fim .foto{height:760px} .fim{background:var(--cor);color:var(--sobre-cor)} .fim h2{font-size:120px} .fim .bloco{bottom:90px}
+</style></head><body>
+
+<!-- capa -->
+<section class="tela ">
+<img class="foto" src="FOTO-1"><i class="sombra"></i>
+<div class="bloco">
+<h1>O coado que acalma a manhã</h1>
+<p class="texto">Três cuidados simples →</p>
+</div>
+<div class="passos"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+</section>
+
+<!-- texto embaixo -->
+<section class="tela ">
+<img class="foto" src="FOTO-2" style="object-position:40% 50%"><i class="sombra"></i>
+<div class="bloco">
+<h2>Moa na hora</h2>
+<p class="texto">O aroma vai embora em poucos minutos. Moa só o que vai usar.</p>
+</div>
+<div class="passos"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+</section>
+
+<!-- texto em cima, quando o assunto da foto está embaixo -->
+<section class="tela alto">
+<img class="foto" src="FOTO-3" style="object-position:35% 50%;top:230px;height:1120px"><i class="sombra"></i>
+<div class="bloco">
+<h2>Gelado também é café</h2>
+<p class="texto">Faça mais forte: o gelo derrete e leva parte do sabor.</p>
+</div>
+<div class="passos"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+</section>
+
+<!-- última tela -->
+<section class="tela fim">
+<img class="foto" src="FOTO-1" style="object-position:60% 50%">
+<div class="bloco">
+<h2>Vem tomar o seu com a gente</h2>
+<p class="texto">@casagrao</p>
+</div>
+</section>
+
+</body></html>
