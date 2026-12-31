@@ -249,6 +249,10 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Material antes da arte** (24/12/2026, decisão do Pedro; migração `20261224060000_v2_material_antes_da_arte.sql`, verificador 1.15.0): aprovar os textos não
     pede mais a arte. A equipe escolhe, envia e confirma as fotos dentro de cada post, sem exceção (`posts.data.material`, `src/lib/material.ts`). Conteúdo → Material lista os
     posts que esperam. O Designer recebe só as fotos daquele post. O Pedro não quis envio em lote com sugestão do agente: quem escolhe é a equipe. Teste: `scripts/teste-material-arte.py`.
+  - **Quatro estilos de Reels** (31/12/2026, pedido do Pedro; verificador 1.32.0, sem migração). Limpa e Tela dividida refeitas; Camadas (palavra, foto ou desenho atrás da pessoa) e
+    Explicação animada (a câmera anda por um mapa de desenhos) novas. Peças `camada` e `mapa` em `pecas-edicao.mjs`; cenas em `cenas-edicao.mjs` e `desenhos-edicao.mjs`. Em parede clara
+    a letra vai escura. Os quadros da tela de escolha mostram trechos de verdade, sem som: ficam em Arquivos, pasta "Exemplos de Reels", um arquivo com o nome de cada estilo. Trocar o
+    exemplo é enviar outro com o mesmo nome; sem arquivo, aparece o desenho. Teste: `scripts/teste-estilos.mjs` e `scripts/teste-edicao.py` (`EXEMPLO=arquivo.webm` confere o vídeo).
   - **Um botão só e fotos do banco** (31/12/2026, pedido do Pedro; migração `20261231230000_v2_fotos_do_banco.sql`, verificador 1.31.0). Substitui, para fotos, a regra de 24/12 acima.
     Envio: `src/lib/envio.ts` decide sozinho onde guardar (vídeo de post e vídeo acima de 50 MB → R2; o resto → Storage) e reduz JPEG e HEIC para 2160 px, menos em Marca, Contratos, Onboarding e Usados.
     Pasta de cada post em Arquivos: calculada (`pastasDosPosts`), aparece quando o roteiro do Reels é aprovado ("Falta o vídeo") ou quando o post recebe o primeiro arquivo. Aberta, mostra roteiro, direção e o envio.

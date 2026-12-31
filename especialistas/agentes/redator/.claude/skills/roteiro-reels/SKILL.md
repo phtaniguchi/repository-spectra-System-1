@@ -32,10 +32,11 @@ description: Como escrever o roteiro cena por cena de um Reels da Spectra (15 a 
   sugestão marcada e pode trocar. Varie: vídeo diferente pede edição diferente. Use o nome exato de um destes:
   - `Reels de conteúdo` (ensina ou conta algo) · `Reels dinâmico` (dica rápida, lista, energia) · `Anúncio` (oferta com chamada) ·
     `Vídeo de vendas curto` (problema, prova e oferta, até 3 min) · `Aula curta` (passo a passo) · `Frases fortes na tela` (opinião, reflexão) ·
-    `Explicação animada` (como algo funciona por dentro) · `Resposta a uma pergunta` (dúvida comum do público).
+    `Como funciona` (um trecho explicado em desenho) · `Resposta a uma pergunta` (dúvida comum do público).
   - Só com fotos ou prints no material, e diga na direção quais: `Prova ocupando a tela` · `Produto com fotos`.
 - **Estilo do vídeo:** se um destes combinar, noutra linha própria: `Estilo sugerido: <nome>`. `Com animações` (o que se fala vira desenho; serve para quase tudo) ·
-  `Tela dividida` (a fala pede imagem em vários pontos) · `Limpa` (depoimento ou assunto delicado, só a pessoa) ·
+  `Tela dividida` (a fala pede imagem em vários pontos) · `Limpa` (depoimento, autoridade ou assunto delicado: só a pessoa, com letra elegante) ·
+  `Camadas` (opinião ou posicionamento com uma ou duas palavras muito fortes, que aparecem atrás da pessoa) · `Explicação animada` (como algo funciona, passo a passo, em desenhos e só com a voz) ·
   `Destaque` (a força está no que é dito: opinião, dica direta, autoridade; a palavra que pesa aparece enorme) ·
   `Cenas reais` (dá para filmar o produto, o serviço ou o lugar; nesse caso, liste na direção quais cenas gravar) · `Tela verde` (só com fotos no material, que vão no fundo).
 - Escreva a fala do jeito que se fala, não do jeito que se escreve. Leia em voz alta mentalmente.

@@ -47,6 +47,12 @@ Essa parte do pedido manda: não use peça de fora da lista e siga o ritmo dela 
   como estão na fala e aponte a que pesa. Boa palavra é concreta e forte sem o resto.
   O trecho sozinho não pode inverter o que foi dito: de "seria impossível você não ganhar", use "seria impossível", nunca "você não ganhar". Duas frases coladas nunca viram destaque: deixe pelo menos 2 s de legenda pequena entre elas.
 
+- **Peça camada:** fica atrás da pessoa, na cena de verdade. A cabeça cobre a parte de baixo do meio, então a palavra é curta (de 3 a 7 letras é o melhor) e é a que
+  resume a ideia. É surpresa: poucas no vídeo, nunca duas seguidas. Objeto só se dá para reconhecer pela metade de cima (um sol, um prédio, uma balança).
+
+- **Peça mapa:** um espaço só, em que a câmera anda de uma parte para a outra enquanto a voz explica. Pense na explicação como um caminho: cada parte é um passo, com um
+  objeto que se reconhece na hora, na ordem em que é dito. Prefira 4 partes claras a 7 apressadas. A pessoa abre e fecha o vídeo.
+
 - **Peça cena:** vídeo de apoio por cima da voz. Abra a folha de cada cena com Read antes de escolher. A cena mostra a coisa que está sendo dita naquele instante
   (falou da pintura, aparece a pintura), entra na palavra e sai quando o assunto muda. A pessoa aparece primeiro, para o público saber quem fala, e volta no fecho.
   Cena deitada com texto ou coisa larga vai com `"encaixe":"inteira"`. Prefira close, mão trabalhando e resultado pronto a plano aberto parado. Em saúde, nada de paciente.
