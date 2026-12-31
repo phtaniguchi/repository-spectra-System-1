@@ -15,9 +15,9 @@ with sync_playwright() as p:
     ctx.add_init_script(f"localStorage.setItem('sb-lqlnsbnafbccyesdaqhj-auth-token', {json.dumps(json.dumps(sess))});")
     pg=ctx.new_page(); pg.set_default_timeout(5000); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     def ir(): pg.goto(BASE+"/clientes/c1/conteudo"); pg.wait_for_timeout(900)
-    ir(); assert "1 post espera as fotos" in pg.inner_text("main"); pg.get_by_role("button",name="Ver material").click(); pg.wait_for_timeout(300)
+    ir(); assert "1 post espera fotos" in pg.inner_text("main"); pg.get_by_role("button",name="Ver material").click(); pg.wait_for_timeout(300)
     t=pg.inner_text("main"); assert "Carrossel da equipe" in t and "Slide 1" in t and "Foto da equipe na mesa" in t and "Reel qualquer" not in t and "Já confirmado" not in t,t
-    g=pg.get_by_role("group",name="Confirmação do material"); assert "só começa depois que as fotos" in g.inner_text() and g.get_by_role("button").count()==0
+    g=pg.get_by_role("group",name="Fotos da arte"); assert "começa quando este post tiver fotos" in g.inner_text() and g.get_by_role("button",name="Confirmar").count()==0,g.inner_text()
     pg.screenshot(path="/tmp/shots/arte-material-vazio.png")
     TAB["arquivos"]+=[foto("f1","m1"),foto("f2","m1")]; ir(); pg.get_by_role("tab",name="Material").click(); pg.wait_for_timeout(300)
     pg.locator("section.grava").screenshot(path="/tmp/shots/arte-material.png"); n=len(CHAMADAS); g.get_by_role("button",name="Confirmar 2 fotos").click(); pg.wait_for_timeout(500)

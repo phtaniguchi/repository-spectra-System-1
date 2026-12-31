@@ -25,7 +25,7 @@ export interface Andamento {
 }
 
 /** Entregas que vão direto para a tela do cliente, sem Aprovações. */
-const DIRETO = ["estudar_concorrentes", "estruturar_perfil"];
+const DIRETO = ["estudar_concorrentes", "estruturar_perfil", "escolher_fotos"];
 const HORA = 3600_000, DIA = 24 * HORA;
 const COLUNAS = "id,agente_id,cliente_id,tipo,titulo,prioridade,status,tentativas,pego_em,entregue_em,erro,aprovacao_id,origem_id,criado_em,atualizado_em,"
   + "automatico:entrada->automatico,pergunta:resultado->>pergunta,resumo:resultado->>resumo,aviso:resultado->>aviso,memorias:resultado->memorias,amostra:resultado->amostra,post:entrada->>post_id";
@@ -48,6 +48,7 @@ function situacao(d: Linha, c: Contexto): Situacao {
     if (d.aprovacao_id) return { estado: "pronto", passo: 2, texto: "Chegou em Aprovações.", link: aprovacoes(d) };
     if (d.tipo === "editar_reels" && d.amostra && d.cliente_id) return { estado: "pronto", passo: 2, texto: "A amostra do vídeo está pronta, no material do post.", link: { to: `/clientes/${d.cliente_id}/conteudo?post=${d.post}`, label: "Abrir o post" } };
     if (d.tipo === "editar_reels") return { estado: "pronto", passo: 2, texto: "O vídeo editado chegou em Aprovações.", link: aprovacoes(d) };
+    if (d.tipo === "escolher_fotos" && d.cliente_id) return { estado: "pronto", passo: 2, texto: d.resumo ?? "Fotos escolhidas.", link: { to: `/clientes/${d.cliente_id}/conteudo?ver=material`, label: "Ver os posts" } };
     return { estado: "pronto", passo: 2, texto: "Pronto.", link: d.tipo === "estruturar_perfil" && d.cliente_id ? { to: `/clientes/${d.cliente_id}#perfil`, label: "Ver o perfil" } : d.tipo === "estudar_concorrentes" && d.cliente_id ? { to: `/clientes/${d.cliente_id}#analise`, label: "Ver o estudo" } : PEDIDOS };
   }
   if (d.status === "aguardando_cota") return { estado: "parado", passo: 1, texto: "A assinatura do Claude chegou ao limite. O pedido está guardado e volta sozinho em até 1 hora, com o Mac ligado." };

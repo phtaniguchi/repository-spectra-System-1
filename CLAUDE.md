@@ -41,6 +41,7 @@ python3 scripts/teste-aprovacoes.py                                # aprovação
 python3 scripts/teste-cliente.py                                   # aprovação única: vale a da equipe ou a do cliente no portal
 node scripts/teste-capa.mjs && python3 scripts/teste-capa.py          # capa do Reels: quadros do vídeo, entrega, Aprovações, publicação e portal
 python3 scripts/teste-material.py                                  # material do post, dia de gravação e logo separado da foto de perfil
+node scripts/teste-banco-fotos.mjs && python3 scripts/teste-fotos.py   # fotos escolhidas no banco do cliente, um botão só de envio e pasta de cada post (o banco: scripts/teste-fotos-banco.mjs)
 python3 scripts/teste-videos.py                                    # vídeos brutos no R2 simulado (precisa do wrangler dev; veja o topo do arquivo)
 node scripts/teste-espiao.mjs && python3 scripts/teste-espiao.py    # Espião: regras das fontes, concorrentes, estudo e promessa
 python3 scripts/teste-edicao.py && node scripts/teste-fala-repetida.mjs && node scripts/teste-estilos.mjs  # Editar vídeo: escolhas por vídeo, pedido, ajuste e fala repetida (o banco: scripts/teste-edicao.mjs)

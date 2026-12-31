@@ -259,7 +259,7 @@ export const temMovimento = (p: Post) => p.etapas.midia.itens.some((m) => !!m.vi
 const temVideo = (p: Post) => p.etapas.midia.itens.some((m) => /^video\//.test(m.tipo ?? "") || /\.(mp4|mov|m4v)$/i.test(m.id));
 
 /** Pede o ajuste de uma etapa. O especialista refaz só ela; devolve quem ficou com o pedido. */
-export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: string, /** No Reels com capa: o que precisa mudar. */ alvo: "capa" | "video" = "video", /** Refazer o carrossel em outro estilo. */ estilo?: string): Promise<Resultado & { quem: "redator" | "designer" | "editor" | "equipe" }> {
+export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: string, /** No Reels com capa: o que precisa mudar. */ alvo: "capa" | "video" = "video", /** Refazer o carrossel em outro estilo. */ estilo?: string, /** Refazer a arte com estas fotos. */ fotos?: MidiaItem[]): Promise<Resultado & { quem: "redator" | "designer" | "editor" | "equipe" }> {
   const { id, post } = await postAtual(c);
   conferir(c, k, post);
   const a = c.etapas[k];
@@ -274,6 +274,7 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
     await patchDoc<Post>("posts", id, { etapas, status: resumoPortal({ ...post, etapas }) });
   }
   const quem = k !== "midia" ? "redator" : temCapa && alvo === "capa" ? "designer" : daEdicao ? "editor" : temVideo(c.post) ? "equipe" : "designer";
+  const material = fotos?.length ? { ...c.post.material, agente: undefined, fotos, em: new Date().toISOString() } : c.post.material;
   const corrigida = a ? conteudo(a).correcao : undefined; // a entrega traz só a tela corrigida: o ajuste vale para a arte inteira
   const orig = a && !corrigida ? c.entregas.find((e) => e.a.id === a.id)?.demanda : undefined;
   const comEscolha = comGancho(c.post, c.gancho), e = comEscolha.etapas, nome = nomeEtapa(k);
@@ -287,10 +288,11 @@ export async function ajustarEtapa(c: Cartao, k: EtapaKey, texto: string, por?: 
   if (quem === "designer" && temCapa) await pedirCapa({ ...c.post, id }, { texto, anterior: [{ id: e.midia.capa!.id, nome: e.midia.capa!.nome }], demandaAnterior: orig?.id });
   else if (quem === "designer") await pedirAoEspecialista({ ...comum, agente_id: "designer", tipo: "criar_arte",
     instrucoes: `Refaça a arte deste post (${c.post.formato}, ${c.post.canal}) seguindo o ajuste pedido.${orig ? ` Pedido original: ${orig.instrucoes}` : ""}`,
-    entrada: { ...entrada, ...(c.post.material ? { material: c.post.material } : {}), ...(estilo ? { estilo } : {}), ...(temEstilo(c.post) ? { movimento: temMovimento(c.post) || !!c.post.material?.movimento } : {}), ...(corrigida ? { sai: corrigida.sai } : {}), entrega_anterior: { artes: (a && !corrigida ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
+    entrada: { ...entrada, ...(material ? { material } : {}), ...(estilo ? { estilo } : {}), ...(temEstilo(c.post) ? { movimento: temMovimento(c.post) || !!c.post.material?.movimento } : {}), ...(corrigida ? { sai: corrigida.sai } : {}), entrega_anterior: { artes: (a && !corrigida ? conteudo(a).artes : null) ?? e.midia.itens.map((m) => ({ id: m.id, nome: m.nome ?? "arte" })) },
       post: { titulo: c.post.titulo, data: c.post.data, formato: c.post.formato, canal: c.post.canal, tema: e.tema.texto, roteiro: e.roteiro.texto, direcao: e.direcao.texto, legenda: e.legenda.texto } } });
   // Só depois do pedido: com ele na fila, o banco não pede outra arte por causa do material mudado.
-  if (quem === "designer" && estilo && post.material) await patchDoc<Post>("posts", id, { material: { ...post.material, estilo } });
+  const guardado = fotos?.length ? material : post.material;
+  if (quem === "designer" && !temCapa && guardado && (estilo || fotos?.length)) await patchDoc<Post>("posts", id, { material: { ...guardado, ...(estilo ? { estilo } : {}) } });
   // O vídeo vai ser trocado e a capa sai de uma cena dele: esta não chegou a ser avaliada.
   if (a?.tipo === "criar_capa" && (quem === "equipe" || quem === "editor")) return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "substituida", "O vídeo vai ser trocado; a capa não foi avaliada.", por) };
   return { postId: id, postAprovado: false, quem, fechadas: await anotar(c, [k], "ajuste", `${nome}: ${texto}`, por) };

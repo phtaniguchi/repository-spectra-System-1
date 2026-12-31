@@ -45,7 +45,7 @@ with sync_playwright() as p:
     assert cards.nth(1).get_by_role("link",name="Baixar").get_attribute("href")=="/api/videos/v1.mov?baixar"
     assert cards.nth(3).get_by_role("link",name="Baixar").get_attribute("download").endswith(".pdf")
     # pastas e busca
-    pastas.get_by_role("button",name="Novos arquivos").click(); assert cards.count()==2 and "2 esperando pasta" in pastas.inner_text()
+    pastas.get_by_role("button",name="Novos arquivos").click(); assert cards.count()==2
     pastas.get_by_role("button",name="Usados").click(); assert cards.count()==0 and pg.get_by_text("Nenhum arquivo aqui ainda.").count()==1
     pastas.get_by_role("button",name="Todos").click(); busca.fill("LOGO"); assert cards.count()==1
     busca.fill("zzz"); pg.get_by_role("button",name="Limpar busca").click(); assert cards.count()==7
