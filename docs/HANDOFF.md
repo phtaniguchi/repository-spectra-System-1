@@ -218,7 +218,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
    `nao-responda@aceleradoraspectra.com.br`, limite de 30 e-mails/hora e os 5 modelos de `supabase/templates/`
    colados no painel. Passo a passo em `docs/email-proprio.md`. Testado em 13/12/2026: o "Esqueci minha senha" chegou com remetente, visual e link certos.
 5. ~~**Permissões por área**~~ — feito em 13/12/2026: valem no banco (RLS por área) e no portal (menu, aviso de só
-   visualizar, tela sem acesso). Pendência conhecida: a ficha do cliente (com a mensalidade) é lida por toda a equipe.
+   visualizar, tela sem acesso). A mensalidade saiu da ficha do cliente, que toda a equipe lê (31/12/2026, veja "Financeiro" na seção 5).
 6. **Atendimento e comercial** — WhatsApp/DMs para o agente de atendimento; captura de leads no CRM. O agente SDR foi retirado
    (21/12/2026): o Pedro faz a venda pessoalmente. O CRM continua. Não propor automação de venda.
 7. **Menores** — Designer "em breve"; fila do editor de vídeo não ligada ao Mac.
@@ -347,6 +347,14 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     Ordem para pôr no ar: migração → `instalar.sh` no Mac → site. Testes: `teste-movimento.mjs`, `teste-movimento.py` e `teste-movimento-banco.mjs`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
+- **Financeiro** (31/12/2026, migração `20261231233000_v2_financeiro.sql`): `/financeiro`, com Receitas, Despesas e Por cliente (`src/pages/Finance.tsx`, `src/components/FinanceModals.tsx`). Substitui "Margem por cliente".
+  - As cobranças e despesas do mês são **calculadas** dos cadastros (`src/lib/financeiro.ts`); só o que foi pago ou ajustado fica gravado (`fin_baixas`, um registro por item e mês).
+  - Valores só em tabelas `fin_*`. Quem vê: `fin_ver()`; quem lança: `fin_lancar()` (o admin sempre; outros pelo botão "Só você vê"). Gatilhos tiram valores da ficha do cliente e da oportunidade; os do CRM vão para `fin_crm`.
+    Pedido a agente também não leva valor.
+  - A equipe recebe por projeto, todo mês, enquanto o cliente está ativo. O banco anota em `clientes.data.foraDe` quando ele saiu e voltou; o mês da saída e o da volta contam, e os meses antigos não mudam.
+  - A cobrança abre o WhatsApp com a mensagem pronta; nada é enviado sozinho. A automação "Cobrança mensal" fica desligada.
+  - Ordem para pôr no ar: migração → site. Não mexe no Mac. Os gastos reais entram direto no banco, nunca por arquivo daqui.
+  - Testes: `teste-financeiro.mjs`, `teste-financeiro.py` e `teste-financeiro-banco.mjs`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.
 - A função `agente` aceita `ANTHROPIC_API_KEY` (preferida) ou `OPENAI_API_KEY`; modelo em `IA_MODELO` /
   `IA_MODELO_OPENAI`; custo estimado por `IA_PRECO_ENTRADA`/`IA_PRECO_SAIDA` (US$/milhão de tokens, padrão 3/15).

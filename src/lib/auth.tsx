@@ -27,7 +27,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(s);
     if (!s) { setMe(null); setTeam([]); setLoading(false); return; }
     const { data } = await sb.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
-    setMe((data as Perfil) ?? null);
+    const eu = (data as Perfil) ?? null;
+    if (eu && eu.papel !== "admin" && eu.papel !== "demonstracao") { const f = await sb.rpc("fin_acesso"); eu.financeiro = f.data === "ver" || f.data === "lancar" ? f.data : "nao"; }
+    setMe(eu);
     const all = await sb.from("profiles").select("*");
     setTeam((all.data as Perfil[]) ?? []);
     setLoading(false);

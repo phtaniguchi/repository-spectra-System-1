@@ -9,11 +9,12 @@ export type DocTable =
   | "oportunidades" | "clientes" | "posts" | "post_conversa" | "criativo" | "arquivos" | "mensagens"
   | "briefings" | "config" | "atividades"
   | "tarefas" | "grupos_tarefa" | "pessoas" | "pedidos_video" | "datas_estrategicas" | "kits_visuais"
-  | "analises" | "captacoes" | "notificacoes";
+  | "analises" | "captacoes" | "notificacoes"
+  | "fin_contratos" | "fin_despesas" | "fin_equipe" | "fin_baixas" | "fin_crm" | "fin_config";
 
 export const WITH_CLIENT = new Set<DocTable>([
   "posts", "criativo", "arquivos", "mensagens", "tarefas", "pedidos_video", "datas_estrategicas",
-  "kits_visuais", "analises", "captacoes", "briefings",
+  "kits_visuais", "analises", "captacoes", "briefings", "fin_contratos",
 ]);
 
 export type Doc<T> = T & { id: string };

@@ -18,7 +18,7 @@ export default function Home() {
   const [escopo, setEscopo] = useState<"all" | "mine">("all");
   const [canal, setCanal] = useState<"Todos" | "Feed" | "Stories">("Todos");
   const { ativos: clientes } = useClientes();
-  const { items: opps } = useOportunidades();
+  const { items: opps, valores } = useOportunidades();
   const { items: tarefas } = useTarefas();
   const { posts, cartoes, outras, total: naFila } = useFila();
   const alertas = [...cartoes.flatMap((c) => c.entregas.map((e) => e.a)), ...outras].filter((a) => a.prioridade === "alta").length;
@@ -131,7 +131,7 @@ export default function Home() {
           <div className="grid g2">
             <section className="card">
               <div className="row"><div className="grow"><p className="eb">PULSO COMERCIAL</p><h2 className="h2">O caminho das oportunidades</h2></div><Link to="/crm" className="small" style={{ fontWeight: 600 }}>Abrir</Link></div>
-              <div><span style={{ fontSize: 30, fontWeight: 700, fontFamily: "var(--f-display)" }}>{fmtBRL(oppsAbertas.reduce((s, o) => s + (Number(o.valor) || 0), 0))}</span><div className="small muted">valor negociado em aberto</div></div>
+              <div><span style={{ fontSize: 30, fontWeight: 700, fontFamily: "var(--f-display)" }}>{!valores ? oppsAbertas.length : fmtBRL(oppsAbertas.reduce((s, o) => s + (Number(o.valor) || 0), 0))}</span><div className="small muted">{valores ? "valor negociado em aberto" : "oportunidades em aberto"}</div></div>
               {ESTAGIOS.map((s) => { const n = oppsAbertas.filter((o) => o.estagio === s.k).length; return (
                 <div key={s.k} className="row nowrap small"><span style={{ width: 120 }}>{s.n}</span><Bar pct={oppsAbertas.length ? (n / oppsAbertas.length) * 100 : 0} style={{ flex: 1 }} /><b style={{ width: 18, textAlign: "right" }}>{n}</b></div>); })}
             </section>

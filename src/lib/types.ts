@@ -59,6 +59,8 @@ export interface Cliente {
   handle?: string;
   cidade?: string;
   status: "Ativo" | "Pausado" | "Encerrado";
+  /** Períodos em que o cliente não estava ativo. Quem escreve é o banco. */
+  foraDe?: { de: string | null; ate: string | null }[];
   tipo: "Recorrente" | "Pontual" | "Misto";
   servicos?: string[];
   whatsapp?: string;
@@ -71,7 +73,8 @@ export interface Cliente {
   areaArquivada?: boolean;
   portalToken?: string;
   portalAtivo?: boolean;
-  meta?: { metaLeadsMes?: number; mensalidade?: number };
+  /** Valores não ficam aqui: a equipe toda lê a ficha. O que o cliente paga está em fin_contratos (lib/financeiro). */
+  meta?: { metaLeadsMes?: number };
   /** O jeito de editar os Reels deste cliente: "Editar vídeo" já abre com ele. */
   edicao?: JeitoDeEditar | null;
   atualizadoEm?: string;
@@ -396,7 +399,7 @@ export interface Automacao {
 }
 
 
-export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente" | "demonstracao"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string }
+export interface Perfil { id: string; email: string; nome: string | null; papel: "admin" | "equipe" | "pendente" | "demonstracao"; suspenso: boolean; permissoes?: Record<string, string> | null; criado_em?: string; /** Só no próprio perfil: o que o banco libera do Financeiro (fin_acesso). */ financeiro?: "nao" | "ver" | "lancar" }
 export type { Doc } from "./db";
 
 export type StatusDemanda = "na_fila" | "em_producao" | "entregue" | "erro" | "aguardando_cota" | "aguardando_resposta" | "cancelada";

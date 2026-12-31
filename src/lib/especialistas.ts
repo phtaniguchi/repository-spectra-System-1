@@ -51,7 +51,7 @@ export const TIPOS_MAC: Record<string, string[]> = {
   espiao: ["sugerir_concorrentes", "estudar_concorrentes"],
   designer: ["criar_arte", "criar_logo", "criar_kit_visual", "estruturar_perfil"],
   gerente: ["planejar_semana"],
-  financeiro: ["preparar_cobranca"],
+  financeiro: ["preparar_cobranca"], // sem valores: quem mostra os atrasos e abre a mensagem é a tela Financeiro
   editor_video: ["preparar_pedido"],
   analista: ["analisar_resultados"],
   qa: ["revisar_publicacao"],

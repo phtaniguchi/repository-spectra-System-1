@@ -6,7 +6,7 @@ Plataforma interna da Spectra, redesenhada em torno de uma ideia: **os agentes d
 
 - **Operação**: Quartel-general (missões do dia, KPIs, energia dos clientes), Fila de aprovação, CRM & oportunidades, Clientes (onboarding, cérebro da marca, briefing, visual, datas, central criativa, conteúdo em 5 fases, entregas, redes, mensagens), Conteúdo diário, Tarefas & rotina (recorrentes por competência, caixa de entrada, lembretes .ics), Arquivos (captações + material finalizado).
 - **Agentes**: Central de agentes (autonomia por ação, limite de gasto, placar), Automações (playbooks), Execuções e custos, Editor de vídeos (pedidos e diretrizes), Designer (em breve).
-- **Negócio**: Margem por cliente (mensalidade × custo de IA × horas), Sistema de jogo, Equipe.
+- **Negócio**: Financeiro (receitas, despesas, equipe por projeto e quanto sobra de cada cliente), Sistema de jogo, Equipe.
 - **Portal do cliente** em `/p/<token>`: aprova, pede ajuste e comenta.
 
 ### Autonomia dos agentes

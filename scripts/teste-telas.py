@@ -8,7 +8,7 @@ BASE=os.environ.get("BASE","http://localhost:4173")
 uid="11111111-1111-1111-1111-111111111111"
 user={"id":uid,"aud":"authenticated","role":"authenticated","email":"equipe@exemplo.test","user_metadata":{"nome":"Pedro"},"app_metadata":{}}
 sess={"access_token":"x.y.z","token_type":"bearer","expires_in":360000,"expires_at":int(time.time())+360000,"refresh_token":"r","user":user}
-cli={"id":"c1","data":{"nome":"Spectra","segmento":"aceleradora de resultados","handle":"@spectra_aceleradora","status":"Ativo","tipo":"Recorrente","servicos":["Conteúdo orgânico"],"cor":"#6a45c9","meta":{"mensalidade":3000}}}
+cli={"id":"c1","data":{"nome":"Spectra","segmento":"aceleradora de resultados","handle":"@spectra_aceleradora","status":"Ativo","tipo":"Recorrente","servicos":["Conteúdo orgânico"],"cor":"#6a45c9"}}
 cli2={"id":"c2","data":{"nome":"Cliente Exemplo","segmento":"Comércio local","status":"Ativo","tipo":"Recorrente","cor":"#3e7bc4"}}
 post={"id":"p1","data":{"clienteId":"c1","titulo":"Post de exemplo","data":"2026-12-01","hora":"10:00","mes":"2026-12","canal":"Feed","formato":"Estático","redes":["Instagram","Facebook"],"publicacao":"Não programado","status":"Rascunho",
  "etapas":{"tema":{"texto":"Tema de exemplo","refs":["","",""],"status":"Rascunho"},"roteiro":{"texto":"","status":"Rascunho"},"direcao":{"texto":"","status":"Rascunho"},"midia":{"itens":[],"status":"Rascunho"},"legenda":{"texto":"","status":"Rascunho"}}}}
@@ -85,7 +85,7 @@ def handle(route):
             return route.fulfill(json=rows[0] if rows else None)
         return route.fulfill(json=rows, headers={"content-range":f"0-{len(rows)}/{len(rows)}"})
     return route.fulfill(status=404, body="")
-routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/tarefas","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/margem","/equipe"]
+routes=sys.argv[1:] or ["/","/aprovacoes","/crm","/clientes","/clientes/c1","/clientes/c1/cerebro","/clientes/c1/briefing","/clientes/c1/visual","/clientes/c1/datas","/clientes/c1/central","/clientes/c1/conteudo","/clientes/c1/entregas","/clientes/c1/redes","/clientes/c1/tarefas","/conteudo","/tarefas","/tarefas/c1","/arquivos?cliente=c1","/agentes","/automacoes","/execucoes","/agentes/video","/agentes/designer","/agentes/especialistas","/financeiro","/financeiro/receitas","/financeiro/despesas","/financeiro/por-cliente","/equipe"]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1440,"height":900})
     ctx.route("**/*.supabase.co/**", handle)

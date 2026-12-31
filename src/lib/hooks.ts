@@ -3,13 +3,21 @@ import { useDocs, useRows } from "./db";
 import { sb } from "./supabase";
 import { useDemandas } from "./especialistas";
 import { montarFila } from "./fila";
+import { useAuth } from "./auth";
+import { lancaFinanceiro, veFinanceiro } from "./acesso";
 import type { Agente, Aprovacao, Cliente, Execucao, Memoria, Oportunidade, Post, Tarefa } from "./types";
 
 export const useClientes = () => {
   const r = useDocs<Cliente>("clientes");
   return { ...r, ativos: r.items.filter((c) => !c.excluido).sort((a, b) => a.nome.localeCompare(b.nome)), lixeira: r.items.filter((c) => c.excluido) };
 };
-export const useOportunidades = () => useDocs<Oportunidade>("oportunidades");
+/** O valor e os contratos ficam em fin_crm, que só lê quem vê o Financeiro. `valores` diz se a pessoa vê; `lanca`, se pode mudar. */
+export const useOportunidades = () => {
+  const { me } = useAuth(), valores = veFinanceiro(me);
+  const r = useDocs<Oportunidade>("oportunidades"), f = useDocs<Pick<Oportunidade, "valor" | "contratos">>("fin_crm", [], valores);
+  const items = useMemo(() => { const m = new Map(f.items.map((x) => [x.id, x])); return r.items.map((o) => ({ ...o, ...m.get(o.id) })); }, [r.items, f.items]);
+  return { ...r, items, loading: r.loading || f.loading, valores, lanca: lancaFinanceiro(me) };
+};
 export const usePosts = (clienteId?: string) => useDocs<Post>("posts", clienteId ? [["clienteId", clienteId]] : []);
 export const useTarefas = (clienteId?: string) => useDocs<Tarefa>("tarefas", clienteId ? [["clienteId", clienteId]] : []);
 

@@ -98,7 +98,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       </div>
       <div className="nav-group">
         <span className="nav-label">NEGÓCIO</span>
-        {ve("/margem") && <Item to="/margem" icon={<Wallet {...ic} />} label="Margem por cliente" />}
+        {ve("/financeiro") && <Item to="/financeiro" icon={<Wallet {...ic} />} label="Financeiro" />}
         {ve("/equipe") && <Item to="/equipe" icon={<Users {...ic} />} label="Equipe e acessos" />}
         <span className="nav-item locked"><Lock {...ic} />Inteligência<span style={{ marginLeft: "auto", fontSize: 10 }}>Em breve</span></span>
       </div>
@@ -119,7 +119,7 @@ const CRUMBS: [RegExp, string][] = [
   [/^\/$/, "Quartel-general"], [/^\/aprovacoes/, "Aprovações"], [/^\/crm/, "Comercial"], [/^\/clientes\/./, "Clientes / Espaço"],
   [/^\/clientes/, "Clientes"], [/^\/conteudo/, "Conteúdo diário"], [/^\/tarefas/, "Tarefas & rotina"], [/^\/arquivos/, "Arquivos"],
   [/^\/agentes\/video/, "Agentes / Editor de vídeos"], [/^\/agentes\/designer/, "Agentes / Designer"], [/^\/agentes\/especialistas/, "Agentes / Diretor e pedidos"], [/^\/agentes/, "Central de agentes"],
-  [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/margem/, "Margem por cliente"], [/^\/equipe/, "Equipe e acessos"],
+  [/^\/automacoes/, "Automações"], [/^\/execucoes/, "Execuções e custos"], [/^\/financeiro\/receitas/, "Financeiro / Receitas"], [/^\/financeiro\/despesas/, "Financeiro / Despesas"], [/^\/financeiro\/por-cliente/, "Financeiro / Por cliente"], [/^\/financeiro/, "Financeiro"], [/^\/equipe/, "Equipe e acessos"],
 ];
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {

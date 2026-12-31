@@ -22,6 +22,7 @@ Antes de qualquer tarefa grande, leia `docs/HANDOFF.md` (estado atual, decisões
 - **A equipe pede tudo ao Diretor**, nunca a um especialista pelo nome. Botão novo que cria trabalho não cita agente.
 - **Agentes nunca publicam nada para cliente sem passar pela fila de aprovação** e pelo Revisor de compliance.
 - **Só o Espião pesquisa na internet**, e nunca com o briefing do cliente junto de páginas abertas (veja `verificar.mjs`).
+- **Valores em dinheiro ficam só nas tabelas `fin_*`**, que só quem tem acesso ao Financeiro lê: nunca na ficha do cliente, na oportunidade, em pedido a agente ou neste repositório.
 - **Nunca trocar para chave de API paga por conta própria** quando a cota da assinatura acabar: pausar e perguntar ao Pedro.
 - Tabelas de documento têm `cliente_id` **gerado** a partir de `data->>'clienteId'`: nunca escreva `cliente_id` direto.
 - Atualizações parciais de documento passam por `merge_doc` (lista fechada de tabelas na função; inclua a tabela nova lá).
@@ -62,6 +63,7 @@ python3 scripts/teste-cerebro.py                                   # cérebro da
 python3 scripts/teste-central.py                                   # Central criativa: criar, enviar, filtrar, editar, portal, excluir
 python3 scripts/teste-redes.py                                     # Redes sociais: conectar, desconectar, números, relatório, perfis
 python3 scripts/teste-diario.py                                    # Conteúdo diário: semana, dia, filtros, situações e meta
+node scripts/teste-financeiro.mjs && python3 scripts/teste-financeiro.py  # Financeiro: contas, receitas, despesas, equipe, quem vê (o banco: scripts/teste-financeiro-banco.mjs)
 python3 scripts/teste-arquivos.py                                  # Arquivos: pastas, busca, envio, mover, portal, excluir, captações
 ```
 Os scripts de teste interceptam o Supabase (nada toca a produção) e salvam capturas em `/tmp/shots`.

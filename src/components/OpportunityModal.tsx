@@ -5,6 +5,7 @@ import { uid } from "@/lib/supabase";
 import { ESTAGIOS, ORIGENS, SERVICOS, type Contrato, type Doc, type Oportunidade } from "@/lib/types";
 import { useAuth } from "@/lib/auth";
 import { runPlaybooks } from "@/lib/agents";
+import { lancaFinanceiro, veFinanceiro } from "@/lib/acesso";
 import { Chips, Field, Modal, errMsg, useToast } from "./ui";
 
 const vazio = (): Oportunidade => ({ nome: "", status: "Ativo", estagio: "lead", servicos: [], redes: {}, contratos: [] });
@@ -16,13 +17,14 @@ export async function logAtividade(oppId: string | null, nome: string, tipo: str
 
 export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, onLose }: { opp?: Doc<Oportunidade>; estagioInicial?: Oportunidade["estagio"]; onClose: () => void; onWin: (o: Doc<Oportunidade>) => void; onLose: (o: Doc<Oportunidade>) => void }) {
   const { me } = useAuth();
+  const valores = veFinanceiro(me), lanca = lancaFinanceiro(me);
   const toast = useToast();
   const [d, setD] = useState<Oportunidade>(() => opp ? { ...vazio(), ...opp } : { ...vazio(), estagio: estagioInicial ?? "lead" });
   const [tab, setTab] = useState<"basico" | "redes" | "contratos">("basico");
   const [abertos, setAbertos] = useState<number[]>([0]);
   const set = <K extends keyof Oportunidade>(k: K, v: Oportunidade[K]) => setD((x) => ({ ...x, [k]: v }));
   const setC = (i: number, patch: Partial<Contrato>) => set("contratos", (d.contratos ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const completa = [d.nome, d.origem, d.valor, d.proximoPasso].filter(Boolean).length;
+  const pontos = [d.nome, d.origem, ...(valores ? [d.valor] : []), d.proximoPasso], completa = pontos.filter(Boolean).length;
   const redesN = Object.values(d.redes ?? {}).filter(Boolean).length;
 
   const salvar = async () => {
@@ -31,7 +33,9 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
     try {
       const vaiGanhar = d.estagio === "ganho" && opp?.estagio !== "ganho";
       const vaiPerder = d.estagio === "perdido" && opp?.estagio !== "perdido";
+      // O banco guarda valor e contratos à parte, só para quem vê o Financeiro. Quem não lança nem os envia.
       const body: Oportunidade = { ...d, nome: d.nome.trim(), estagio: vaiGanhar || vaiPerder ? (opp?.estagio ?? "negociacao") : d.estagio, atualizadoEm: now };
+      if (!lanca) { delete body.valor; delete body.contratos; }
       let id = opp?.id;
       if (id) {
         await patchDoc<Oportunidade>("oportunidades", id, body);
@@ -40,7 +44,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
       } else {
         id = await saveDoc<Oportunidade>("oportunidades", { ...body, criadoEm: now });
         await logAtividade(id, body.nome, "criacao", `cadastrou a oportunidade em ${ESTAGIOS.find((s) => s.k === body.estagio)?.n ?? body.estagio}`, me?.id);
-        runPlaybooks("oportunidade_criada", null, { oportunidade: { ...body, id } }).catch(() => undefined);
+        runPlaybooks("oportunidade_criada", null, { oportunidade: { ...body, valor: undefined, contratos: undefined, id } }).catch(() => undefined);
       }
       toast(opp ? "Alterações salvas." : "Oportunidade criada.");
       if (vaiGanhar) onWin({ ...body, id: id! }); else if (vaiPerder) onLose({ ...body, id: id! }); else onClose();
@@ -49,9 +53,9 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
 
   return (
     <Modal size="mid" eyebrow="CRM / NOVA CONEXÃO" title={opp ? `${opp.nome}.` : "Nova oportunidade."} sub="Tudo o que você precisa para começar uma boa parceria." onClose={onClose}
-      footer={<><span className="small muted grow">Ficha {Math.round((completa / 4) * 100)}% completa {completa === 4 && <span className="pill ok">pronta</span>}</span><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar oportunidade</button></>}>
+      footer={<><span className="small muted grow">Ficha {Math.round((completa / pontos.length) * 100)}% completa {completa === pontos.length && <span className="pill ok">pronta</span>}</span><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar oportunidade</button></>}>
       <div className="grid g3" role="tablist">
-        {([["basico", "01", "Básico", "A conexão"], ["redes", "02", "Redes", "A presença"], ["contratos", "03", "Contratos", "O combinado"]] as const).map(([k, n, t, s]) => (
+        {([["basico", "01", "Básico", "A conexão"], ["redes", "02", "Redes", "A presença"], ["contratos", "03", "Contratos", "O combinado"]] as const).filter(([k]) => valores || k !== "contratos").map(([k, n, t, s]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="row nowrap" style={{ textAlign: "left", border: tab === k ? "2px solid var(--violet)" : "1px solid var(--line)", background: tab === k ? "var(--violet-soft)" : "#fff", borderRadius: 14, padding: "10px 14px", cursor: "pointer" }}>
             <span className="pill" style={{ background: tab === k ? "var(--violet)" : undefined, color: tab === k ? "#fff" : undefined }}>{n}</span>
             <span><b style={{ display: "block" }}>{t}{k === "contratos" && d.contratos?.length ? ` · ${d.contratos.length}` : ""}</b><span className="small muted">{s}</span></span>
@@ -76,7 +80,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
           <div className="grid g3">
             <Field label="Estágio do funil"><select className="sel" value={d.estagio} onChange={(e) => set("estagio", e.target.value as Oportunidade["estagio"])}>{ESTAGIOS.map((s) => <option key={s.k} value={s.k}>{s.n}</option>)}<option value="ganho">Ganha</option><option value="perdido">Perdida</option></select></Field>
             <Field label="Responsável"><input className="in" value={d.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} placeholder="Quem acompanha?" /></Field>
-            <Field label="Valor negociado (R$)" hint="Valor de referência, sem somar cobranças futuras."><input className="in" type="number" min={0} step="0.01" value={d.valor ?? ""} onChange={(e) => set("valor", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="0,00" /></Field>
+            {valores && <Field label="Valor negociado (R$)" hint="Valor de referência, sem somar cobranças futuras."><input className="in" type="number" min={0} step="0.01" value={d.valor ?? ""} onChange={(e) => set("valor", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="0,00" disabled={!lanca} /></Field>}
             <Field label="Data do próximo passo"><input className="in" type="date" value={d.proximoPasso ?? ""} onChange={(e) => set("proximoPasso", e.target.value)} /></Field>
             <Field label="Qual é o próximo passo?" style={{ gridColumn: "span 2" }}><input className="in" value={d.proximoPassoTexto ?? ""} onChange={(e) => set("proximoPassoTexto", e.target.value)} placeholder="Ex.: Enviar proposta ou agendar reunião de diagnóstico" /></Field>
           </div>
@@ -96,7 +100,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
       )}
 
       {tab === "contratos" && (
-        <div className="col">
+        <fieldset className="col" disabled={!lanca} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <b>O combinado, bem organizado</b>
           <div className="small" style={{ background: "var(--violet-soft)", color: "var(--violet-dark)", borderRadius: 12, padding: 10 }}>Uma oportunidade pode ter contratos recorrentes e projetos pontuais. As condições ficam registradas para a próxima etapa do projeto.</div>
           {!d.contratos?.length && <div className="empty"><b>Um bom projeto começa com clareza</b><span>Adicione o escopo e as condições negociadas. Você pode cadastrar mais de um contrato.</span>
@@ -144,7 +148,7 @@ export default function OpportunityModal({ opp, estagioInicial, onClose, onWin, 
           })}
           {!!d.contratos?.length && <button className="btn" onClick={() => { set("contratos", [...(d.contratos ?? []), contratoVazio()]); setAbertos([...abertos, d.contratos!.length]); }}>+ Adicionar outro contrato</button>}
           <span className="small muted">As condições ficam registradas no CRM. O agente Financeiro usa os contratos ativos para preparar as cobranças.</span>
-        </div>
+        </fieldset>
       )}
     </Modal>
   );
