@@ -2,7 +2,7 @@
 // Rode numa pasta com pglite e base-banco.mjs:  node teste-financeiro-banco.mjs <pasta das migrações>
 // Um cliente e uma oportunidade "antigos" entram antes da última migração, para conferir a passagem dos valores.
 import fs from "fs"; import os from "os"; import path from "path"; import assert from "assert";
-const dir = process.argv[2], tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mig-")); const FIN = "20261231210000_v2_financeiro.sql";
+const dir = process.argv[2], tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mig-")); const FIN = "20261231233000_v2_financeiro.sql";
 for (const f of fs.readdirSync(dir)) if (f < FIN) fs.copyFileSync(path.join(dir, f), path.join(tmp, f));
 process.argv[2] = tmp; const { db, q } = await import("./base-banco.mjs");
 const U = { adm: "00000000-0000-0000-0000-0000000000a1", eq: "00000000-0000-0000-0000-0000000000b2", luz: "00000000-0000-0000-0000-0000000000c3", crm: "00000000-0000-0000-0000-0000000000d4", pen: "00000000-0000-0000-0000-0000000000e5" };

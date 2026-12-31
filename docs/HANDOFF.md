@@ -347,7 +347,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     Ordem para pôr no ar: migração → `instalar.sh` no Mac → site. Testes: `teste-movimento.mjs`, `teste-movimento.py` e `teste-movimento-banco.mjs`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
-- **Financeiro** (31/12/2026, migração `20261231210000_v2_financeiro.sql`): `/financeiro`, com Receitas, Despesas e Por cliente (`src/pages/Finance.tsx`, `src/components/FinanceModals.tsx`). Substitui "Margem por cliente".
+- **Financeiro** (31/12/2026, migração `20261231233000_v2_financeiro.sql`): `/financeiro`, com Receitas, Despesas e Por cliente (`src/pages/Finance.tsx`, `src/components/FinanceModals.tsx`). Substitui "Margem por cliente".
   - As cobranças e despesas do mês são **calculadas** dos cadastros (`src/lib/financeiro.ts`); só o que foi pago ou ajustado fica gravado (`fin_baixas`, um registro por item e mês).
   - Valores só em tabelas `fin_*`. Quem vê: `fin_ver()`; quem lança: `fin_lancar()` (o admin sempre; outros pelo botão "Só você vê"). Gatilhos tiram valores da ficha do cliente e da oportunidade; os do CRM vão para `fin_crm`.
     Pedido a agente também não leva valor.
