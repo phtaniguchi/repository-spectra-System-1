@@ -44,7 +44,7 @@ with sync_playwright() as p:
         r.continue_()
     ctx.route("**/api/videos/**",rede)
     pg.goto(W+"/clientes/c1/conteudo"); pg.wait_for_timeout(900); pg.get_by_role("tab",name="Gravação").click()
-    v=pg.get_by_role("group",name="Vídeos brutos"); v.locator("input[type=file]").set_input_files(arq)
+    v=pg.get_by_role("group",name="Material bruto"); v.locator("input[type=file]").set_input_files(arq)
     v.get_by_role("button",name="Continuar").wait_for(timeout=60000); assert "queda simulada" in v.inner_text(); pg.screenshot(path="/tmp/shots/vid-parou.png"); antes=list(partes)
     cai["on"]=False; v.get_by_role("button",name="Continuar").click(); v.get_by_role("progressbar").wait_for(state="detached",timeout=60000)
     assert len(partes)==len(set(partes))==8,(antes,partes)

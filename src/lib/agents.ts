@@ -254,6 +254,7 @@ export const ACOES: Record<string, string> = {
   escrever_post: "Escrever post",
   reescrever_com_feedback: "Reescrever com o ajuste do cliente",
   gerar_sistema_visual: "Propor sistema visual",
+  escolher_fotos: "Escolher as fotos dos posts",
   criar_arte: "Criar arte (PNG)",
   criar_capa: "Criar capa de Reels",
   criar_logo: "Escolher a logo",

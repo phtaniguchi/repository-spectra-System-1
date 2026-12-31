@@ -10,7 +10,7 @@ import { ETAPAS_POST, REDES_POST, emptyPost, resumoPortal, type Analise, type Ar
 import { ROTULO_CLIENTE, situacaoCliente, useRespostas, type SituacaoCliente } from "@/lib/cliente";
 import ListaGravacao from "@/components/ListaGravacao";
 import ListaMaterial from "@/components/ListaMaterial";
-import { esperaMaterial } from "@/lib/material";
+import { escolhendoFotos, esperaMaterial } from "@/lib/material";
 import PostEditor from "@/components/PostEditor";
 import { capaDoPost, ICONE_ETAPA, Selo, SINAL } from "@/components/PostVisual";
 import AgentButton from "@/components/AgentButton";
@@ -56,11 +56,12 @@ export default function Content() {
   /** A arte entregue já aparece no calendário, antes da aprovação. */
   const capaDe = (p: Doc<Post>) => capaDoPost(comEntregaDeMidia(p, p.id, cartoes).post);
   const semMaterial = posts.filter((p) => esperaMaterial(p) && sits.get(p.id)!.midia === "A fazer");
+  const procurando = semMaterial.filter((p) => escolhendoFotos(p.id, demandas)).length, semFoto = semMaterial.length - procurando;
   const [mes, setMes] = useState(thisMonth());
   const [canal, setCanal] = useState<"Feed" | "Stories">("Feed");
   const [status, setStatus] = useState<Situacao | "">("");
   const [fmt, setFmt] = useState(""); const [rede, setRede] = useState(""); const [tag, setTag] = useState(""); const [q, setQ] = useState("");
-  const [view, setView] = useState<Visao>("semanal");
+  const [view, setView] = useState<Visao>(() => VISOES.find(([k]) => k === sp.get("ver"))?.[0] ?? "semanal");
   const [sel, setSel] = useState<string[]>([]);
   const [edit, setEdit] = useState<Doc<Post> | Post | null>(null);
   const [gerar, setGerar] = useState(false);
@@ -132,7 +133,7 @@ export default function Content() {
 
       {!!cartoes.length && <div className="ct-aviso"><i><Inbox size={18} aria-hidden="true" /></i><span>{cartoes.length === 1 ? "1 post deste cliente espera" : `${cartoes.length} posts deste cliente esperam`} sua decisão{cartoes.some((x) => !x.postId) ? ", incluindo posts novos que ainda não estão no calendário" : ""}.</span><Link className="btn amber" to={`/aprovacoes?cliente=${c.id}`}>Abrir em Aprovações<ChevronRight size={16} /></Link></div>}
 
-      {!!semMaterial.length && view !== "material" && <div className="ct-aviso"><i><Images size={18} aria-hidden="true" /></i><span>{semMaterial.length === 1 ? "1 post espera" : `${semMaterial.length} posts esperam`} as fotos para a arte começar.</span><button className="btn sm" onClick={() => setView("material")}>Ver material</button></div>}
+      {!!semMaterial.length && view !== "material" && <div className="ct-aviso"><i><Images size={18} aria-hidden="true" /></i><span>{semFoto ? `${semFoto === 1 ? "1 post espera" : `${semFoto} posts esperam`} fotos para a arte começar.` : ""}{procurando ? `${semFoto ? " " : ""}Escolhendo as fotos de ${plural(procurando, "post", "posts")} no banco do cliente.` : ""}</span><button className="btn sm" onClick={() => setView("material")}>Ver material</button></div>}
 
       <section className="card ct-barra">
         <div className="ct-linha">
@@ -182,7 +183,7 @@ export default function Content() {
 
       {view === "gravacao" && <ListaGravacao posts={posts} arquivos={arquivos} onAbrir={setEdit} />}
 
-      {view === "material" && <ListaMaterial posts={semMaterial} arquivos={arquivos} onAbrir={setEdit} />}
+      {view === "material" && <ListaMaterial clienteId={c.id} posts={semMaterial} arquivos={arquivos} demandas={demandas} onAbrir={setEdit} />}
 
       {view === "lote" && <section className="card ct-lote">
         <div className="ct-lote-topo" data-on={!!sel.length}><label><input type="checkbox" checked={sel.length === list.length && !!list.length} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} />Selecionar todos ({list.length})</label>
