@@ -320,6 +320,13 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
     o Redator lê os textos, o Estrategista a direção, e o Designer a imagem e a página que gerou a arte, sem as fotos dela. A edição do vídeo não muda: segue o jeito de editar do cliente.
     A entrega guarda `conteudo.modelos`, e Aprovações mostra de que modelo saiu. Ordem para pôr no ar: `instalar.sh` no Mac → migração → site.
     Testes: `teste-modelo.mjs`, `teste-modelo.py` e `teste-modelo-banco.mjs`.
+  - **Corrigir o texto da arte sem refazer tudo** (31/12/2026, verificador 1.28.0, sem migração): "Corrigir texto" ao lado de "Pedir ajuste" em Aprovações, na tela do post e na capa do Reels
+    (`CorrigirTexto.tsx`, `src/lib/textoArte.ts`). A pessoa muda as palavras vendo a arte na hora. O pedido é um `criar_arte`/`criar_capa` com `entrada.correcao`: o Mac troca as palavras na página
+    guardada (`verificador/textos-arte.mjs`, o mesmo arquivo usado pelo site), tira a foto de novo e não chama o Designer. Só o Revisor de compliance usa a cota. A entrega volta para Aprovações com
+    o antes e depois (`conteudo.correcao`) e a arte entra na mesma posição. Arte já aprovada volta para "Ajuste" até ser aprovada de novo; post publicado ou programado não aceita correção.
+    Só vale para arte feita pelo Designer (a que tem página guardada); arquivo enviado pela equipe não tem o botão.
+    Ordem para pôr no ar: `instalar.sh` no Mac → site. Ao contrário não serve: um verificador antigo leria a correção como pedido de arte nova.
+    Testes: `teste-texto-arte.mjs` e `teste-texto-arte.py`.
   - Falta: 3) onboarding dispara identidade e calendário; 4) publicação sem clique depois do ok; 5) edição de vídeo no Mac.
   - A aprovação das etapas pela equipe vale nas telas (o banco não impede outra forma); a do cliente é gravada pelo servidor. Teste: `scripts/teste-aprovacoes.py`.
 - **Este repositório é público.** Não coloque aqui dados de clientes, e-mails, contas ou segredos.

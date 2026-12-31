@@ -1,7 +1,7 @@
 // Janela de decisão de um post na aba Aprovações: uma etapa de cada vez, com a arte ao lado.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, Hourglass, MessageCircle, PartyPopper, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, Hourglass, MessageCircle, PartyPopper, RotateCcw, Type, ShieldCheck, X } from "lucide-react";
 import { blobUrl, sb } from "@/lib/supabase";
 import { recarregar } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
@@ -16,6 +16,8 @@ import { tipoDeModelo } from "@/lib/modelo";
 import type { AgentOutput } from "@/lib/agents";
 import { entregaDoVideo } from "@/lib/edicao";
 import { AJUSTES, textoDoAjuste } from "@/lib/edicaoOpcoes";
+import { temTextoEditavel } from "@/lib/textoArte";
+import CorrigirTexto from "./CorrigirTexto";
 import EscolherGancho from "./EscolherGancho";
 import { CartoesEtapa, ICONE_ETAPA, PilulaData, Previa } from "./PostVisual";
 import { Avatar, Field, Modal, Seg, errMsg, useToast } from "./ui";
@@ -62,6 +64,8 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const [cat, setCat] = useState<Memoria["categoria"]>("regra");
   const [escolha, setEscolha] = useState<null | { chave: string; i: number }>(null);
   const [ocupado, setBusy] = useState(false);
+  const [corrigindo, setCorrigindo] = useState(false);
+  const fechar = useCallback(() => { if (!corrigindo) onClose(); }, [corrigindo, onClose]); // Esc fecha só a janela de cima
   const busy = ocupado || !recebido;
   const [festa, setFesta] = useState<null | { aprovado: boolean; postId: string; clienteId: string; titulo: string }>(null);
   const abertas = cartao ? etapasAbertas(cartao) : [];
@@ -108,6 +112,10 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
   const noEditor = !!edicao && (!comCapa || alvo === "video");
   const capaVindo = etapa === "midia" && !!c.postId && situacaoCapa(c.post, c.postId, [c], demandas).s === "fazendo";
 
+  /** Texto errado na arte do Designer: a equipe escreve o certo, e o resto fica igual. */
+  const textoAberto = etapa === "midia" && !!c.postId && (comCapa ? temTextoEditavel(c.post.etapas.midia.capa!) : c.post.etapas.midia.itens.some(temTextoEditavel));
+  const correcao = etapa === "midia" ? (origem?.conteudo as AgentOutput | undefined)?.correcao : undefined;
+
   const depois = (r: Pick<Resultado, "postId" | "postAprovado"> | null, sobraram: number) => {
     setModo(null); setFb(""); setMarcas([]); setDe(""); setAte("");
     if (!sobraram) { if (r) setFesta({ aprovado: r.postAprovado, postId: r.postId, clienteId: c.clienteId, titulo: c.post.titulo || "Sem título" }); else if (total > 1) onIr(0); else onClose(); onDecidiu(); }
@@ -138,8 +146,8 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); recarregar("posts", "aprovacoes", "demandas"); }
   };
 
-  return (
-    <Modal size="post" solto title={`Aprovar: ${c.post.titulo || "post"}`} onClose={onClose}>
+  return (<>
+    <Modal size="post" solto title={`Aprovar: ${c.post.titulo || "post"}`} onClose={fechar}>
       <header className="post-topo">
         <Avatar name={cli?.nome} color={cli?.cor} photo={cli?.fotoId} size={40} />
         <div className="grow" style={{ flexBasis: 220 }}><span className="small muted">{cli?.nome} · {c.post.canal} · {c.post.formato}</span><h2>{c.post.titulo || "Sem título"}</h2></div>
@@ -169,13 +177,15 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
             {!!edicao.avisos?.length && <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{edicao.avisos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
             {!!edicao.checagens?.length && <div className="row" style={{ gap: 6 }}><ShieldCheck size={16} color="var(--muted)" aria-hidden="true" />
               {edicao.checagens.map((x, i) => <span key={i} title={x.nota} className={`pill ${x.ok ? "ok" : "bad"}`}>{x.ok ? <Check size={11} /> : <X size={11} />}{x.regra}{!x.ok && x.nota ? `: ${x.nota}` : ""}</span>)}</div>}</>}
+          {!!correcao?.trocas.length && <div className="col" style={{ gap: 6 }}><b className="small">Só o texto mudou</b><ul className="ct-trocas">{correcao.trocas.map((t, i) => <li key={i}><s>{t.de.replace(/\n/g, " / ")}</s> → {t.para ? <b>{t.para.replace(/\n/g, " / ")}</b> : "saiu da arte"}</li>)}</ul></div>}
           {modelo && <span className="small muted">Feito com base no modelo “{modelo.titulo}”.</span>}
-          {origem?.resumo && <span className="small muted">Recado do agente: {origem.resumo}</span>}
+          {origem?.resumo && (!correcao || origem.resumo.startsWith("⚠")) && <span className="small muted">Recado do agente: {origem.resumo}</span>}
 
           </div>
           {espera && !modo && <footer className="ap-pe">
             <button className="btn ok" disabled={busy} onClick={() => aprovar([etapa])}><Check size={16} />Aprovar {nomeEtapa(etapa).toLowerCase()}</button>
             <button className="btn" disabled={busy} onClick={() => { setModo("ajuste"); if (!fb && resposta?.status === "ajuste" && resposta.etapas?.includes(etapa)) setFb(resposta.nota ?? ""); }}><RotateCcw size={16} />Pedir ajuste</button>
+            {textoAberto && <button className="btn" disabled={busy} title="Troca só o texto da arte, sem refazer o resto" onClick={() => setCorrigindo(true)}><Type size={16} />Corrigir texto</button>}
             {recusavel && <button className="btn ghost danger" disabled={busy} onClick={() => setModo("recusar")}>{c.proposta !== undefined ? "Recusar o post" : daCapa ? "Recusar a capa" : "Recusar esta versão"}</button>}
           </footer>}
           {espera && modo && <div className="ap-pe ap-motivo">
@@ -201,5 +211,7 @@ export default function AprovarPost({ cartao: recebido, demandas, posicao, total
         {abertas.length > 1 && <button className="btn ok" disabled={busy || !!modo} onClick={() => aprovar(abertas)}><CheckCheck size={16} />Aprovar as {abertas.length} etapas</button>}
       </footer>
     </Modal>
+    {corrigindo && c.postId && <CorrigirTexto post={c.post} postId={c.postId} cartao={c} capa={comCapa} onClose={() => setCorrigindo(false)} onEnviado={() => { setCorrigindo(false); depois(null, abertas.length - 1); }} />}
+  </>
   );
 }

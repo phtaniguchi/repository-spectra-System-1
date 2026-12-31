@@ -21,6 +21,8 @@ export interface AgentOutput {
   /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
   /** Só na capa de Reels: o vídeo de onde ela saiu. */ capa_de?: string;
   artes?: { id: string; nome: string; formato: string; html?: string; /** Só nas opções de logo: a ideia por trás. */ conceito?: string }[];
+  /** Correção de texto: o que mudou, a mídia do post como fica (a arte corrigida no lugar da outra) e o que sai dela. */
+  correcao?: { trocas: { nome: string; de: string; para: string }[]; itens: MidiaItem[]; sai: string[] };
   /** Os posts-modelo que o agente recebeu ao fazer esta entrega. */
   modelos?: { id: string; tipo: string; titulo: string }[];
   /** Post de onde veio o pedido de arte. */

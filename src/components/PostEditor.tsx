@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { comGancho } from "@/lib/ganchos";
 import EscolherGancho from "./EscolherGancho";
 import { Link } from "react-router-dom";
-import { Bold, Bookmark, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { Bold, Bookmark, ChevronRight, Copy, CopyPlus, FileVideo, Inbox, Italic, Lock, MessageCircle, Send, SlidersHorizontal, Trash2, Type, Upload, X } from "lucide-react";
 import { deleteDoc, getDoc, recarregar, saveDoc, uploadFile, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -15,6 +15,8 @@ import { ehImagem, passaDoLimite } from "@/lib/anexos";
 import { useEnvios } from "@/lib/publicar";
 import { ehArquivoDeVideo, enviarVideo, MAX_PRONTO_MB, useEnviosVideo } from "@/lib/videos";
 import { semCapaVelha, situacaoCapa, videoDoReels } from "@/lib/capa";
+import { temTextoEditavel } from "@/lib/textoArte";
+import CorrigirTexto from "./CorrigirTexto";
 import CapaReels from "./CapaReels";
 import LinkPortal from "./LinkPortal";
 import MaterialPost from "./MaterialPost";
@@ -77,8 +79,9 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const [del, setDel] = useState(false);
   const [publicar, setPublicar] = useState<{ id: string; modo?: "horario" | "ja" } | null>(null);
   const [diretor, setDiretor] = useState<string | null>(null);
+  const [corrigir, setCorrigir] = useState<null | "arte" | "capa">(null);
   // Estável entre as teclas digitadas: a janela devolve o foco ao primeiro campo quando esta função muda.
-  const fechar = useCallback(() => { if (!publicar && !diretor) onClose(); }, [publicar, diretor, onClose]);
+  const fechar = useCallback(() => { if (!publicar && !diretor && !corrigir) onClose(); }, [publicar, diretor, corrigir, onClose]);
   // Esc e clique fora fecham primeiro o painel de publicação, se estiver aberto.
   const [quando, setQuando] = useState(false);
   const recuar = useCallback(() => { if (quando) setQuando(false); else fechar(); }, [quando, fechar]);
@@ -92,6 +95,11 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const chegou = vivo?.etapas.midia;
   useEffect(() => {
     if (!chegou) return;
+    // Arte trocada por uma versão nova: com a mídia sem mudança aqui, vale a do banco inteira, na mesma ordem.
+    if (base.current.etapas.midia.itens.some((x) => temTextoEditavel(x) && !chegou.itens.some((y) => y.id === x.id))) {
+      const igual = (x: Post) => retrato(x, "midia") === retrato(base.current, "midia"), trocar = (x: Post): Post => ({ ...x, etapas: { ...x.etapas, midia: { ...chegou, status: x.etapas.midia.status } } });
+      if (igual(p)) { base.current = trocar(base.current); setP(trocar); return; }
+    }
     // Capa aprovada com a janela aberta: entra, a não ser que a pessoa tenha trocado a capa ou o vídeo aqui.
     const antes = base.current.etapas.midia.capa?.id, nova = chegou.capa;
     if (nova && nova.id !== antes) {
@@ -106,6 +114,8 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const cli = clientes.find((c) => c.id === p.clienteId);
   const comDiretor = demandas.some((d) => d.tipo === "distribuir" && !!id && d.entrada?.post_id === id && ["na_fila", "em_producao", "aguardando_cota"].includes(d.status));
   const reels = videoDoReels(p);
+  // Corrigir só o texto da arte que já está no post. A que espera decisão se corrige em Aprovações.
+  const podeCorrigir = !!vivo && !programado && vivo.publicacao !== "Publicado" && !entregue.entrega && situacao.midia !== "Em produção" && !mudou("midia");
   const setE = <K extends EtapaKey>(k: K, patch: Partial<Post["etapas"][K]>) => setP((x) => ({ ...x, etapas: { ...x.etapas, [k]: k === "midia" ? semCapaVelha({ ...x.etapas.midia, ...patch } as Post["etapas"]["midia"]) : { ...x.etapas[k], ...patch } } }));
   const meta = ETAPAS_POST.find((e) => e.k === etapa)!;
 
@@ -236,7 +246,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
           {etapa === "midia" && <>
             <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro, midia: { ...p.etapas.midia, status: vivo.etapas.midia.status } }, material: vivo.material, titulo: vivo.titulo, data: vivo.data } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
             <section className="col card soft" style={{ padding: 14 }} aria-label="Material pronto deste post">
-            <div className="row"><b className="grow">Material pronto{p.etapas.midia.itens.length ? ` · ${p.etapas.midia.itens.length}` : ""}</b>{!!p.etapas.midia.itens.length && !reels && <span className="small muted">Capa geral: clique em ★</span>}</div>
+            <div className="row"><b className="grow">Material pronto{p.etapas.midia.itens.length ? ` · ${p.etapas.midia.itens.length}` : ""}</b>{podeCorrigir && !reels && p.etapas.midia.itens.some(temTextoEditavel) && <button type="button" className="btn sm" title="Troca só o texto da arte, sem refazer o resto" onClick={() => setCorrigir("arte")}><Type size={14} />Corrigir texto</button>}{!!p.etapas.midia.itens.length && !reels && <span className="small muted">Capa geral: clique em ★</span>}</div>
               <span className="small muted">{p.formato === "Reels" ? "O vídeo editado, como vai para as redes. A capa é feita com uma cena dele." : "A arte final, como vai para as redes. A do Designer entra aqui sozinha quando é aprovada."}</span>
               {entregue.entrega && entregue.entrega.tipo !== "criar_capa" && <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span className="grow">A arte do Designer chegou e já aparece na prévia ao lado. Ela entra no post quando for aprovada.</span><Link className="btn sm" to="/aprovacoes">Abrir Aprovações</Link></div>}
             <div className="row">{p.etapas.midia.itens.map((m, i) => (
@@ -250,7 +260,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
             {p.formato === "Reels" && p.canal !== "Stories" && (p.etapas.midia.itens.length > 1
               ? <div className="faixa warn"><Inbox size={14} aria-hidden="true" /><span>Com mais de uma mídia, este post sai como carrossel, sem capa. Para sair como Reels, deixe só o vídeo.</span></div>
               : <CapaReels sit={reels && vivo && videoDoReels(vivo)?.id === reels.id ? capa : reels ? { s: "nenhuma" } : { s: "sem_video" }} video={reels} salvo={reels && vivo && videoDoReels(vivo)?.id === reels.id ? vivo : undefined}
-                  capa={p.etapas.midia.capa} onCapa={(c) => setE("midia", { capa: c, capaId: c?.id })} />)}
+                  capa={p.etapas.midia.capa} onCapa={(c) => setE("midia", { capa: c, capaId: c?.id })} onTexto={podeCorrigir && p.etapas.midia.capa && temTextoEditavel(p.etapas.midia.capa) ? () => setCorrigir("capa") : undefined} />)}
             <label className={`empty solta ${arrastando ? "on" : ""}`} onDragOver={(e) => { e.preventDefault(); setArrastando(true); }} onDragLeave={() => setArrastando(false)}
               onDrop={(e) => { e.preventDefault(); setArrastando(false); void addMidia(Array.from(e.dataTransfer.files).filter((f) => /^(image|video)\//.test(f.type) || ehArquivoDeVideo(f))); }}>
               <Upload size={20} /><b>Clique ou arraste os arquivos aqui</b>{`Imagens até 25 MB e vídeos MP4 ou MOV até ${MAX_PRONTO_MB[p.canal]} MB.`}<input type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void addMidia(l); }} /></label>
@@ -303,6 +313,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       {del && id && <Confirm danger text="Excluir este conteúdo?" yes="Excluir conteúdo" onNo={() => setDel(false)} onYes={async () => { await deleteDoc("posts", id); toast("Conteúdo excluído."); onClose(); }} />}
     </Modal>
     {janelaPublicar}
+    {corrigir && vivo && <CorrigirTexto post={vivo} postId={vivo.id} capa={corrigir === "capa"} onClose={() => setCorrigir(null)} onEnviado={() => setCorrigir(null)} />}
     {diretor && <DirectorRequest clienteId={p.clienteId} post={{ id: diretor, titulo: p.titulo, temTexto: !!(p.etapas.roteiro.texto || p.etapas.legenda.texto).trim(), video: p.formato === "Reels" }} onClose={() => setDiretor(null)} />}
   </>);
 }

@@ -1,7 +1,7 @@
 // A capa do Reels dentro do "Material pronto": o que está acontecendo com ela e o que dá para fazer.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Image, Inbox, Loader2, RotateCcw, Upload, X } from "lucide-react";
+import { AlertTriangle, Image, Inbox, Loader2, RotateCcw, Type, Upload, X } from "lucide-react";
 import { recarregar, uploadFile } from "@/lib/db";
 import { pedirCapa, type SituacaoCapa } from "@/lib/capa";
 import { passaDoLimite } from "@/lib/anexos";
@@ -10,9 +10,9 @@ import { blobUrl } from "@/lib/supabase";
 import type { CapaDoReels, Doc, MidiaItem, Post } from "@/lib/types";
 import { errMsg, useToast } from "./ui";
 
-export default function CapaReels({ sit, video, salvo, capa, onCapa }: {
+export default function CapaReels({ sit, video, salvo, capa, onCapa, onTexto }: {
   sit: SituacaoCapa; video: MidiaItem | null; /** O post como está no banco, se já tiver este mesmo vídeo. */ salvo?: Doc<Post>;
-  capa?: CapaDoReels; onCapa: (c: CapaDoReels | undefined) => void;
+  capa?: CapaDoReels; onCapa: (c: CapaDoReels | undefined) => void; /** Abre a correção do texto; sem isto, a capa não tem texto que dê para corrigir. */ onTexto?: () => void;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,7 @@ export default function CapaReels({ sit, video, salvo, capa, onCapa }: {
           {s === "esperando" && <Link className="btn sm" to={`/aprovacoes?post=${salvo?.id ?? ""}`}><Inbox size={14} />Abrir em Aprovações</Link>}
           {(s === "nenhuma" || s === "erro") && salvo && <button type="button" className="btn sm primary" disabled={busy} onClick={pedir}>{s === "erro" ? "Pedir de novo" : "Criar capa"}</button>}
           {s === "pronta" && !naoSalva && salvo && <button type="button" className="btn sm" disabled={busy} onClick={outra}><RotateCcw size={14} />Criar outra</button>}
+          {s === "pronta" && !naoSalva && onTexto && <button type="button" className="btn sm" disabled={busy} onClick={onTexto}><Type size={14} />Corrigir texto</button>}
           {["nenhuma", "erro", "pronta", "fazendo"].includes(s) && Enviar}
           {s === "pronta" && <button type="button" className="btn sm" onClick={() => onCapa(undefined)}><X size={14} />Tirar</button>}
         </div>

@@ -18,8 +18,9 @@ import { editarVideo, editorPronto } from "./editar.mjs";
 import { textosNaTela } from "./pecas-edicao.mjs";
 import { montarGanchos } from "./ganchos.mjs";
 import { artesParaVer, avisoDosModelos, modelosDoPedido, montagemDoModelo, planoDosModelos, textoDosModelos } from "./modelos.mjs";
+import { arrumarTexto, trocarTextos } from "./textos-arte.mjs";
 
-const VERSAO = "1.27.0";
+const VERSAO = "1.28.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -525,6 +526,25 @@ export function textoDaArte(html) {
   return String(html).replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<head[\s\S]*?<\/head>/gi, " ").replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/\s+/g, " ").trim().slice(0, 1500);
+}
+
+const ID_MIDIA = /^[A-Za-z0-9._-]{1,200}$/;
+/** Pedido em que a equipe já escreveu o texto certo: nada para o Claude criar, só trocar o texto na página e fotografar de novo. */
+export const correcaoDoPedido = (d) => (["criar_arte", "criar_capa"].includes(d.tipo) && d.entrada?.correcao && typeof d.entrada.correcao === "object" ? d.entrada.correcao : null);
+
+/** Aplica as trocas. Devolve { artes, trocas } só com as artes que mudaram, ou lança o motivo. */
+export function corrigirTextos(c) {
+  const trocas = Array.isArray(c.trocas) ? c.trocas : [], artes = [], lidas = [];
+  for (const a of Array.isArray(c.artes) ? c.artes : []) {
+    const minhas = trocas.filter((t) => t?.arte === a?.id);
+    if (!minhas.length || !ID_MIDIA.test(a.id ?? "") || typeof a.html !== "string") continue;
+    const html = trocarTextos(a.html, minhas);
+    if (html === a.html) continue;
+    artes.push({ de: a.id, nome: String(a.nome ?? "Arte").slice(0, 80), formato: a.formato, html });
+    for (const t of minhas) if (t.para !== t.de) lidas.push({ nome: String(a.nome ?? "Arte").slice(0, 80), de: t.de, para: arrumarTexto(t.para) });
+  }
+  if (!artes.length) throw new Error("Nenhum texto mudou nesta arte.");
+  return { artes, trocas: lidas };
 }
 
 /** Confere e renderiza todas as artes. Devolve { pngs, erro }. */
@@ -1148,7 +1168,8 @@ async function atender(chave, bin, d, chrome) {
   try { return await atenderUm(chave, bin, d, chrome); } finally { emMaos = null; }
 }
 async function atenderUm(chave, bin, d, chrome) {
-  d.modelos = modelosDoPedido(d);
+  const correcao = correcaoDoPedido(d);
+  d.modelos = correcao ? [] : modelosDoPedido(d);
   if (d.cliente) delete d.cliente.modelos; // cada um recebe só o que serve para o pedido
   if (d.agente_id === "qa") return atenderPublicacao(chave, bin, d);
   if (d.agente_id === "diretor") return atenderDiretor(chave, bin, d);
@@ -1158,7 +1179,8 @@ async function atenderUm(chave, bin, d, chrome) {
   let preparo = { pasta: null, arquivos: [] };
   try {
     if (d.agente_id === "designer" && d.cliente) d.cliente.fotos = fotosDaArte(d);
-    preparo = await prepararArquivos(d, chrome).catch((e) => { log(`arquivos de ${d.id}: ${e.message}`); return preparo; });
+    // Corrigir só o texto não precisa de arquivo nenhum; na capa, precisa da cena do vídeo que está nela.
+    if (!correcao || d.tipo === "criar_capa") preparo = await prepararArquivos(d, chrome).catch((e) => { log(`arquivos de ${d.id}: ${e.message}`); return preparo; });
     if (preparo.erro) { await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: preparo.erro }); log(`erro em ${d.id}: ${preparo.erro}`); return "erro"; }
     return await atenderPedido(chave, bin, d, chrome, preparo.arquivos, preparo.quadros);
   } catch (e) {
@@ -1285,13 +1307,20 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
     return "erro";
   }
   const rascunho = d.tipo === "gerar_calendario" ? lerRascunho(d) : null; // plano pronto de uma rodada que parou no meio
-  const r = rascunho ? { ok: true } : await rodarClaude(bin, pasta, promptDoPedido(d, arquivos), d.tipo === "sugerir_concorrentes" ? BUSCAR : d.tipo === "criar_capa" || (d.agente_id === "designer" && d.modelos?.length) ? CAPA : undefined); // com modelo há mais arquivos para abrir
+  const correcao = correcaoDoPedido(d);
+  let corrigida = null;
+  if (correcao) try { corrigida = corrigirTextos(correcao); } catch (e) {
+    await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: `Não deu para corrigir o texto: ${e.message}` });
+    log(`correção de texto recusada em ${d.id}: ${e.message}`);
+    return "erro";
+  }
+  const r = rascunho || corrigida ? { ok: true } : await rodarClaude(bin, pasta, promptDoPedido(d, arquivos), d.tipo === "sugerir_concorrentes" ? BUSCAR : d.tipo === "criar_capa" || (d.agente_id === "designer" && d.modelos?.length) ? CAPA : undefined); // com modelo há mais arquivos para abrir
   if (!r.ok) {
     await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: r.cota ? "cota" : "erro", p_erro: r.erro });
     log(`${r.cota ? "COTA" : "erro"} em ${d.id}: ${r.erro.slice(0, 200)}`);
     return r.cota ? "cota" : "erro";
   }
-  let saida = rascunho;
+  let saida = corrigida ? { titulo: d.titulo, resumo: "Só o texto mudou. O resto da arte é o mesmo.", artes: corrigida.artes } : rascunho;
   if (!saida) try { saida = extrairJson(r.texto); } catch {
     await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: "A resposta não veio no formato combinado." });
     return "erro";
@@ -1385,6 +1414,13 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
       const ids = [];
       for (const [i, png] of pngs.entries()) { const nome = `esp-${token}-${i + 1}.png`; await enviarPng(nome, png); ids.push(nome); }
       conteudo.artes = conteudo.artes.map((a, i) => ({ id: ids[i], nome: String(a.nome ?? `Arte ${i + 1}`).slice(0, 80), formato: a.formato, html: a.html, ...(d.tipo === "criar_logo" && a.conceito ? { conceito: String(a.conceito).slice(0, 600) } : {}) }));
+      if (corrigida) {
+        // As outras telas ficam com o arquivo que já tinham; a corrigida entra no mesmo lugar.
+        const nova = new Map(corrigida.artes.map((a, i) => [a.de, ids[i]])), lista = (v) => (Array.isArray(v) ? v : []).filter((x) => ID_MIDIA.test(x?.id ?? ""));
+        conteudo.correcao = { trocas: corrigida.trocas, sai: (Array.isArray(correcao.sai) ? correcao.sai : []).filter((x) => ID_MIDIA.test(x)),
+          itens: lista(correcao.itens).map((x) => ({ id: nova.get(x.id) ?? x.id, nome: String(x.nome ?? "").slice(0, 200), tipo: String(x.tipo ?? "image/png").slice(0, 100) })) };
+        conteudo.artes.push(...lista(correcao.junto).filter((x) => !nova.has(x.id)).map((x) => ({ id: x.id, nome: String(x.nome ?? "Arte").slice(0, 80), formato: x.formato, html: x.html })));
+      }
       if (d.entrada?.post_id) conteudo.post_id = d.entrada.post_id;
       if (d.tipo === "criar_capa") conteudo.capa_de = d.entrada.video.id; // de que vídeo é esta capa: vem do pedido, nunca da resposta
     } catch (e) {
