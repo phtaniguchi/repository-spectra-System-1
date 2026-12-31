@@ -9,9 +9,9 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cenaCartao, cenaDestaque, cenaDoKit, cenaGancho, cenaImagem, cenaPergunta, estiloDaLegenda } from "./cenas-edicao.mjs";
+import { cenaCamada, cenaCartao, cenaDestaque, cenaDoKit, cenaFrase, cenaGancho, cenaImagem, cenaPergunta, DIVIDE, estiloDaLegenda } from "./cenas-edicao.mjs";
 import { lerFala, suspeitas, tirarDoCorte, tirarRepeticoes } from "./repeticoes-edicao.mjs";
-import { ABRE, FECHA, cenaDesenho, desenhar, lerPalavras } from "./desenhos-edicao.mjs";
+import { ABRE, FECHA, cenaDesenho, cenaMapa, desenhar, lerPalavras, moverAtras } from "./desenhos-edicao.mjs";
 import { completarOpcoes, conferirPecas, estiloDe, LISTA, modeloDe, pedidoDeEstilo, resolverOpcoes, textosNaTela, tiposPermitidos, txt } from "./pecas-edicao.mjs";
 
 const CASA = homedir();
@@ -111,7 +111,7 @@ export async function medirPausas(fontes, edit) {
   return JSON.parse(out.match(/^ONDA (.*)$/m)?.[1] ?? "{}");
 }
 const conferirVideo = (final, proj, montagem, fala, o) => {
-  const pecas = [montagem.rodape, ...textosNaTela(montagem.animacoes, montagem.final)].filter(Boolean);
+  const pecas = [montagem.rodape, ...textosNaTela(montagem.animacoes.filter((p) => p.tipo !== "camada"), montagem.final)].filter(Boolean); // a palavra atrás da pessoa é cenário, coberta em parte de propósito
   return rodar(acharUv(), ["run", "--offline", "--directory", SKILL, "python", "-c", PORTAO, JSON.stringify({ pecas, fala }), final, "--projeto", proj, "--ajustar-volume"], o);
 };
 
@@ -199,6 +199,11 @@ export function estiloComCor(cores, cor) {
 
 /** A cor mais viva do kit, como ela é. */
 const vivaDaMarca = (cores) => (Array.isArray(cores) ? cores : []).filter((x) => /^#[0-9a-f]{6}$/i.test(x?.hex)).map((x) => { const v = rgb(x.hex); return { hex: x.hex.toLowerCase(), n: (Math.max(...v) - Math.min(...v)) * Math.sqrt(Number(x.proporcao) || 1) }; }).sort((a, b) => b.n - a.n)[0]?.hex;
+/** A cor da marca escurecida até se ler numa parede clara. Cor sem vida vira a própria tinta. */
+function noClaro(cor) {
+  if (!cor || Math.max(...rgb(cor)) - Math.min(...rgb(cor)) < 40) return "#1b1822";
+  let c = cor; for (let i = 0; i < 20 && contraste(c, "#d6d1c8") < 4.5; i++) c = mistura(c, "#000000", 0.08); return c;
+}
 /** O fundo que toma a tela no estilo Com animações: a cor viva da marca no escuro, para o desenho brilhar e a legenda branca ser lida. */
 export function palcoDaMarca(viva, escura = "#0b0a10") {
   let e = escura; for (let i = 0; i < 12 && luz(e) > 0.02; i++) e = mistura(e, "#000000", 0.3);
@@ -280,8 +285,15 @@ async function recortarCena(c, inicio, seg, { foco = 0.5, encaixe }, saida) {
     "-filter_complex", `[1]loop=-1:1:0[s];${quadro};[v][s]overlay=shortest=1,format=yuv420p`, "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-g", "15", "-movflags", "+faststart", saida], { limite: 5 * 60_000 });
 }
 
+/** A parede atrás do texto é clara e lisa neste trecho? Então a letra vai escura, sem sombra. */
+async function paredeClara(arq, de, ate, [x, y, w, h]) {
+  const { out } = await rodar(FFMPEG, ["-hide_banner", "-nostdin", "-ss", de.toFixed(3), "-i", arq, "-t", Math.max(0.3, ate - de).toFixed(3), "-an", "-vf", `scale=1080:1920,fps=2,crop=${[w, h, x, y].map((v) => Math.round(v)).join(":")},scale=16:16:flags=area,signalstats,metadata=print:file=-`, "-f", "null", "-"]);
+  const v = (k) => [...out.matchAll(new RegExp(`signalstats\\.${k}=([\\d.]+)`, "g"))].map((m) => +m[1]), media = v("YAVG"), baixo = v("YLOW");
+  return media.length > 0 && Math.min(...media) > 165 && Math.min(...baixo) > 130;
+}
 /** Transforma as peças conferidas em blocos, animações e cenas do projeto. */
-async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, desenhos, palco }) {
+async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, desenhos, palco, viva }) {
+  const tinta = async (de, ate, caixa) => (await paredeClara(join(edit, "cut.mp4"), de, ate, caixa)) ? { letra: "#1b1822", forte: noClaro(op.cor || viva) } : null;
   // Onde cada ilustração cabe: acima da cabeça, na metade de cima (a pessoa desce) ou na tela cheia.
   const animacoes = [], cenas = [], blocos = [], eventos = [], recortes = [], semLegenda = []; let fortes = 0;
   const segs = (a, b) => rostos.filter((s) => s.face && s.start < b && s.end > a);
@@ -289,17 +301,36 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
   // Contador é uma caixa larga: com espaço acima da cabeça em todo o trecho, vai para o topo e não encosta no rosto quando o quadro muda.
   const espaco = (a, b) => { const v = segs(a, b); return v.length ? Math.min(...v.map((s) => topo(s.face))) - 210 : 0; };
   const tiradas = new Set();
+  const cortes = JSON.parse(readFileSync(join(edit, "cut_timeline.json"), "utf8")).segments.slice(1).map((s) => s.out_start), livre = (a, b) => !blocos.some((x) => a < x.ate && b > x.de);
+  // Tela dividida: abre um pouco antes da palavra e volta depois dela. Os dois movimentos começam num corte quando há um por perto: nunca um corte no meio.
+  const paineis = pecas.filter((p) => (p.tipo === "imagem" && op.pessoa === "dividida") || (p.tipo === "ilustracao" && desenhos.get(p.id)?.onde === "dividida"));
+  const semCorteNoMeio = (t) => cortes.find((c) => c > t - 0.3 && c < t + DIVIDE + 0.02) ?? t;
+  for (const [i, p] of paineis.entries()) {
+    const a = paineis[i - 1], b = paineis[i + 1];
+    p.vem = !!a?.junta; p.junta = !!b && b.em - p.sai < 1.5 && !pecas.some((q) => q !== p && q !== b && q.em > p.em && q.em < b.em);
+    p.de = p.vem ? a.ate : p.em < 0.5 ? 0 : +semCorteNoMeio(Math.max(0, p.em - DIVIDE * 0.55)).toFixed(3);
+    p.ate = p.junta ? +(b.em - DIVIDE * 0.5).toFixed(3) : +semCorteNoMeio(p.sai).toFixed(3); if (dur - p.ate < DIVIDE + 0.4) p.ate = dur;
+  }
+  for (const p of paineis) {
+    const { de, ate, vem, junta } = p, id = `c_${p.id}`, fica = junta || ate === dur, ultimo = blocos.at(-1), fim = Math.min(dur, +(ate + (ate === dur ? 0 : DIVIDE)).toFixed(3));
+    for (const k of ["de", "ate", "vem", "junta"]) delete p[k];
+    if (ate - de < 1.4 || (!vem && !livre(de, ate))) { tiradas.add(p.id); continue; }
+    const segue = vem && ultimo?.imagem && Math.abs(ultimo.ate - de) < 0.02;
+    if (segue) ultimo.ate = ate; else blocos.push({ cena: "moldura", de, ate, legenda: op.legenda !== "sem", imagem: true, no_corte: false });
+    if (p.tipo === "imagem") { const nome = `assets/${p.id}.jpg`; await comporImagem(imagens.find((i) => i.nome === p.imagem), 1080, 960, [0, 0, 1080, 960], join(proj, nome)); cenas.push(cenaImagem(proj, id, { arquivo: nome, de, ate: fim, modo: "dividida", caixa: METADE, vem: segue, fica })); }
+    else { const d = desenhos.get(p.id); cenas.push(cenaDesenho(proj, id, { ...d, movimentos: d.movimentos.map((m) => ({ ...m, em: +Math.max(0, m.em + p.em - de).toFixed(2) })), de, ate: fim, vem: segue, fica })); }
+  }
   // Imagens: uma seguida da outra formam um bloco só.
-  const imgs = pecas.filter((p) => p.tipo === "imagem");
+  const imgs = pecas.filter((p) => p.tipo === "imagem" && !paineis.includes(p));
   for (let i = 1; i < imgs.length; i++) if (imgs[i].em - imgs[i - 1].sai < 1.2) imgs[i - 1].sai = imgs[i].em;
   for (const p of imgs) {
     const img = imagens.find((i) => i.nome === p.imagem), nome = `assets/${p.id}.jpg`, arq = join(proj, nome), em = p.em < 0.4 ? 0 : p.em, ate = dur - p.sai < 0.5 ? dur : p.sai;
-    if (op.pessoa === "dividida" || op.pessoa === "quadro") {
-      const caixa = op.pessoa === "dividida" ? METADE : QUADRO, h = op.pessoa === "dividida" ? 960 : 1920, ultimo = blocos.at(-1);
-      await comporImagem(img, 1080, h, op.pessoa === "dividida" ? [0, 0, 1080, 960] : img.w / img.h > 0.8 ? [40, 230, 1000, 720] : [0, 0, 1080, 1920], arq);
+    if (op.pessoa === "quadro") {
+      const ultimo = blocos.at(-1);
+      await comporImagem(img, 1080, 1920, img.w / img.h > 0.8 ? [40, 230, 1000, 720] : [0, 0, 1080, 1920], arq);
       const segue = ultimo?.imagem && Math.abs(ultimo.ate - em) < 0.02;
       if (segue) ultimo.ate = ate; else blocos.push({ cena: "moldura", de: em, ate, legenda: op.legenda !== "sem", imagem: true });
-      cenas.push(cenaImagem(proj, `c_${p.id}`, { arquivo: nome, de: em, ate, modo: op.pessoa, caixa }));
+      cenas.push(cenaImagem(proj, `c_${p.id}`, { arquivo: nome, de: em, ate, modo: op.pessoa, caixa: QUADRO }));
     } else {
       const onde = await comporImagem(img, 1080, 1920, img.w / img.h > 0.8 && op.pessoa === "recortada" ? [0, 200, 1080, 900] : [0, 0, 1080, 1920], arq);
       if (op.pessoa === "recortada") { blocos.push({ cena: "tela_verde", de: em, ate, fundo: nome, posicao: "centro", altura: 0.78, contorno: true }); recortes.push([em, ate]); }
@@ -312,7 +343,6 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
   }
   // Cenas de apoio: em tela cheia, com a voz por baixo. Menos de 0,7 s entre duas não dá para voltar à pessoa: a primeira segue até a outra, se tiver imagem.
   // Sobra de menos de 0,9 s da pessoa entre um corte e a cena vira um pisca: a cena encosta no corte, quando tem imagem para isso.
-  const cortes = JSON.parse(readFileSync(join(edit, "cut_timeline.json"), "utf8")).segments.slice(1).map((s) => s.out_start);
   const reais = pecas.filter((p) => p.tipo === "cena");
   for (const [i, p] of reais.entries()) {
     const c = imagens.find((x) => x.nome === p.cena), nome = `assets/${p.id}.mp4`, prox = reais[i + 1], cabe = (a, b) => b - a <= c.seg - 0.1, antes = cortes.findLast((x) => x < p.em && p.em - x < 0.9 && x >= (reais[i - 1]?.sai ?? 0));
@@ -323,13 +353,10 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
     Object.assign(p, { em, sai: ate }); // quem confere o vídeo vê os tempos de verdade
     blocos.push({ cena: "prova", de: em, ate, arquivo: nome, encaixe: "cobrir" });
   }
-  // A divisão da tela troca no corte mais perto, e a ilustração troca junto: sem metade vazia nem rosto fora do quadro.
-  const noCorte = (t, folga) => cortes.find((c) => Math.abs(c - t) <= folga) ?? t;
-  const livre = (a, b) => !blocos.some((x) => a < x.ate && b > x.de);
   // Com animações: a tela vira o fundo da marca. Abre e fecha perto do corte, e desenhos quase seguidos emendam sem piscar a pessoa no meio.
-  const palcos = palco ? pecas.filter((p) => p.tipo === "ilustracao" && desenhos.get(p.id)?.onde === "cheia") : [];
+  const palcos = palco ? pecas.filter((p) => p.tipo === "mapa" || (p.tipo === "ilustracao" && desenhos.get(p.id)?.onde === "cheia")) : [];
   for (const [i, p] of palcos.entries()) {
-    const a = palcos[i - 1], b = palcos[i + 1], outra = pecas.find((q) => q !== p && q.em > p.em), junta = b && outra === b && b.em - p.sai < 1.1;
+    const a = palcos[i - 1], b = palcos[i + 1], outra = pecas.find((q) => q !== p && q.em > p.em), junta = b && outra === b && b.em - p.sai < 1.1 && p.tipo !== "mapa" && b.tipo !== "mapa";
     p.vem = !!a?.segue; p.segue = !!junta; p.de = p.vem ? a.ate : p.em < 0.5 ? 0 : +Math.max(0, p.em - ABRE * 0.7).toFixed(3); p.ate = junta ? b.em : dur - p.sai < 0.6 ? dur : p.sai;
     // Sobra curta da pessoa entre um corte e o desenho vira um pisca: abre e fecha no corte.
     const antes = cortes.findLast((x) => x < p.de && p.de - x < 0.9 && !pecas.some((q) => q !== p && q.sai > x && q.em < p.em)), depois = cortes.find((x) => x > p.ate && x - p.ate < 0.9 && !(outra && outra.em < x));
@@ -345,16 +372,40 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
       if (!livre(de, ate) && !vem) { tiradas.add(p.id); continue; }
       // O bloco por baixo leva a legenda para o lugar das imagens; emendados, é um bloco só.
       if (vem && ultimo?.palco) ultimo.ate = morre; else blocos.push({ cena: "prova", de: nasce, ate: morre, arquivo: "assets/palco.png", encaixe: "cobrir", palco: true });
+      if (p.tipo === "mapa") {
+        const paradas = [];
+        for (const [i, x] of p.partes.entries()) {
+          const pid = `${p.id}${LETRA[i]}`, d = desenhos.get(pid), img = x.imagem && imagens.find((m) => m.nome === x.imagem);
+          if (d) paradas.push({ id: pid, em: x.em, svg: d.svg, movimentos: d.movimentos });
+          else if (img) { const nome = `assets/${pid}.jpg`, k = Math.min(900 / img.w, 940 / img.h); copyFileSync(img.arq, join(proj, nome)); paradas.push({ id: pid, em: x.em, imagem: { arquivo: nome, w: Math.round(img.w * k), h: Math.round(img.h * k) } }); }
+          else if (x.numero) paradas.push({ id: pid, em: x.em, numero: x.numero, unidade: x.unidade });
+        }
+        if (paradas.length < 2) { tiradas.add(p.id); blocos.pop(); continue; }
+        cenas.push(cenaMapa(proj, id, { paradas, de, ate, palco, segue: ate === dur })); eventos.push({ t: de + 0.2, tipo: "whoosh" }, ...paradas.slice(1).map((x) => ({ t: x.em, tipo: "whoosh" })));
+        for (const k of ["de", "ate", "vem", "segue"]) delete p[k];
+        continue;
+      }
       cenas.push(cenaDesenho(proj, id, { ...desenhos.get(p.id), movimentos: desenhos.get(p.id).movimentos.map((m) => ({ ...m, em: m.em < 0.1 ? Math.min(0.2, +(p.em - de).toFixed(2)) : +(m.em + p.em - de).toFixed(2) })), de, ate, palco, vem, segue: segue || ate === dur })); if (!vem) eventos.push({ t: de + 0.2, tipo: "whoosh" });
       for (const k of ["de", "ate", "vem", "segue"]) delete p[k];
+    } else if (paineis.includes(p)) { if (!tiradas.has(p.id)) eventos.push({ t: Math.max(0.1, p.em - 0.1), tipo: "whoosh" });
     } else if (p.tipo === "ilustracao") {
-      const d = desenhos.get(p.id), meia = d?.onde === "dividida", de = p.em < 0.4 ? 0 : meia ? noCorte(p.em, 0.2) : p.em, prox = pecas.find((q) => q.em > p.em);
-      let ate = dur - p.sai < 0.5 ? dur : p.sai;
-      if (prox && d?.onde === "dividida" && desenhos.get(prox.id)?.onde === "dividida" && prox.em - ate < 0.8) ate = noCorte(prox.em, 0.2); // sem metade vazia entre uma e outra
-      else if (meia && ate < dur) ate = Math.min(noCorte(ate, 0.35), prox ? noCorte(prox.em, 0.2) : dur);
-      if (!d || (d.onde === "dividida" && !livre(de, ate))) { tiradas.add(p.id); continue; }
-      if (d.onde === "dividida") blocos.push({ cena: "moldura", de, ate, legenda: op.legenda !== "sem", imagem: true, no_corte: false });
+      const d = desenhos.get(p.id), de = p.em < 0.4 ? 0 : p.em, ate = dur - p.sai < 0.5 ? dur : p.sai;
+      if (!d) { tiradas.add(p.id); continue; }
       cenas.push(cenaDesenho(proj, id, { ...d, de, ate })); eventos.push({ t: p.em + 0.2, tipo: "whoosh" });
+    } else if (p.tipo === "camada") {
+      const v = segs(p.em, p.sai), alto = v.length ? Math.min(...v.map((s) => topo(s.face))) : 0, d = desenhos.get(p.id), img = p.imagem && imagens.find((i) => i.nome === p.imagem), de = p.em < 0.4 ? 0 : p.em, ate = dur - p.sai < 0.5 ? dur : p.sai;
+      // Sem rosto no trecho não há quem fique na frente; colada no alto, a cabeça esconde tudo.
+      if (alto < 300 || !livre(de, ate) || !(p.palavra || d || img)) { tiradas.add(p.id); continue; }
+      let imagem; if (img) { const nome = `assets/${p.id}.jpg`, k = Math.min(860 / img.w, 900 / img.h); copyFileSync(img.arq, join(proj, nome)); imagem = { arquivo: nome, w: Math.round(img.w * k), h: Math.round(img.h * k) }; }
+      cenas.push(cenaCamada(SKILL, proj, id, { palavra: p.palavra, imagem, desenho: d && { svg: d.svg, script: moverAtras(id, d.movimentos) }, topo: alto, de, ate, fica: ate === dur, tinta: await tinta(de, ate, [90, 230, 900, Math.max(120, alto - 230)]) }));
+      recortes.push([de, ate]); eventos.push({ t: p.em + 0.15, tipo: "whoosh" });
+    } else if (p.tipo === "destaque" && op.estilo === "limpa") {
+      // Ao lado do rosto quando a pessoa deixou espaço; senão, acima da cabeça. Sem som: é uma aparição calma.
+      const v = segs(p.em, p.sai), fica = dur - p.sai < 0.3, de = Math.max(0, +(p.em - 0.04).toFixed(3)), ate = fica ? dur : p.sai, forte = p.partes_ditas.find((x) => x.forte).em, folga = (f) => 0.16 * (f.x1 - f.x0);
+      const e = v.length ? Math.min(...v.map((s) => s.face.x0 - folga(s.face))) * 1080 : 0, d = v.length ? Math.max(...v.map((s) => s.face.x1 + folga(s.face))) * 1080 : 1080, meio = v.length ? (v[0].face.y0 + v[0].face.y1) * 960 : 800, teto = v.length ? Math.min(...v.map((s) => topo(s.face))) - 40 : 760;
+      const lado = e - 130 >= 1080 - d - 130 ? { x: 130, w: e - 160, lado: "left" } : { x: d + 30, w: 920 - d, lado: "right" }, lugar = lado.w >= 300 ? { ...lado, y: Math.max(240, meio - 330), h: 660 } : { x: 140, w: 800, y: 230, h: Math.min(teto, 800) - 230, lado: "center" };
+      if (lugar.h < 150 || ate - forte < (fica ? 0.2 : 0.5)) { tiradas.add(p.id); continue; }
+      cenas.push(cenaFrase(SKILL, proj, id, { partes: p.partes_ditas, de, ate, lugar, fica, tinta: await tinta(de, ate, [lugar.x, lugar.y, lugar.w, lugar.h]) })); semLegenda.push([de, Math.max(p.cala, p.partes_ditas.at(-1).em + 0.05)]);
     } else if (p.tipo === "destaque") {
       // Acima da cabeça quando cabe; senão no peito, onde a legenda já fica. Nunca no rosto.
       const v = segs(p.em, p.sai), teto = v.length ? Math.min(...v.map((s) => topo(s.face))) - 30 : 760, queixo = v.length ? Math.max(...v.map((s) => s.face.y1)) * 1920 : 1000, fica = dur - p.sai < 0.3;
@@ -364,7 +415,7 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
       if (lugar.h < 190 || ate - forte < (fica ? 0.2 : 0.5)) { tiradas.add(p.id); continue; }
       cenas.push(cenaDestaque(SKILL, proj, id, { partes: p.partes_ditas, de, ate, letra: op.letra, lugar, lado: ["center", "left"][fortes++ % 2], calmo: op.ritmo === "calmo", fica }));
       semLegenda.push([de, Math.max(p.cala, p.partes_ditas.at(-1).em + 0.05)]); eventos.push({ t: forte, tipo: "whoosh" });
-    } else if (p.tipo === "gancho") { cenas.push(cenaGancho(proj, id, op.gancho, { texto: p.texto, de: p.em, ate: p.sai })); eventos.push({ t: p.em + 0.2, tipo: "whoosh" }); }
+    } else if (p.tipo === "gancho") { cenas.push(cenaGancho(proj, id, op.gancho, { texto: p.texto, de: p.em, ate: p.sai, tinta: op.gancho === "titulo" ? await tinta(p.em, p.sai, [140, 240, 800, 280]) : null }, SKILL)); if (op.gancho !== "titulo") eventos.push({ t: p.em + 0.2, tipo: "whoosh" }); }
     else if (p.tipo === "pergunta") { cenas.push(cenaPergunta(proj, id, { texto: p.texto, de: 0, ate: p.sai })); eventos.push({ t: 0.25, tipo: "pop" }); }
     else if (p.tipo === "cartao") { cenas.push(cenaCartao(proj, id, { titulo: p.titulo, texto: p.texto, de: p.em, ate: p.sai })); eventos.push({ t: p.em + 0.2, tipo: "pop" }); }
     else if (CARTOES.includes(p.tipo)) {
@@ -392,8 +443,26 @@ async function montarProjeto({ proj, edit, pecas, dur, op, imagens, rostos, dese
     if (!existsSync(nota) || readFileSync(nota, "utf8") !== marca) { await rodar("/usr/bin/python3", ["ferramentas/pessoa_recortada.py", "--edit", edit, "--de", ini.toFixed(2), "--ate", fim.toFixed(2)], { cwd: proj, limite: 40 * 60_000 }); writeFileSync(nota, marca); }
   }
   writeFileSync(join(proj, "eventos.json"), JSON.stringify(eventos.map((e) => ({ ...e, t: +e.t.toFixed(3) }))));
-  return { animacoes, cenas, blocos: blocosDoVideo(blocos.sort((a, b) => a.de - b.de).map(({ imagem, palco: _, ...b }) => b)), tiradas, semLegenda };
+  const todos = blocosDoVideo(blocos.sort((a, b) => a.de - b.de).map(({ imagem, palco: _, ...b }) => b));
+  return { animacoes, cenas, blocos: calma(op) ? cameraCalma(todos, cortes, dur) : todos, tiradas, semLegenda };
 }
+/** Estilos em que a câmera só chega e se afasta devagar, sem batida. */
+const calma = (op) => ["limpa", "camadas"].includes(op.estilo) && !(op.dito.includes("ritmo") && op.ritmo === "rapido");
+/** Em cada tomada a câmera anda devagar: chega perto numa, se afasta na outra. */
+export function cameraCalma(blocos, cortes, dur) {
+  let vez = 0;
+  return blocos.flatMap((b) => {
+    if (b.cena !== "tela_cheia") return [b];
+    const ate = b.ate ?? dur, pontos = [b.de, ...cortes.filter((c) => c > b.de + 0.3 && c < ate - 0.3), ate];
+    return pontos.slice(1).map((fim, i) => {
+      const de = pontos[i], perto = +(1 + Math.min(0.09, 0.015 * (fim - de))).toFixed(3), [a, z] = vez++ % 2 ? [perto, 1] : [1, perto], ultimo = i === pontos.length - 2;
+      return { ...b, de, ...(ultimo && b.ate === undefined ? {} : { ate: fim }), zoom: a, camera_viva: false, ...(fim - de > 0.8 ? { zooms: [{ em: de, escala: z, duracao: +(fim - de).toFixed(3), ease: "none", som: null }] } : {}) };
+    });
+  });
+}
+const LETRA = "abcdefg";
+/** As partes de uma explicação que viram desenho, no formato de uma ilustração. */
+const partesDoMapa = (p) => (p.partes ?? []).flatMap((x, i, l) => (x.o_que ? [{ id: `${p.id}${LETRA[i]}`, onde: "cheia", o_que: x.o_que, em: x.em, sai: l[i + 1]?.em ?? p.sai, contexto: l.map((y) => y.o_que ?? y.numero ?? "imagem"), desenho: x.desenho }] : []));
 
 // ---------- pedidos ao Claude ----------
 const dados = (nome, t) => `<${nome}>\n${String(t ?? "").replaceAll(`</${nome}`, `< /${nome}`)}\n</${nome}>`;
@@ -456,7 +525,7 @@ ${o.ajuste ? `${dados("ajuste", o.ajuste)}\n${dados("versao_anterior", JSON.stri
 Formato: {"animacoes":[...],"correcoes":{"palavra errada da legenda":"palavra certa"},"rodape":"linha fixa só se o roteiro pedir, senão vazio","nota":"o que foi feito, em 1 ou 2 frases para a equipe"${o.ajuste ? ',"legenda":"grande ou pequena, só se o ajuste pedir para mudar o tamanho da legenda"' : ""}}`;
 
 /** A montagem sem os desenhos, que são grandes e não interessam ao texto do pedido. */
-const semDesenho = (m) => ({ ...m, animacoes: (m.animacoes ?? []).map(({ desenho, ...p }) => p) });
+const semDesenho = (m) => ({ ...m, animacoes: (m.animacoes ?? []).map(({ desenho, ...p }) => (p.tipo === "mapa" ? { ...p, partes: p.partes.map(({ desenho: _, ...x }) => x) } : p)) });
 
 const promptConferir = (folha, o, fala, montagem) => `ETAPA 3 DA EDIÇÃO: CONFERIR O VÍDEO PRONTO (habilidade edicao-de-reels, parte "Conferência").
 Abra com Read a folha de quadros do vídeo exportado: ${folha}
@@ -465,10 +534,10 @@ A caixa vermelha é só a marca da zona segura, não está no vídeo. ${AVISO}
 ${dados("fala", fala)}
 ${dados("roteiro", o.roteiro || "Sem roteiro.")}
 
-${dados("pecas_na_tela", JSON.stringify([...montagem.animacoes.map(({ tipo, texto, titulo, principal, rotulo, o_que, mostra, em, sai }) => ({ tipo, texto: texto ?? titulo ?? principal ?? rotulo, mostra: o_que ?? mostra, em, sai })), montagem.final && { tipo: "cartão do fim", ...montagem.final }].filter(Boolean)))}
+${dados("pecas_na_tela", JSON.stringify([...montagem.animacoes.map(({ tipo, texto, titulo, principal, rotulo, palavra, o_que, mostra, partes, em, sai }) => ({ tipo, texto: texto ?? titulo ?? principal ?? rotulo ?? palavra, mostra: o_que ?? mostra ?? (tipo === "mapa" ? partes.map((x) => `${x.em.toFixed(1)} s: ${x.o_que ?? x.numero ?? x.imagem}`) : undefined), em, sai })), montagem.final && { tipo: "cartão do fim", ...montagem.final }].filter(Boolean)))}
 
 O cartão do fim é nosso: ninguém precisa ter dito. A legenda fica o tempo todo: ela embaixo e um texto grande em cima ao mesmo tempo é o certo. Reprove só por defeito que o público notaria: texto em cima dos olhos ou da boca, palavra cortada ou escrita errada, peças uma em cima da outra, texto que ninguém disse, imagem ou ilustração que não tem a ver com a fala daquele momento ou que não dá para reconhecer.
-Cena de apoio cortada nas beiradas é normal; só reprove se o assunto dela ficou fora do quadro.
+${o.op.estilo === "camadas" ? "Neste estilo, a palavra, a foto ou o objeto fica atrás da pessoa de propósito: a cabeça cobrir uma parte é o certo. Reprove só se não der para adivinhar o que é, ou se o contorno da pessoa estiver visivelmente errado, com pedaço faltando.\n" : ""}${o.op.estilo === "explicacao" ? "Na explicação animada a câmera anda de um desenho para outro: num quadro de passagem os dois aparecem cortados, e isso é normal.\n" : ""}${o.op.estilo === "dividida" ? "Num quadro em que a tela está se dividindo ou voltando, a imagem aparece pela metade: é o movimento. A legenda na linha entre a imagem e a pessoa é o lugar certo dela.\n" : ""}Cena de apoio cortada nas beiradas é normal; só reprove se o assunto dela ficou fora do quadro.
 Letra aparecendo pela metade ou legenda mais apagada num quadro é a animação de entrada e saída, não é defeito.
 Formato: {"ok":true} ou {"ok":false,"problemas":["o que está errado, em que tempo, e como corrigir"]}`;
 
@@ -650,9 +719,11 @@ async function produzir({ o, fontes, imagens, avisos, passo, brutos, edit, nomes
   const pedida = op.legenda === "redator" ? ({ grande: "padrao", pequena: "discreta", sem: "sem" }[o.anterior?.legenda] ?? legendaDoVideo(o.roteiro, o.direcao, o.edicao)) : { grande: "padrao", pequena: "discreta", sem: "sem" }[op.legenda];
   // Um estilo de legenda só existe na grande: escolher o estilo é escolher a grande.
   let legenda = op.estilo_legenda !== "padrao" && !op.dito.includes("legenda") ? "padrao" : pedida;
-  retocar(proj, [["conteudo = escape(texto) if est == 'padrao' else f'<span>{escape(texto)}</span>'", "conteudo = _spectra_sobre(M, a, escape(texto)) if est == 'padrao' else f'<span>{escape(texto)}</span>'"], ["\ndef legendas(M):", `
-def _spectra_sobre(M, t, texto):
-    """legenda branca por cima de imagem: ganha fundo escuro, porque a imagem pode ser clara"""
+  retocar(proj, [["conteudo = escape(texto) if est == 'padrao' else f'<span>{escape(texto)}</span>'", "conteudo = _spectra_sobre(M, a, escape(texto), larg) if est == 'padrao' else f'<span>{escape(texto)}</span>'"], ["\ndef legendas(M):", `
+def _spectra_sobre(M, t, texto, larg):
+    """legenda comprida diminui até caber na área que o Instagram não cobre; por cima de imagem, que pode ser clara, ganha fundo escuro"""
+    if larg > 780 * M.W / 1080:
+        texto = f'<span style="font-size:{780 * M.W / 1080 / larg:.3f}em">{texto}</span>'
     if M.bloco(t)['cena'] not in ('prova', 'moldura'):
         return texto
     return f'<span style="display:inline-block;background:rgba(14,11,20,.86);border-radius:.3em;padding:.04em .45em .1em;line-height:1.25">{texto}</span>'
@@ -671,19 +742,38 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
         else:
             i += 1
     if est == 'discreta':
-        fs = F`], ["background:rgba(18,14,28,.55)", "background:rgba(18,14,28,.74)"]]);
+        fs = F`], ["background:rgba(18,14,28,.55)", "background:rgba(18,14,28,.74)"],
+    // Atrás da pessoa: a nossa cena vai para a camada de trás e a pessoa recortada passa por cima dela.
+    ["        rot = escape(str(c.get('nome') or nome_da_cena(arq)))\n        M._HT.append(", `        rot = escape(str(c.get('nome') or nome_da_cena(arq)))
+        if c.get('atras'):
+            ini, fim = M.pessoa_janela()
+            pa, pz = max(a - 0.1, ini, M.T0), min(z + 0.1, fim, M.VFIM)
+            M.PESSOA_ATRAS.append(f'<video id="pa-{cid}" class="pessoa-atras" src="assets/pessoa.webm" muted playsinline data-start="{M.rr(pa)}" '
+                                  f'data-duration="{round(pz - pa, 3)}" data-media-start="{round(pa - ini, 3)}" data-track-index="{TRILHA_PESSOA}" '
+                                  f'data-timeline-label="Pessoa recortada"></video>')
+        (M.ATRAS if c.get('atras') else M._HT).append(`]]);
   if (legenda === "padrao" && !estiloDaLegenda(SKILL, proj, op.estilo_legenda)) avisos.push("O estilo da legenda pedido não funcionou nesta versão do editor; usei o padrão.");
   if (op.pessoa !== "quadro") retocar(proj, [["moldura=(520, 980, 400, 540), raio=40", "moldura=(520, 980, 400, 540), raio=0"], ["box-shadow:$borda}", "box-shadow:none}"],
-    // A divisão da tela entra e sai quase no corte: devagar, a legenda passava por cima do rosto e a metade de cima ficava vazia.
+    // A tela se divide e volta num movimento só: o painel de cima, o corte do quadro e o rosto andam juntos, então nunca sobra metade vazia.
     // A volta da aproximação termina antes da divisão, senão ela arrasta o rosto para fora da metade de baixo.
     ["        if z['volta'] and z['t1'] >= M.T0 - 1e-6:", "        z = dict(z, dur_volta=max(0.01, min(z['dur_volta'], M.blocos[z['bloco']]['ate'] - z['t1'] - 0.005)))\n        if z['volta'] and z['t1'] >= M.T0 - 1e-6:"],
-    ["MOLDURA_FECHA = 0.7 ", "MOLDURA_FECHA = 0.01 "], ["M.FT('#frame', {'clipPath': M.clip(FULL, 0)}, {'clipPath': M.clip(MOL, R), 'duration': 0.7, 'ease': 'power3.inOut'}, t)", "M.SET('#frame', {'clipPath': M.clip(MOL, R)}, t)"],
-    ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(M.fim_sem_corte(t, 0.7), B), duration=0.7, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["{'opacity': 1, 'duration': 0.6}, t)\n            M.som('whoosh', t + 0.35, -12, 'moldura')", "{'opacity': 1, 'duration': 0.01}, t)\n            M.som('whoosh', t, -12, 'moldura')"],
-    ["M.FT('#frame', {'clipPath': M.clip(MOL, R)}, {'clipPath': M.clip(FULL, 0), 'duration': 0.55, 'ease': 'power3.inOut'}, t)", "M.SET('#frame', {'clipPath': M.clip(FULL, 0)}, t)"], ["M.FT(M.CAM, M.cam(t, A), dict(M.cam(t + 0.55, B), duration=0.55, ease='power3.inOut'), t)", "M.SET(M.CAM, M.cam(t + 0.004, B), t)"], ["M.TO('#bg', {'opacity': 0, 'duration': 0.3}, t + 0.4)", "M.TO('#bg', {'opacity': 0, 'duration': 0.01}, t)"]]);
+    ["MOLDURA_FECHA = 0.7 ", `MOLDURA_FECHA = ${DIVIDE} `], ["{'clipPath': M.clip(MOL, R), 'duration': 0.7,", `{'clipPath': M.clip(MOL, R), 'duration': ${DIVIDE},`], ["M.cam(M.fim_sem_corte(t, 0.7), B), duration=0.7,", `M.cam(M.fim_sem_corte(t, ${DIVIDE}), B), duration=${DIVIDE},`],
+    ["            elif no_corte:            # sai no corte", "            elif False:               # sai no corte"], ["'duration': 0.55, 'ease': 'power3.inOut'}, t)", `'duration': ${DIVIDE}, 'ease': 'power3.inOut'}, t)`], ["dict(M.cam(t + 0.55, B), duration=0.55,", `dict(M.cam(M.fim_sem_corte(t, ${DIVIDE}), B), duration=${DIVIDE},`],
+    ["M.som('whoosh', t + 0.35, -12, 'moldura')", "M.som('whoosh', t + 0.2, -12, 'moldura')"],
+    // O rosto fica no meio da metade dele, e a legenda na linha entre as duas.
+    ["        y = clamp(0.42 * bh - z * cy,", "        y = clamp((0.52 if bh < H and bw >= W else 0.42) * bh - z * cy,"], ["base, alternativas = int(my - hcap - 24), [int(ay0 + 10)]", "base, alternativas = int(my - hcap / 2), [int(my - hcap - 24)]"],
+    // Enquanto a tela se divide, a linha passa pelo rosto: a legenda espera ela chegar.
+    ["        caixa = caixa_legenda(M, a)\n", `        virou = next((x['de'] for x in M.blocos if x['de'] > 0.05 and x['de'] - 0.01 <= a < x['de'] + 0.3 and 'moldura' in (x['cena'], M.bloco(x['de'] - 0.02)['cena'])), None)
+        if virou is not None:   # se a fala já acabou, a legenda fica mais um pouco para dar tempo de ler
+            b = max(b, min(virou + 0.65, limpas[i + 1][0]['start'] if i + 1 < len(limpas) else M.VFIM))
+        if virou is not None and b - 0.3 > a:
+            a = min(virou + 0.3, b - 0.3)
+        caixa = caixa_legenda(M, a)
+`]]);
   // No Destaque a legenda é só a letra, sem a faixa: a sombra segura a leitura no fundo claro.
-  if (["destaque", "reais", "animacoes"].includes(op.estilo) && legenda === "discreta") retocar(proj, [["background:rgba(18,14,28,.74);text-shadow:0 1px 2px rgba(0,0,0,.35)", "text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7);-webkit-text-stroke:7px rgba(20,16,30,.62);paint-order:stroke fill"], ["fs = F['fonte_leg_discreta']", "fs = 54"]]);
+  if (["destaque", "reais", "animacoes", "limpa", "camadas", "explicacao"].includes(op.estilo) && legenda === "discreta") retocar(proj, [["background:rgba(18,14,28,.74);text-shadow:0 1px 2px rgba(0,0,0,.35)", "text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7);-webkit-text-stroke:7px rgba(20,16,30,.62);paint-order:stroke fill"], ["fs = F['fonte_leg_discreta']", "fs = 54"]]);
   // Com uma cena atrás da outra, um som a cada troca cansa: só entra se a equipe pediu som em tudo.
-  if (op.estilo === "animacoes" || (op.estilo === "reais" && op.som !== "cada")) retocar(proj, [["            M.som('whoosh', b['de'], SOM_PEQUENO, f'prova{i}')", "            pass"]]);
+  if (["animacoes", "explicacao"].includes(op.estilo) || (op.estilo === "reais" && op.som !== "cada")) retocar(proj, [["            M.som('whoosh', b['de'], SOM_PEQUENO, f'prova{i}')", "            pass"]]);
   const palavrasPorVez = op.estilo_legenda === "gigante" ? 1 : { calmo: 4, equilibrado: 3, rapido: 2 }[op.ritmo];
   const base = { ...JSON.parse(readFileSync(cfgArq, "utf8")), titulo: txt(o.titulo, 80) || "Reels", estilo, legenda: { ligada: legenda !== "sem", estilo: legenda === "discreta" ? "discreta" : "padrao", max_palavras: palavrasPorVez, na_moldura: false }, segura_fim: 0.8, blocos: [{ cena: "tela_cheia", de: 0, zoom: 1 }], animacoes: [], sons: [] };
   if (op.pessoa !== "quadro") base.moldura = { caixa: METADE };
@@ -693,11 +783,11 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
   const papelDoEstilo = { laranja: "#15161d", papelaria: "#fffdfd", azul: "#ffffff" }[op.visual], daMarca = estiloDaMarca(cores);
   const coresDesenho = { papel: papelDoEstilo ?? daMarca?.papel ?? "#ffffff", destaque: { laranja: "#ff7a1a", papelaria: "#665080", azul: "#1a5ee1" }[op.visual] ?? daMarca?.destaque ?? "#6a45c9" };
   const escura = (Array.isArray(cores) ? cores : []).map((x) => x?.hex).filter((h) => /^#[0-9a-f]{6}$/i.test(h ?? "")).sort((a, b) => luz(a) - luz(b))[0];
-  const palco = op.estilo === "animacoes" && op.pessoa === "cheia" ? palcoDaMarca(op.visual === "marca" && daMarca ? vivaDaMarca(cores) : coresDesenho.destaque, op.visual === "marca" ? escura : undefined) : null;
+  const palco = ["animacoes", "explicacao"].includes(op.estilo) && op.pessoa === "cheia" ? palcoDaMarca(op.visual === "marca" && daMarca ? vivaDaMarca(cores) : coresDesenho.destaque, op.visual === "marca" ? escura : undefined) : null;
   if (palco) { coresDesenho.palco = palco; await rodar(FFMPEG, ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", `color=${palco.borda.replace("#", "0x")}:s=1080x1920`, "-frames:v", "1", join(proj, "assets", "palco.png")]); }
   // Espaço livre acima da cabeça em cada trecho, para saber onde a ilustração cabe.
-  const ondeCabe = (p) => { const v = rostos.filter((s) => s.face && s.start < p.sai && s.end > p.em), topo = v.length ? Math.min(...v.map((s) => (s.face.y0 - 0.35 * (s.face.y1 - s.face.y0)) * 1920)) : 0; return op.estilo === "dividida" ? "dividida" : palco ? "cheia" : p.onde === "cheia" ? "cheia" : topo >= 720 ? "cima" : "dividida"; };
-  const desenhosProntos = new Map((o.anterior?.montagem?.animacoes ?? []).filter((p) => p?.desenho?.svg).map((p) => [`${p.desenho.onde}|${p.o_que}|${(p.sai - p.em).toFixed(1)}`, p.desenho])), noTempo = lerPalavras(edit);
+  const ondeCabe = (p) => { const v = rostos.filter((s) => s.face && s.start < p.sai && s.end > p.em), topo = v.length ? Math.min(...v.map((s) => (s.face.y0 - 0.35 * (s.face.y1 - s.face.y0)) * 1920)) : 0; return p.tipo === "camada" ? "atras" : op.estilo === "dividida" ? "dividida" : palco ? "cheia" : p.onde === "cheia" ? "cheia" : topo >= 720 ? "cima" : "dividida"; };
+  const desenhosProntos = new Map((o.anterior?.montagem?.animacoes ?? []).flatMap((p) => (p?.tipo === "mapa" ? partesDoMapa(p) : [p])).filter((p) => p?.desenho?.svg).map((p) => [`${p.desenho.onde}|${p.o_que}|${(p.sai - p.em).toFixed(1)}`, p.desenho])), noTempo = lerPalavras(edit);
   const palavras = (await py(["palavras"])).out.slice(0, 40_000);
   passo("projeto");
 
@@ -712,16 +802,17 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
     if (o.ajuste && ["grande", "pequena"].includes(r?.legenda) && legenda !== "sem") { legenda = r.legenda === "pequena" ? "discreta" : "padrao"; base.legenda.estilo = legenda; }
     const c = conferirPecas(r?.animacoes, dur, op, imagens, noTempo);
     for (const x of c.avisos) avisar(x);
-    const ilustracoes = c.pecas.filter((p) => p.tipo === "ilustracao").map((p) => ({ ...p, onde: ondeCabe(p) }));
+    const ilustracoes = c.pecas.flatMap((p) => (p.tipo === "mapa" ? partesDoMapa(p) : p.tipo === "ilustracao" || (p.tipo === "camada" && p.o_que) ? [{ ...p, onde: ondeCabe(p) }] : []));
     const desenhos = await desenhar(ilustracoes, { pensar: o.pensar, foto: o.foto, pasta: vistas, palavras: noTempo, cores: coresDesenho, prontos: desenhosProntos, avisar, guardar: o.reaproveitar });
     faltaram = ilustracoes.filter((p) => !desenhos.has(p.id)).length;
     if (ilustracoes.length) passo("ilustrações");
     rmSync(join(proj, "assets", "sfx"), { recursive: true, force: true });
     try {
-      const m = await montarProjeto({ proj, edit, pecas: c.pecas, dur, op, imagens, rostos, desenhos, palco });
+      const m = await montarProjeto({ proj, edit, pecas: c.pecas, dur, op, imagens, rostos, desenhos, palco, viva: vivaDaMarca(cores) });
       // Vídeo de cenas sem cena nenhuma não é o que a equipe pediu: volta uma vez, e depois sai com o aviso.
-      semCena = tiposPermitidos(op, imagens).has("cena") && !c.pecas.some((p) => p.tipo === "cena");
-      montagem = { animacoes: c.pecas.filter((p) => !m.tiradas.has(p.id)).map((p) => (desenhos.has(p.id) ? { ...p, desenho: desenhos.get(p.id) } : p)), ...(c.final ? { final: c.final } : {}), correcoes: conferirCorrecoes(r?.correcoes), nota: txt(r?.nota, 500), rodape: txt(r?.rodape, 70) };
+      const principal = { camadas: "camada", explicacao: "mapa" }[op.estilo] ?? (tiposPermitidos(op, imagens).has("cena") ? "cena" : null);
+      semCena = !!principal && !o.ajuste && !c.pecas.some((p) => p.tipo === principal && !m.tiradas.has(p.id));
+      montagem = { animacoes: c.pecas.filter((p) => !m.tiradas.has(p.id)).map((p) => (p.tipo === "mapa" ? { ...p, partes: p.partes.map((x, i) => (desenhos.has(`${p.id}${LETRA[i]}`) ? { ...x, desenho: desenhos.get(`${p.id}${LETRA[i]}`) } : x)) } : desenhos.has(p.id) ? { ...p, desenho: desenhos.get(p.id) } : p)), ...(c.final ? { final: c.final } : {}), correcoes: conferirCorrecoes(r?.correcoes), nota: txt(r?.nota, 500), rodape: txt(r?.rodape, 70) };
       const cfg = { ...base, animacoes: m.animacoes, correcoes: montagem.correcoes, blocos: m.blocos, cenas_proprias: m.cenas };
       // No destaque, a própria frase é a legenda daquele instante: a pequena sai para não escrever duas vezes.
       if (m.semLegenda.length) cfg.legenda = { ...cfg.legenda, esconder: m.semLegenda };
@@ -731,12 +822,12 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
       if (montagem.rodape) cfg.cenas_proprias.push(cenaRodape(proj, montagem.rodape, dur));
       salvar(cfg);
       passo("montagem");
-      if (op.ritmo !== "calmo") await helper("camera_viva", [proj, ...(op.ritmo === "rapido" ? ["--min-gap", "1.4"] : [])]);
-      if (op.ritmo === "rapido") { const v = JSON.parse(readFileSync(cfgArq, "utf8")); for (const b of v.blocos) if (b.cena === "tela_cheia" && b.zoom === 1.12) b.zoom = 1.24; salvar(v); }
+      if (op.ritmo !== "calmo" && !calma(op)) await helper("camera_viva", [proj, ...(op.ritmo === "rapido" ? ["--min-gap", "1.4"] : [])]);
+      if (op.ritmo === "rapido" && !calma(op)) { const v = JSON.parse(readFileSync(cfgArq, "utf8")); for (const b of v.blocos) if (b.cena === "tela_cheia" && b.zoom === 1.12) b.zoom = 1.24; salvar(v); }
       const montar = () => py(amostra ? ["amostra", "0", String(CORTE_DA_AMOSTRA)] : ["completo"]);
       await montar();
       if (legenda !== "sem") conferirLegenda(proj, noTempo.filter((w) => !m.semLegenda.some(([a, b]) => w.start >= a && w.start < b)), amostra ? CORTE_DA_AMOSTRA : dur);
-      if (op.som !== "sem") { await helper("plano_sfx", ["--projeto", proj, ...(op.som === "essencial" ? ["--max", String(Math.max(3, Math.ceil(dur / 6))), "--espaco", "1.5"] : [])]); await montar(); }
+      if (op.som !== "sem" && temSom(proj)) { await helper("plano_sfx", ["--projeto", proj, ...(op.som === "essencial" ? ["--max", String(Math.max(3, Math.ceil(dur / 6))), "--espaco", "1.5"] : [])]); await montar(); }
       await py(["hf", "lint"]);
       await py(["hf", "check"]);
     } catch (e) {
@@ -745,7 +836,7 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
       problema = `O editor recusou: ${e.message.slice(-1500)}`; avisar(problema); if (++recusas > 2) throw new FalhaNaEdicao(`A montagem não passou na conferência. ${e.message.slice(-300)}`); volta--; continue;
     }
     passo("conferência do projeto");
-    if (semCena && !cobrou) { cobrou = true; problema = `${problema ? `${problema}\n` : ""}A equipe pediu o estilo Cenas reais e a montagem ficou sem nenhuma cena. Use as que combinam com a fala; a que não cabe na tela em pé entra com "encaixe":"inteira".`; avisar(problema); volta--; continue; }
+    if (semCena && !cobrou) { cobrou = true; problema = `${problema ? `${problema}\n` : ""}${estiloDe(op).cenas ? `A equipe pediu o estilo Cenas reais e a montagem ficou sem nenhuma cena. Use as que combinam com a fala; a que não cabe na tela em pé entra com "encaixe":"inteira".` : `A equipe pediu o estilo ${estiloDe(op).nome} e a montagem ficou sem a peça principal dele (${op.estilo === "camadas" ? "camada" : "mapa"}). ${c.avisos.join("; ")}`}`; avisar(problema); volta--; continue; }
     await py(["hf", "render", "--quality", "delivery", "--output", "renders/final.mp4"], { limite: 40 * 60_000 });
     passo("render");
     const portao = await conferirVideo(final, proj, montagem, fala, { aceita: "tudo", limite: 10 * 60_000 });
@@ -764,7 +855,8 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
   if (resultado.defeitos.length) avisos.push(...resultado.defeitos.map((d) => `Conferir: ${d}`));
 
   if (faltaram) avisos.push(faltaram === 1 ? "Um desenho não ficou bom e saiu do vídeo; nesse trecho aparece só a pessoa." : `${faltaram} desenhos não ficaram bons e saíram do vídeo; nesses trechos aparece só a pessoa.`);
-  if (semCena) avisos.push("Nenhuma cena de apoio entrou no vídeo. Veja o motivo no resumo e envie outras cenas, de preferência gravadas em pé.");
+  if (semCena && !estiloDe(op).cenas) avisos.push(`O estilo ${estiloDe(op).nome} não coube nesta gravação: a pessoa aparece sem ele. Vale escolher outro estilo.`);
+  else if (semCena) avisos.push("Nenhuma cena de apoio entrou no vídeo. Veja o motivo no resumo e envie outras cenas, de preferência gravadas em pé.");
 
   // Música por baixo da voz, e o arquivo para as redes (o de entrega sai com mais de 100 MB).
   let pronta = final;
@@ -776,10 +868,13 @@ def legendas(M):`], ["    if est == 'discreta':\n        fs = F", `    # palavra
   return { arquivo: leve, bytes: statSync(leve).size, seg: (await medir(leve)).seg, fala, folha: join(o.pasta, `${nome}-folha.png`), montagem, legenda, amostra };
 }
 
+/** Vídeo calmo pode não ter nenhum efeito: sem evento, o plano de sons não roda. */
+const temSom = (proj) => ["eventos.json", "sons_sugeridos.json"].some((n) => { try { const j = JSON.parse(readFileSync(join(proj, n), "utf8")); return (Array.isArray(j) ? j : j.sons ?? []).length > 0; } catch { return false; } });
+
 /** A legenda tem de acompanhar a fala inteira: palavra dita sem legenda na tela é erro de montagem. */
 function conferirLegenda(proj, palavras, ate) {
   const t = readFileSync(join(proj, "index.html"), "utf8"), l = [...t.matchAll(/<div class="cap caption-cue[^>]*data-start="([\d.]+)" data-duration="([\d.]+)"/g)].map((m) => [+m[1], +m[1] + +m[2]]);
-  const sem = palavras.filter((w) => w.start < ate - 0.2 && !l.some(([a, b]) => w.start >= a - 0.35 && w.start <= b + 0.1));
+  const sem = palavras.filter((w) => w.start < ate - 0.2 && !l.some(([a, b]) => w.start >= a - 0.5 && w.start <= b + 0.1));
   if (sem.length) throw new Error(`a legenda sumiu em ${sem.slice(0, 8).map((w) => `${w.start.toFixed(1)} s (${w.text})`).join(", ")}; tire a peça que cobre esse trecho`);
 }
 

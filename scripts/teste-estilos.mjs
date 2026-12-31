@@ -33,4 +33,20 @@ c = cen([C("cena1", 3, 5, 0), C("cena2", 5, 7, 0)]); assert.equal(c[0].sai, 5); 
 o = r({ cor: "#F2B23A", manter: "tom calmo", evitar: "<b>zoom</b>" }); assert.equal(o.cor, "#f2b23a"); assert.equal(o.manter, "tom calmo"); assert.ok(!o.evitar.includes("<")); assert.equal(r({ cor: "red" }).cor, "");
 const { estiloComCor, estiloDaMarca } = await import("../especialistas/verificador/editar.mjs"), kit = [{ hex: "#101014", proporcao: 60 }, { hex: "#ffffff", proporcao: 30 }, { hex: "#6a45c9", proporcao: 10 }];
 assert.deepEqual(estiloComCor(kit, ""), estiloDaMarca(kit)); assert.equal(estiloComCor(kit, "#ffffff").base, "#ffffff"); assert.equal(estiloComCor(kit, "#ffffff").sobre_base, "#141014"); assert.equal(estiloComCor(kit, "#ffffff").destaque, estiloDaMarca(kit).destaque); assert.equal(estiloComCor([], "#f2b23a").base, "#f2b23a");
+// Limpa: a frase falada em letra elegante, poucas vezes, e mais nada
+o = r({ modelo: "conteudo", estilo: "limpa" }); assert.equal(o.legenda, "pequena"); assert.equal(o.gancho, "titulo"); assert.deepEqual([...tiposPermitidos(o, img)].sort(), ["destaque", "gancho"]);
+assert.equal(conferirPecas([D("a gente juntou os dois", "juntou", 0), D("um espectro de luz", "luz", 2.4)], 6, o, [], fala).pecas.length, 1);
+// Camadas: palavra que foi dita, na hora em que foi dita, sem repetir e com espaço entre uma e outra
+o = r({ estilo: "camadas" }); const K = (l, i = []) => conferirPecas(l, 20, o, i, fala).pecas, cm = (x) => ({ tipo: "camada", em: 3, sai: 5, ...x });
+assert.ok(tiposPermitidos(o, img).has("camada") && !tiposPermitidos(o, img).has("ilustracao") && !tiposPermitidos(o, img).has("imagem"));
+[c] = K([cm({ palavra: "Luz!" })]); assert.equal(c.palavra, "Luz"); assert.ok(Math.abs(c.em - 3.55) < 0.01 && c.sai - c.em >= 1.79);
+assert.equal(K([cm({ palavra: "gato" })]).length, 0); assert.equal(K([cm({ palavra: "espectro", em: 2.8 }), cm({ palavra: "luz", em: 3.6 })]).length, 1); assert.equal(K([cm({ o_que: "um sol nascendo" }), cm({ o_que: "uma balança grande", em: 8, sai: 11 })]).length, 2);
+assert.equal(K([cm({ imagem: "img1" })], img).length, 0); assert.equal(K([cm({ imagem: "img1", fala: "virou um espectro" })], img)[0].imagem, "img1"); // foto só com fala ligada a ela
+// Explicação animada: partes na ordem, com tempo entre elas; número só com número; duas quase seguidas viram uma
+o = r({ estilo: "explicacao" }); const M = (partes, em, sai) => ({ tipo: "mapa", partes, em, sai }), q = (em, x = {}) => ({ o_que: "um prisma de vidro", em, ...x }), mp = (l) => conferirPecas(l, 30, o, [], fala).pecas;
+[c] = mp([M([q(6), q(3), q(6.4), { numero: "dez", em: 9 }, { numero: "30", unidade: "dias", em: 12 }], 2.8, 14)]); assert.deepEqual(c.partes.map((x) => x.em), [2.8, 6, 12]); assert.equal(c.partes[2].numero, "30");
+assert.equal(mp([M([q(3)], 3, 8)]).length, 0); c = mp([M([q(3), q(6)], 3, 8), M([q(9), q(12)], 9, 15)]); assert.equal(c.length, 1); assert.equal(c[0].partes.length, 4); assert.equal(c[0].sai, 15);
+// A câmera calma cobre o trecho inteiro e nunca muda de tomada no meio do movimento
+const { cameraCalma } = await import("../especialistas/verificador/editar.mjs"), bl = cameraCalma([{ cena: "tela_cheia", de: 0, ate: 6, zoom: 1 }, { cena: "prova", de: 6, ate: 8 }, { cena: "tela_cheia", de: 8, zoom: 1 }], [4, 7, 12], 15);
+assert.deepEqual(bl.map((b) => b.de), [0, 4, 6, 8, 12]); assert.equal(bl.at(-1).ate, undefined); assert.ok(bl.filter((b) => b.zooms).every((b) => b.zooms[0].duracao <= 6.001 && b.zooms[0].em === b.de));
 console.log("estilos: ok");

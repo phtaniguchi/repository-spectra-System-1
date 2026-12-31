@@ -55,7 +55,9 @@ export function escolhaInicial(j: JeitoDeEditar | null | undefined, sugerido: { 
 /** O Redator pode deixar sugestões na direção: "Edição sugerida: Aula curta" e "Estilo sugerido: Tela dividida". */
 export function sugestaoDoRedator(direcao: string): { modelo?: string; estilo?: string } {
   const ler = (re: RegExp, l: { id: string; nome: string }[]) => { const n = re.exec(direcao ?? "")?.[1].trim().toLowerCase(); return n ? l.find((x) => x.nome.toLowerCase() === n || x.id === n)?.id : undefined; };
-  return { modelo: ler(/^\s*edi[çc][ãa]o sugerida:\s*(.+?)\.?\s*$/im, MODELOS), estilo: ler(/^\s*estilo sugerido:\s*(.+?)\.?\s*$/im, ESTILOS) };
+  // "Explicação animada" já foi um tipo de vídeo; hoje é um estilo. Direção antiga continua valendo.
+  const antiga = /^\s*edi[çc][ãa]o sugerida:\s*explica[çc][ãa]o animada\.?\s*$/im.test(direcao ?? "");
+  return { modelo: antiga ? "explicacao" : ler(/^\s*edi[çc][ãa]o sugerida:\s*(.+?)\.?\s*$/im, MODELOS), estilo: ler(/^\s*estilo sugerido:\s*(.+?)\.?\s*$/im, ESTILOS) };
 }
 
 /** O que falta para o modelo escolhido funcionar. */

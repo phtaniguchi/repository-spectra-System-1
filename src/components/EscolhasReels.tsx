@@ -1,8 +1,9 @@
 // "Como você quer este vídeo?": a equipe escolhe a edição de cada Reels antes de mandar para o Editor de vídeo.
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clapperboard, Upload } from "lucide-react";
 import { MAX_MB, passaDoLimite } from "@/lib/anexos";
-import { patchDoc, saveDoc, uploadFile } from "@/lib/db";
+import { patchDoc, saveDoc, uploadFile, useDocs } from "@/lib/db";
+import { blobUrl } from "@/lib/supabase";
 import { edicoesDoPost, type EntregaEdicao } from "@/lib/edicao";
 import { cabe, comJeito, COR, ESTILOS, estiloDe, faltaNaEscolha, GANCHO, GRUPOS, jeitoDaEscolha, LEGENDA, limpar, mesmoJeito, modeloDe, MODELOS, nomes, trocarModelo, valor, type Escolhas, type ItemEdicao } from "@/lib/edicaoOpcoes";
 import { fmtDay } from "@/lib/format";
@@ -27,14 +28,27 @@ function Mini({ id }: { id: string }) {
   return <span className="mv" aria-hidden="true">{d[id] ?? pessoa}</span>;
 }
 
-/** Demonstração de cada estilo: um vídeo fictício, desenhado, que fica passando no cartão. */
-function Demo({ id }: { id: string }) {
+/** Trechos de vídeo de verdade que demonstram os estilos. Ficam em Arquivos, nesta pasta, com o nome do estilo: mostram uma pessoa, e o código é público. */
+const PASTA_EXEMPLOS = "Exemplos de Reels";
+const chave = (s: string) => s.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function useExemplos() {
+  const { items } = useDocs<Arquivo>("arquivos", [["pasta", PASTA_EXEMPLOS]]);
+  return useMemo(() => new Map([...items].sort((a, b) => (a.em ?? "").localeCompare(b.em ?? "")).filter((a) => a.assetId && ehArquivoDeVideo({ type: a.tipo ?? "", name: a.nome } as File)).map((a) => [chave(a.nome), blobUrl(a.assetId)])), [items]);
+}
+
+/** Demonstração de cada estilo: o trecho de exemplo, sem som. Sem ele, ou se não abrir, um desenho que fica passando. */
+function Demo({ id, video }: { id: string; video?: string }) {
+  const [falhou, setFalhou] = useState("");
+  if (video && falhou !== video) return <span className="dm dm-video" aria-hidden="true"><video src={video} muted loop playsInline autoPlay={!matchMedia("(prefers-reduced-motion: reduce)").matches} preload="auto" tabIndex={-1} onError={() => setFalhou(video)} /></span>;
   const pessoa = <span className="dm-p"><i className="dm-cab"><b /><b /><u /></i><i className="dm-corpo" /></span>;
   const cenas = <><span className="dm-cena a"><i>☀️</i></span><span className="dm-cena b"><i>🏠</i></span></>;
   return <span className={`dm dm-${id}`} aria-hidden="true">
     {id === "verde" && <span className="dm-img">{cenas}</span>}
     {id === "dividida" && <span className="dm-img">{cenas}</span>}
     <span className="dm-q">{pessoa}</span>
+    {id === "camadas" && <><span className="dm-tras"><i>FOGO</i><i>LUZ</i></span><span className="dm-q dm-frente">{pessoa}</span></>}
+    {id === "limpa" && <span className="dm-frase"><i>virou<br />luz</i></span>}
+    {id === "explicacao" && <span className="dm-mapa"><span><i>🔥</i><i>💧</i><i>🌈</i></span></span>}
     {id === "animacoes" && <span className="dm-palco"><i>🔥</i><i>🌈</i></span>}
     {id === "destaque" && <span className="dm-forte"><i><small>tinha o</small>FOGO</i><i><small>virou</small>LUZ</i></span>}
     {id === "reais" && <span className="dm-apoio"><i>🌊</i><i>💡</i></span>}
@@ -45,7 +59,7 @@ function Demo({ id }: { id: string }) {
 const Letra = ({ tipo, id }: { tipo: "legenda" | "gancho"; id: string }) => (
   <span className="mv-l" aria-hidden="true">{id === "sem" ? <s>sem texto</s> : id === "redator" ? <em>do roteiro</em>
     : tipo === "legenda" ? <span className={`ml-${id}`}>{id === "gigante" ? "LUZ" : id === "pequena" || id === "papelaria" ? <>virou luz</> : <>VIROU <i>LUZ</i></>}</span>
-    : <span className={`mg-${id}`}>{id === "tarjas" ? <><b>Você sabia</b><b>disso?</b></> : id === "grande" ? "VOCÊ SABIA?" : id === "fala" ? <><small>você</small><b>SABIA</b></> : <>Você sabia <i>disso?</i></>}</span>}</span>);
+    : <span className={`mg-${id}`}>{id === "tarjas" ? <><b>Você sabia</b><b>disso?</b></> : id === "titulo" ? <>Você sabia<br /><i>disso?</i></> : id === "grande" ? "VOCÊ SABIA?" : id === "fala" ? <><small>você</small><b>SABIA</b></> : <>Você sabia <i>disso?</i></>}</span>}</span>);
 const Novo = ({ pronta }: { pronta: boolean }) => (pronta ? null : <span className="mv-novo" title="Ainda não rodou num vídeo inteiro">novo</span>);
 
 const Passo = ({ n, nome }: { n: number; nome: string }) => <h3 className="mv-passo"><span aria-hidden="true">{n}</span>{nome}</h3>;
@@ -96,7 +110,7 @@ export default function EscolhasReels({ post, postId, inicial, trocou, cliente, 
   const imagensDoPost = (
     <div className="row"><label className="btn sm" style={{ cursor: "pointer" }}><Upload size={14} />{busy === "imagens" ? "Enviando…" : "Enviar imagens"}
       <input type="file" hidden multiple accept="image/*" disabled={!!busy} onChange={(ev) => { const fs = [...(ev.target.files ?? [])]; ev.target.value = ""; mandarImagens(fs); }} /></label>
-      <span className="small muted">{imagens ? `${imagens} ${imagens === 1 ? "imagem" : "imagens"} neste post.` : est.imagens || m.imagens ? "Nenhuma imagem neste post ainda." : "Sem imagem, a IA desenha uma ilustração do que você fala."}</span></div>);
+      <span className="small muted">{imagens ? `${imagens} ${imagens === 1 ? "imagem" : "imagens"} neste post.` : est.imagens || m.imagens ? "Nenhuma imagem neste post ainda." : est.id === "camadas" ? "Sem imagem, aparecem palavras e desenhos atrás de você." : "Sem imagem, a IA desenha uma ilustração do que você fala."}</span></div>);
   const mandarCenas = (fs: File[]) => { for (const f of fs) { const motivo = ehArquivoDeVideo(f) ? enviarVideo(f, post.clienteId, postId) : `${f.name} não é um vídeo.`; if (motivo) toast(motivo); else setMandadas((l) => [...l, { nome: f.name, antes: videos.map((v) => v.id) }]); } };
   const cenasDoPost = (
     <div className="col" style={{ gap: 8 }}><span className="small"><b>Quais vídeos são cenas de apoio?</b> Marque os que mostram o produto, o serviço ou o lugar. O vídeo de quem fala fica sem marcar.</span>
@@ -141,6 +155,7 @@ export default function EscolhasReels({ post, postId, inicial, trocou, cliente, 
         <button type="button" className={`chip ${e.cor ? "" : "on"}`} aria-pressed={!e.cor} onClick={() => por("cor", undefined)}>A da marca</button>
         <button type="button" className={`chip ${e.cor === "#ffffff" ? "on" : ""}`} aria-pressed={e.cor === "#ffffff"} onClick={() => por("cor", "#ffffff")}>Branco</button>
         <label className={`chip ${e.cor && e.cor !== "#ffffff" ? "on" : ""}`} style={{ cursor: "pointer" }}>Outra cor<input type="color" aria-label="Escolher a cor da palavra forte" value={e.cor && COR.test(e.cor) ? e.cor : "#f2b23a"} onChange={(ev) => por("cor", ev.target.value)} style={{ width: 26, height: 20, border: 0, padding: 0, background: "none" }} /></label></div></div>);
+  const exemplos = useExemplos();
   const resumo = GRUPOS.flatMap((g) => g.itens).filter((i) => e[i.id] !== undefined && vale(i) && !(i.varios && est.so)).map((i) => `${i.varios ? "Na tela" : i.nome}: ${nomes(e, i).join(", ").toLowerCase() || "nada"}`);
 
   return (
@@ -148,11 +163,11 @@ export default function EscolhasReels({ post, postId, inicial, trocou, cliente, 
       footer={<><span className="small grow" role="status" style={falta ? { color: "var(--danger)" } : undefined}>{falta ?? [est.nome, `Legenda: ${nomes(e, LEGENDA)[0].toLowerCase()}`, `Gancho: ${nomes(e, GANCHO)[0].toLowerCase()}`, m.nome, ...resumo].join(" · ")}</span>
         <button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="button" className="btn primary" disabled={!!busy || !!falta} onClick={pedir}><Clapperboard size={15} />{busy === "pedir" ? "Enviando…" : "Editar vídeo"}</button></>}>
       {oJeito}
-      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-6" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
+      <Passo n={1} nome="Estilo" /><div ref={topo} className="mv-grade mv-estilos" role="group" aria-label="Estilo">{ESTILOS.map((x) => (
         <button key={x.id} type="button" className="mv-b" aria-pressed={est.id === x.id} onClick={() => por("estilo", x.id)}>
-          <Demo id={x.id} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
+          <Demo id={x.id} video={exemplos.get(chave(x.nome))} /><b>{x.nome}<Novo pronta={x.pronta} /></b><span className="small muted">{x.desc}</span>{sugerido.estilo === x.id && <span className="pill violet">Sugestão do Redator</span>}</button>))}</div>
       {est.cenas && cenasDoPost}
-      {(est.imagens || est.id === "dividida") && imagensDoPost}
+      {(est.imagens || ["dividida", "camadas", "explicacao"].includes(est.id)) && imagensDoPost}
       {([[2, LEGENDA], [3, GANCHO]] as const).map(([n, i]) => <Fragment key={i.id}><Passo n={n} nome={n === 2 ? "Legenda" : "Gancho"} />
         {n === 3 && m.id === "pergunta" ? <span className="small muted">Neste tipo de vídeo, a abertura é o cartão com a pergunta.</span>
           : <div className="mv-grade" role="group" aria-label={i.nome}>{i.opcoes.map((o) => <button key={o.id} type="button" className="mv-b" aria-pressed={valor(e, i) === o.id} onClick={() => marcar(i, o.id)}>
@@ -170,7 +185,7 @@ export default function EscolhasReels({ post, postId, inicial, trocou, cliente, 
       <Field label="Algo mais, do seu jeito"><textarea className="ta" rows={2} maxLength={2000} value={e.livre ?? ""} onChange={(ev) => por("livre", ev.target.value)} placeholder="Ex.: quando eu falar do consultório, mostra a foto da recepção" /></Field>
       <div className="col" style={{ gap: 8 }}>{GRUPOS.map((g) => (
         <details key={g.nome} className="mv-d"><summary><b>{g.nome}</b><span className="small muted">{g.itens.filter(vale).map((i) => nomes(e, i).join(", ") || "nada").join(" · ")}</span></summary>
-          {g.itens.filter(vale).map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
+          {g.itens.filter(vale).map((i) => i.varios && est.so ? <div key={i.id} className="small muted">No estilo {est.nome} aparece só você, com a sua fala escrita. Marque a chamada no final, se quiser.{chips(i)}</div> : <div key={i.id} className="col" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 600 }}>{i.nome}</span>
             {chips(i)}
             {i.id === "visual" && corForte}
             {i.id === "musica" && e.musica === "arquivo" && <><Arq campo="musica_arquivo" rotulo="Enviar a música" aceita="audio/*,.mp3,.m4a,.wav" /><span className="small muted">Use só música que o cliente pode usar em anúncio e nas redes.</span></>}</div>)}

@@ -23,7 +23,7 @@ import { animarTelas, comMovimento } from "./movimento.mjs";
 import { escolherFotos } from "./banco-fotos.mjs";
 import { avisoDoEstilo, ehCarrossel, estiloDaEntrega, estiloDoPedido } from "./estilos-carrossel.mjs";
 
-const VERSAO = "1.31.0";
+const VERSAO = "1.32.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
