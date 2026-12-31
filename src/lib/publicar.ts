@@ -10,7 +10,7 @@ export interface Envio { id: string; grupo: string; cliente_id: string; post_id:
   formato: FormatoEnvio; quando: string | null; status: StatusEnvio; aprovado_em: string | null; link: string | null; publicado_em: string | null; erro: string | null; criado_em: string;
   /** Até quando pode sair. Vazio = sem horário marcado, sem prazo. */ limite?: string | null; vencido_em?: string | null }
 export type FormatoEnvio = "imagem" | "carrossel" | "reels" | "story";
-export interface MidiaPronta { id: string; tipo: string }
+export interface MidiaPronta { id: string; tipo: string; /** Tela de carrossel com movimento: vai para o Instagram no lugar da imagem. */ video?: string }
 export interface PublicacaoPedida { grupo: string; contas: { rede: string; conta: string }[]; formato: FormatoEnvio; legenda: string; midias: MidiaPronta[]; capa_id?: string | null; quando?: string | null }
 
 export const FORMATO_ENVIO: Record<FormatoEnvio, string> = { imagem: "Imagem", carrossel: "Carrossel", reels: "Reels", story: "Story" };
@@ -99,7 +99,7 @@ async function conferirVideo(m: MidiaItem, f: FormatoEnvio, redes: string[]): Pr
 export async function pedirPublicacao(id: string, p: Post, contas: MetaConexao[], quando: Date | null) {
   const f = formatoDoPost(p);
   const midias: MidiaPronta[] = [];
-  for (const m of p.etapas.midia.itens) midias.push(ehVideo(m) ? await conferirVideo(m, f, contas.map((c) => c.rede)) : await comoJpeg(m, f === "story"));
+  for (const m of p.etapas.midia.itens) midias.push(ehVideo(m) ? await conferirVideo(m, f, contas.map((c) => c.rede)) : { ...(await comoJpeg(m, f === "story")), ...(m.video && f === "carrossel" ? { video: (await conferirVideo({ ...m, id: m.video, tipo: "video/mp4" }, f, [])).id } : {}) });
   let capa: string | null = null;
   const capaId = p.etapas.midia.capaId;
   if (f === "reels" && capaId && capaId !== p.etapas.midia.itens[0].id) capa = (await comoJpeg({ id: capaId, nome: "a capa" }, true)).id;

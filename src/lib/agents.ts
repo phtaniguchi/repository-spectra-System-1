@@ -20,13 +20,15 @@ export interface AgentOutput {
   memorias?: { categoria: string; texto: string }[];
   /** Artes do Designer do Mac: PNG no Storage (id) + o HTML que gerou cada uma. */
   /** Só na capa de Reels: o vídeo de onde ela saiu. */ capa_de?: string;
-  artes?: { id: string; nome: string; formato: string; html?: string; /** Só nas opções de logo: a ideia por trás. */ conceito?: string }[];
+  artes?: { id: string; nome: string; formato: string; html?: string; /** A mesma tela com movimento. */ video?: string; /** Só nas opções de logo: a ideia por trás. */ conceito?: string }[];
   /** Correção de texto: o que mudou, a mídia do post como fica (a arte corrigida no lugar da outra) e o que sai dela. */
   correcao?: { trocas: { nome: string; de: string; para: string }[]; itens: MidiaItem[]; sai: string[] };
   /** Os posts-modelo que o agente recebeu ao fazer esta entrega. */
   modelos?: { id: string; tipo: string; titulo: string }[];
   /** Estilo visual do carrossel entregue. */
   estilo?: { id: string; nome: string };
+  /** Carrossel com movimento: quantas telas viraram vídeo e quantas ficaram paradas porque não deu certo. */
+  movimento?: { telas: number; paradas: number };
   /** Post de onde veio o pedido de arte. */
   post_id?: string;
   /** Kit visual proposto pelo Designer do Mac (só campos conhecidos, já conferidos no Mac). */
@@ -163,7 +165,7 @@ export async function applyApproval(a: Aprovacao, auto = false, escolhas: Escolh
     const post = out.post_id ? await getDoc<Post>("posts", out.post_id) : null;
     if (post && post.clienteId === cid) {
       const midia = post.etapas.midia;
-      const novos = out.artes.filter((x) => !midia.itens.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nome: `${x.nome}.png`, tipo: "image/png" }));
+      const novos = out.artes.filter((x) => !midia.itens.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nome: `${x.nome}.png`, tipo: "image/png", ...(x.video ? { video: x.video } : {}) }));
       await patchDoc<Post>("posts", out.post_id!, {
         etapas: { ...post.etapas, midia: { ...midia, itens: [...midia.itens, ...novos], capaId: midia.capaId ?? novos[0]?.id, status: "Em aprovação" } },
       });

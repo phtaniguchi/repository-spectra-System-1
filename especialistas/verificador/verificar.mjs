@@ -19,9 +19,10 @@ import { textosNaTela } from "./pecas-edicao.mjs";
 import { montarGanchos } from "./ganchos.mjs";
 import { artesParaVer, avisoDosModelos, modelosDoPedido, montagemDoModelo, planoDosModelos, textoDosModelos } from "./modelos.mjs";
 import { arrumarTexto, trocarTextos } from "./textos-arte.mjs";
+import { animarTelas, comMovimento } from "./movimento.mjs";
 import { avisoDoEstilo, ehCarrossel, estiloDaEntrega, estiloDoPedido } from "./estilos-carrossel.mjs";
 
-const VERSAO = "1.29.0";
+const VERSAO = "1.30.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -513,10 +514,10 @@ function renderizar(chrome, html, [w, h], transparente = false) {
 /** Foto de um HTML nosso (as ilustrações do vídeo), para o Claude conferir. null sem o Chrome. */
 export function fotografar(chrome = acharChrome()) { return chrome ? (html, area) => renderizar(chrome, html, area) : null; }
 
-async function enviarPng(nome, buf) {
+async function enviarPng(nome, buf, tipo = "image/png") {
   const r = await fetch(`${SUPA_URL}/storage/v1/object/midias/${nome}`, {
     method: "POST",
-    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, "Content-Type": "image/png", "x-upsert": "false", "cache-control": "31536000" },
+    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, "Content-Type": tipo, "x-upsert": "false", "cache-control": "31536000" },
     body: buf,
   });
   if (!r.ok) throw new Error(`envio da arte: ${r.status} ${(await r.text()).slice(0, 200)}`);
@@ -538,14 +539,24 @@ export function corrigirTextos(c) {
   const trocas = Array.isArray(c.trocas) ? c.trocas : [], artes = [], lidas = [];
   for (const a of Array.isArray(c.artes) ? c.artes : []) {
     const minhas = trocas.filter((t) => t?.arte === a?.id);
-    if (!minhas.length || !ID_MIDIA.test(a.id ?? "") || typeof a.html !== "string") continue;
+    if ((!minhas.length && typeof c.movimento !== "boolean") || !ID_MIDIA.test(a.id ?? "") || typeof a.html !== "string") continue;
     const html = trocarTextos(a.html, minhas);
-    if (html === a.html) continue;
+    if (html === a.html && typeof c.movimento !== "boolean") continue; // só ligar ou tirar o movimento: a arte é a mesma
     artes.push({ de: a.id, nome: String(a.nome ?? "Arte").slice(0, 80), formato: a.formato, html });
     for (const t of minhas) if (t.para !== t.de) lidas.push({ nome: String(a.nome ?? "Arte").slice(0, 80), de: t.de, para: arrumarTexto(t.para) });
   }
   if (!artes.length) throw new Error("Nenhum texto mudou nesta arte.");
   return { artes, trocas: lidas };
+}
+
+/** Quais telas desta entrega viram vídeo. Na correção, a tela continua como estava, a não ser que o pedido seja mudar o movimento. */
+export function telasComMovimento(d, artes, corrigida) {
+  if (!ehCarrossel(d)) return artes.map(() => null);
+  const c = correcaoDoPedido(d), itens = c && Array.isArray(c.itens) ? c.itens : [];
+  return artes.map((a, i) => {
+    const de = corrigida?.artes[i]?.de, mexe = c ? c.movimento ?? itens.some((x) => x?.id === de && x.video) : comMovimento(d);
+    return mexe === true ? { html: comBloqueio(a.html), tam: FORMATOS[a.formato], capa: c ? itens[0]?.id === de : i === 0 } : null;
+  });
 }
 
 /** Confere e renderiza todas as artes. Devolve { pngs, erro }. */
@@ -1321,7 +1332,7 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
     log(`${r.cota ? "COTA" : "erro"} em ${d.id}: ${r.erro.slice(0, 200)}`);
     return r.cota ? "cota" : "erro";
   }
-  let saida = corrigida ? { titulo: d.titulo, resumo: "Só o texto mudou. O resto da arte é o mesmo.", artes: corrigida.artes } : rascunho;
+  let saida = corrigida ? { titulo: d.titulo, resumo: typeof correcao.movimento === "boolean" ? "Só o movimento mudou. A arte é a mesma." : "Só o texto mudou. O resto da arte é o mesmo.", artes: corrigida.artes } : rascunho;
   if (!saida) try { saida = extrairJson(r.texto); } catch {
     await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: "A resposta não veio no formato combinado." });
     return "erro";
@@ -1411,19 +1422,36 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
     return "cota";
   }
 
+  // Carrossel com movimento: os vídeos saem depois da revisão. A tela que não der certo fica parada, e a entrega avisa.
+  let videos = [];
+  const mexer = pngs ? telasComMovimento(d, conteudo.artes, corrigida) : [], pedidas = mexer.filter(Boolean).length;
+  delete conteudo.movimento;
+  if (pedidas) {
+    await rpc("especialista_seguir", { p_chave: chave, p_demanda: d.id }).catch(() => {});
+    const m = await animarTelas(chrome, acharFfmpeg(), mexer); videos = m.videos;
+    for (const f of m.falhas) log(`movimento em ${d.id}: ${f}`);
+    if (correcao?.movimento === true && !videos.some(Boolean)) { await rpc("especialista_falhar", { p_chave: chave, p_demanda: d.id, p_motivo: "erro", p_erro: `O movimento não saiu: ${m.falhas[0] ?? "motivo desconhecido"}`.slice(0, 500) }); return "erro"; }
+  }
+
   if (pngs) {
     // Envia os PNGs com uma autorização de uso único, presa a este pedido.
     try {
       const token = await rpc("especialista_autorizar_envio", { p_chave: chave, p_demanda: d.id });
       const ids = [];
       for (const [i, png] of pngs.entries()) { const nome = `esp-${token}-${i + 1}.png`; await enviarPng(nome, png); ids.push(nome); }
-      conteudo.artes = conteudo.artes.map((a, i) => ({ id: ids[i], nome: String(a.nome ?? `Arte ${i + 1}`).slice(0, 80), formato: a.formato, html: a.html, ...(d.tipo === "criar_logo" && a.conceito ? { conceito: String(a.conceito).slice(0, 600) } : {}) }));
+      const idsVideo = [];
+      for (const [i, v] of videos.entries()) if (v) {
+        const nome = `esp-${token}-${i + 1}.mp4`;
+        try { await enviarPng(nome, v, "video/mp4"); idsVideo[i] = nome; } catch (e) { log(`movimento em ${d.id}: ${e.message}`); if (correcao?.movimento === true) throw e; }
+      }
+      if (pedidas) conteudo.movimento = { telas: idsVideo.filter(Boolean).length, paradas: pedidas - idsVideo.filter(Boolean).length };
+      conteudo.artes = conteudo.artes.map((a, i) => ({ id: ids[i], nome: String(a.nome ?? `Arte ${i + 1}`).slice(0, 80), formato: a.formato, html: a.html, ...(idsVideo[i] ? { video: idsVideo[i] } : {}), ...(d.tipo === "criar_logo" && a.conceito ? { conceito: String(a.conceito).slice(0, 600) } : {}) }));
       if (corrigida) {
         // As outras telas ficam com o arquivo que já tinham; a corrigida entra no mesmo lugar.
-        const nova = new Map(corrigida.artes.map((a, i) => [a.de, ids[i]])), lista = (v) => (Array.isArray(v) ? v : []).filter((x) => ID_MIDIA.test(x?.id ?? ""));
+        const nova = new Map(corrigida.artes.map((a, i) => [a.de, { id: ids[i], video: idsVideo[i] }])), filme = (v) => (ID_MIDIA.test(v ?? "") ? { video: v } : {}), lista = (v) => (Array.isArray(v) ? v : []).filter((x) => ID_MIDIA.test(x?.id ?? ""));
         conteudo.correcao = { trocas: corrigida.trocas, sai: (Array.isArray(correcao.sai) ? correcao.sai : []).filter((x) => ID_MIDIA.test(x)),
-          itens: lista(correcao.itens).map((x) => ({ id: nova.get(x.id) ?? x.id, nome: String(x.nome ?? "").slice(0, 200), tipo: String(x.tipo ?? "image/png").slice(0, 100) })) };
-        conteudo.artes.push(...lista(correcao.junto).filter((x) => !nova.has(x.id)).map((x) => ({ id: x.id, nome: String(x.nome ?? "Arte").slice(0, 80), formato: x.formato, html: x.html })));
+          itens: lista(correcao.itens).map((x) => ({ id: nova.get(x.id)?.id ?? x.id, nome: String(x.nome ?? "").slice(0, 200), tipo: String(x.tipo ?? "image/png").slice(0, 100), ...filme(nova.has(x.id) ? nova.get(x.id).video : x.video) })) };
+        conteudo.artes.push(...lista(correcao.junto).filter((x) => !nova.has(x.id)).map((x) => ({ id: x.id, nome: String(x.nome ?? "Arte").slice(0, 80), formato: x.formato, html: x.html, ...filme(x.video) })));
       }
       if (d.entrada?.post_id) conteudo.post_id = d.entrada.post_id;
       if (d.tipo === "criar_capa") conteudo.capa_de = d.entrada.video.id; // de que vídeo é esta capa: vem do pedido, nunca da resposta
@@ -1434,7 +1462,7 @@ async function atenderPedido(chave, bin, d, chrome, arquivos, quadros = {}) {
     }
   }
   await rpc("especialista_entregar", { p_chave: chave, p_demanda: d.id, p_conteudo: conteudo, p_checagens: checagens,
-    ...(pngs ? { p_arquivos: conteudo.artes.map((a) => ({ id: a.id, nome: a.nome, tipo: "image/png" })) } : {}) });
+    ...(pngs ? { p_arquivos: conteudo.artes.flatMap((a) => [{ id: a.id, nome: a.nome, tipo: "image/png" }, ...(a.video ? [{ id: a.video, nome: a.nome, tipo: "video/mp4" }] : [])]) } : {}) });
   if (d.tipo === "gerar_calendario") limparRascunhos(d);
   // Quem leu a internet neste pedido não muda as próprias regras: o Espião só aprende com os comentários da equipe.
   if (d.agente_id !== "espiao") guardarAprendizados(d.agente_id, aprendizados_oficio);

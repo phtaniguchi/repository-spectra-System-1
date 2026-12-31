@@ -94,13 +94,13 @@ export const ETAPAS_POST = [
 ] as const;
 export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
 
-export interface MidiaItem { id: string; nome?: string; tipo?: string }
+export interface MidiaItem { id: string; nome?: string; tipo?: string; /** Carrossel com movimento: o vídeo desta tela. A imagem (`id`) continua sendo a arte, e é ela que vai para o Facebook. */ video?: string }
 /** Capa do Reels, feita com uma cena do vídeo (`video` é o id da mídia de onde ela saiu). */
 export interface CapaDoReels { id: string; nome?: string; video: string }
 /** Um começo possível do Reels, escrito pelo Redator (ver lib/ganchos). */
 export interface Gancho { /** De que tipo é, em até 3 palavras: pergunta, erro comum… */ jeito?: string; fala: string; cena?: string; tela?: string }
 /** Fotos que a equipe escolheu e confirmou para a arte do post. */
-export interface MaterialDoPost { fotos: MidiaItem[]; em: string; /** Estilo do carrossel escolhido pela equipe (ver lib/estiloCarrossel). Sem ele, o Designer decide. */ estilo?: string }
+export interface MaterialDoPost { fotos: MidiaItem[]; em: string; /** Estilo do carrossel escolhido pela equipe (ver lib/estiloCarrossel). Sem ele, o Designer decide. */ estilo?: string; /** Carrossel com movimento e som. */ movimento?: boolean }
 /** O post é o modelo dos próximos do mesmo tipo (ver lib/modelo). */
 export interface MarcaDeModelo { em: string; /** O que a equipe quer que os próximos repitam. */ nota?: string }
 export interface Post {
