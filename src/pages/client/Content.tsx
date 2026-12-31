@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Download, Grid3x3, Images, Inbox, ListChecks, Lock, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { Bookmark, CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Columns3, Download, Grid3x3, Images, Inbox, ListChecks, Lock, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { getDoc, patchDoc, useDocs } from "@/lib/db";
 import { blobUrl } from "@/lib/supabase";
 import { useFila } from "@/lib/hooks";
@@ -33,7 +33,7 @@ function PostCard({ p, capa, sit, cli, onOpen, linha }: { p: Doc<Post>; capa?: s
       <span className="sp-corpo">
         <span className="sp-quando">{p.data ? <><b>{p.data.slice(8)}</b><span>{linha ? fmtDay(p.data).slice(6) : diaSemana(p.data)}</span></> : <span>Sem data</span>}<span className="sp-hora">{p.hora}</span></span>
         <span className="sp-texto"><b className="sp-tit">{p.titulo || "Sem título"}</b>
-          <span className="sp-meta">{p.formato} · {p.redes[0]}{p.redes.length > 1 ? ` +${p.redes.length - 1}` : ""}{p.geradoPorAgente ? " · feito por agente" : ""}</span></span>
+          <span className="sp-meta">{p.formato} · {p.redes[0]}{p.redes.length > 1 ? ` +${p.redes.length - 1}` : ""}{p.geradoPorAgente ? " · feito por agente" : ""}</span>{p.modelo && <span className="sp-modelo"><Bookmark size={12} fill="currentColor" aria-hidden="true" />Modelo</span>}</span>
         <span className="sp-etapas" aria-hidden="true">{ETAPAS_POST.map((e) => <i key={e.k} data-sit={sit[e.k]} />)}</span>
       </span>
       <span className="sp-pe"><Sinal size={13} aria-hidden="true" />{pe}</span>

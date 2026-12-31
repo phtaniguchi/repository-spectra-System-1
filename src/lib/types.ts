@@ -101,6 +101,8 @@ export interface CapaDoReels { id: string; nome?: string; video: string }
 export interface Gancho { /** De que tipo é, em até 3 palavras: pergunta, erro comum… */ jeito?: string; fala: string; cena?: string; tela?: string }
 /** Fotos que a equipe escolheu e confirmou para a arte do post. */
 export interface MaterialDoPost { fotos: MidiaItem[]; em: string }
+/** O post é o modelo dos próximos do mesmo tipo (ver lib/modelo). */
+export interface MarcaDeModelo { em: string; /** O que a equipe quer que os próximos repitam. */ nota?: string }
 export interface Post {
   clienteId: string;
   status?: Aprov; // resumo das etapas, lido pelo portal
@@ -123,6 +125,7 @@ export interface Post {
   rodadasAjuste?: number;
   /** Sem isto, a arte não é pedida sozinha (`_diretor_passa_post`). */
   material?: MaterialDoPost | null;
+  modelo?: MarcaDeModelo | null;
   geradoPorAgente?: string;
 }
 
