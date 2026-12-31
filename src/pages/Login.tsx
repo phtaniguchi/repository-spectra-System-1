@@ -41,7 +41,8 @@ export default function Login() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
       <Art title="Seu trabalho," accent="em movimento." foot="Stay inspired, never stop creating." />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 32, background: "var(--paper)" }}>
         <form onSubmit={submit} className="col" style={{ width: "min(420px,100%)", gap: 14 }}>
@@ -59,6 +60,12 @@ export default function Login() {
           </button>
         </form>
       </div>
+      </div>
+      <footer className="small muted" style={{ background: "var(--paper)", borderTop: "1px solid var(--line)", padding: "14px 24px", textAlign: "center", lineHeight: 1.7 }}>
+        Spectra – Aceleradora de Resultados · Socorro/SP<br />
+        Razão social: 65.438.116 PEDRO HENRIQUE PEREIRA TANIGUCHI · CNPJ: 65.438.116/0001-52<br />
+        <a href="/privacidade">Política de privacidade</a> · <a href="/termos">Termos de uso</a>
+      </footer>
     </div>
   );
 }
