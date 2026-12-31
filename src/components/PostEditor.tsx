@@ -26,7 +26,7 @@ import DirectorRequest from "./DirectorRequest";
 import PublicacaoPost from "./PublicacaoPost";
 import PublicarPost from "./PublicarPost";
 import { CartoesEtapa, Previa, Selo } from "./PostVisual";
-import { EnviosVideo } from "./VideosBrutos";
+import { EnviosVideo } from "./EnviosVideo";
 import { Avatar, Confirm, Field, Modal, errMsg, useToast } from "./ui";
 
 function Editor({ value, onChange, label, ph }: { value: string; onChange: (v: string) => void; label: string; ph: string }) {
@@ -145,7 +145,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
       if (capaNova && capaNova.id !== capaAntes && etapas.midia.capa?.id === capaAntes) etapas.midia = { ...etapas.midia, capa: capaNova, capaId: capaNova.id };
       etapas.midia = semCapaVelha(etapas.midia);
       const publicacao = agora && p.publicacao === base.current.publicacao ? agora.publicacao : p.publicacao;
-      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null, modelo: agora?.modelo ?? null };
+      const body: Post = { ...p, etapas, publicacao, titulo: p.titulo || p.etapas.tema.texto.slice(0, 80), mes: p.data?.slice(0, 7), status: agora?.status, material: agora?.material ?? null, escolha: agora?.escolha ?? null, modelo: agora?.modelo ?? null };
       body.status = resumoPortal(body);
       const novoId = await saveDoc<Post>("posts", body, id);
       base.current = body; setP(body); setId(novoId); recarregar("posts");
@@ -182,7 +182,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
   const replicar = async () => {
     try {
       for (const cid of rep) {
-        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null, modelo: null,
+        const copia: Post = { ...p, clienteId: cid, publicacao: "Não programado", status: "Rascunho", material: null, escolha: null, modelo: null,
           etapas: Object.fromEntries(ETAPAS_POST.map((e) => [e.k, { ...p.etapas[e.k], status: "Rascunho", ...(e.k !== "midia" ? {} : !repMidia ? { itens: [], capaId: undefined, capa: undefined } : p.etapas.midia.capa ? { capaId: undefined, capa: undefined } : {}) /* a capa leva a logo deste cliente */ }])) as Post["etapas"] };
         await saveDoc<Post>("posts", copia);
       }
@@ -244,7 +244,7 @@ export default function PostEditor({ post, onClose, onNext }: { post: Doc<Post> 
             <Field label="Direção de edição"><textarea className="ta" value={p.etapas.direcao.edicao ?? ""} onChange={(e) => setE("direcao", { edicao: e.target.value })} placeholder="Cortes, ritmo, B-roll, grafismos e sincronização com a fala." /></Field>
           </>}
           {etapa === "midia" && <>
-            <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro, midia: { ...p.etapas.midia, status: vivo.etapas.midia.status } }, material: vivo.material, titulo: vivo.titulo, data: vivo.data } : p} arquivos={biblioteca} garantirSalvo={() => salvar(false)} onUsar={(a) => setE("midia", { itens: [...p.etapas.midia.itens, { id: a.assetId!, nome: a.nome, tipo: a.tipo }] })} />
+            <MaterialPost postId={id} post={vivo ? { ...p, etapas: { ...p.etapas, roteiro: vivo.etapas.roteiro, midia: { ...p.etapas.midia, status: vivo.etapas.midia.status } }, material: vivo.material, escolha: vivo.escolha, titulo: vivo.titulo, data: vivo.data } : p} arquivos={biblioteca} demandas={demandas} garantirSalvo={() => salvar(false)} onUsar={(m) => setE("midia", { itens: [...p.etapas.midia.itens, m] })} />
             <section className="col card soft" style={{ padding: 14 }} aria-label="Material pronto deste post">
             <div className="row"><b className="grow">Material pronto{p.etapas.midia.itens.length ? ` · ${p.etapas.midia.itens.length}` : ""}</b>{podeCorrigir && !reels && p.etapas.midia.itens.some(temTextoEditavel) && <button type="button" className="btn sm" title="Troca só o texto da arte, sem refazer o resto" onClick={() => setCorrigir("arte")}><Type size={14} />Corrigir texto</button>}{!!p.etapas.midia.itens.length && !reels && <span className="small muted">Capa geral: clique em ★</span>}</div>
               <span className="small muted">{p.formato === "Reels" ? "O vídeo editado, como vai para as redes. A capa é feita com uma cena dele." : "A arte final, como vai para as redes. A do Designer entra aqui sozinha quando é aprovada."}</span>

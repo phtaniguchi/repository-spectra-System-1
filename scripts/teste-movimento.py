@@ -30,7 +30,7 @@ with sync_playwright() as p:
     midia("s1"); assert "Cada tela é uma imagem" in pg.get_by_role("dialog").inner_text()
     pg.get_by_role("button",name="Com movimento").or_(pg.get_by_role("tab",name="Com movimento")).or_(pg.get_by_role("radio",name="Com movimento")).first.click(); assert "vídeo de 5 segundos, com som" in pg.get_by_role("dialog").inner_text()
     pg.get_by_text("Cada tela vira um vídeo").scroll_into_view_if_needed(); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/shots/movimento-escolha.png")
-    pg.get_by_role("button",name="Confirmar 1 foto").click(); pg.wait_for_timeout(500); assert D("s1")["material"]["movimento"] is True and "com movimento" in pg.get_by_role("group",name="Confirmação do material").inner_text()
+    pg.get_by_role("button",name="Confirmar 1 foto").click(); pg.wait_for_timeout(500); assert D("s1")["material"]["movimento"] is True and "com movimento" in pg.get_by_role("group",name="Fotos da arte").inner_text()
     midia("s6"); assert "Com movimento" not in pg.get_by_role("dialog").inner_text()
     # Aprovações: o vídeo toca na prévia
     pg.goto(BASE+"/aprovacoes?post=s4"); pg.wait_for_timeout(900); d=pg.get_by_role("dialog"); d.get_by_role("tab",name="Mídia").click(); v=d.locator("figure.previa video"); assert v.get_attribute("src").endswith(E1+"1.mp4") and v.get_attribute("poster").endswith(E1+"1.png"); assert "Com movimento e som" in d.inner_text()

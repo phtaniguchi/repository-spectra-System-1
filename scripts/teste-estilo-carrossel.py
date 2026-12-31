@@ -25,7 +25,7 @@ with sync_playwright() as p:
     op("Caminho").click(); g.scroll_into_view_if_needed(); pg.wait_for_timeout(200); pg.screenshot(path="/tmp/shots/estilo-escolha.png")
     pg.get_by_role("button",name="Confirmar 1 foto").click(); pg.wait_for_timeout(500); assert D("s1")["material"]["estilo"]=="caminho"
     # a arte já foi pedida: não dá para trocar aqui sem efeito
-    assert g.count()==0; t=pg.get_by_role("group",name="Confirmação do material").inner_text(); assert "Estilo: Caminho" in t and "quando a arte chegar em Aprovações" in t,t
+    assert g.count()==0; t=pg.get_by_role("group",name="Fotos da arte").inner_text(); assert "Estilo: Caminho" in t and "Quando ela chegar em Aprovações" in t,t
     pg.get_by_role("button",name="Salvar conteúdo").click(); pg.wait_for_timeout(400); assert D("s1")["material"]["estilo"]=="caminho"
     # automático não grava estilo; antes de aprovar os textos ainda dá para trocar
     midia("s2"); pg.get_by_role("button",name="Confirmar 1 foto").click(); pg.wait_for_timeout(500); assert "estilo" not in D("s2")["material"]

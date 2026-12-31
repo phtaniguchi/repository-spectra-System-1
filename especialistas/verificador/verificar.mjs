@@ -20,9 +20,10 @@ import { montarGanchos } from "./ganchos.mjs";
 import { artesParaVer, avisoDosModelos, modelosDoPedido, montagemDoModelo, planoDosModelos, textoDosModelos } from "./modelos.mjs";
 import { arrumarTexto, trocarTextos } from "./textos-arte.mjs";
 import { animarTelas, comMovimento } from "./movimento.mjs";
+import { escolherFotos } from "./banco-fotos.mjs";
 import { avisoDoEstilo, ehCarrossel, estiloDaEntrega, estiloDoPedido } from "./estilos-carrossel.mjs";
 
-const VERSAO = "1.30.0";
+const VERSAO = "1.31.0";
 const HOME = process.env.SPECTRA_HOME ?? join(homedir(), "Spectra");
 const AGENTES_DIR = join(HOME, "agentes");
 const GRAVACOES_DIR = join(HOME, "Gravações");
@@ -79,7 +80,7 @@ export function acharClaude() {
 
 const COTA = /usage limit|limit reached|limit will reset|rate.?limit|quota|out of (extra )?usage|5-hour limit|weekly limit|limite de uso/i;
 
-const SO_LEITURA = { permitidas: "Read,Glob,Grep,Skill", proibidas: "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent", turnos: 12, limite: LIMITE_CLAUDE_MS };
+export const SO_LEITURA = { permitidas: "Read,Glob,Grep,Skill", proibidas: "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent", turnos: 12, limite: LIMITE_CLAUDE_MS };
 // Só o Espião pesquisa. Internet e conectores nunca juntos, e página aberta nunca junto com o briefing do cliente:
 // se uma página tentar dar ordens, não há dado do cliente nem outra conta ao alcance.
 const SEM_CONECTORES = ["--strict-mcp-config"];
@@ -1188,6 +1189,11 @@ async function atenderUm(chave, bin, d, chrome) {
   if (d.tipo === "estudar_concorrentes") return estudarConcorrentes(chave, bin, d);
   if (d.tipo === "estruturar_perfil") return montarPerfil(chave, bin, d, chrome);
   if (d.tipo === "editar_reels") return atenderEdicao(chave, bin, d);
+  if (d.tipo === "escolher_fotos") {
+    log(`pegou ${d.id} (designer/escolher_fotos) tentativa ${d.tentativa}`);
+    const rel = join(".referencias", d.id), casa = pastaDe("designer");
+    return escolherFotos(d, join(casa, rel), rel, { rpc: (nome, corpo) => rpc(nome, { p_chave: chave, ...corpo }), claude: (prompt, turnos) => rodarClaude(bin, casa, prompt, { ...SO_LEITURA, turnos }), json: extrairJson, baixar, url: urlMidia, log });
+  }
   let preparo = { pasta: null, arquivos: [] };
   try {
     if (d.agente_id === "designer" && d.cliente) d.cliente.fotos = fotosDaArte(d);

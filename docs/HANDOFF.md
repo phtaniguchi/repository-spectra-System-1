@@ -139,7 +139,7 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
      ele roda antes dos outros: `diretor_contexto` → Claude → `diretor_distribuir` (o banco confere tudo e cria as partes, com
      `origem_id` e `motivo`). Pode perguntar (`aguardando_resposta`) e registrar observações (`registrar_observacao`, na fila).
    - Botões com um só responsável possível e os ajustes de etapa seguem por regra (`pedirAoEspecialista`), sem gastar cota.
-   - Passagens automáticas (gatilhos no banco): 4 textos aprovados, material confirmado e sem mídia → arte (menos Reels); tema aprovado sem textos →
+   - Passagens automáticas (gatilhos no banco): 4 textos aprovados e sem fotos → escolha no banco do cliente; com fotos e sem mídia → arte (menos Reels); tema aprovado sem textos →
      Redator; briefing respondido → regras da marca e, se não houver, análise. Pausar o Diretor desliga as passagens.
    - **Anexos (verificador 1.8.0, migração `20261222020000_v2_anexos_diretor.sql`):** a barra do Quartel-general aceita até 5 arquivos por pedido
      (`src/lib/anexos.ts`; 50 MB cada, limite do plano grátis do Supabase). Ficam em `entrada.anexos` e `diretor_distribuir` copia para cada parte.
@@ -249,6 +249,13 @@ antes de usar qualquer chave de API. Dando certo, levar o mesmo contexto para um
   - **Material antes da arte** (24/12/2026, decisão do Pedro; migração `20261224060000_v2_material_antes_da_arte.sql`, verificador 1.15.0): aprovar os textos não
     pede mais a arte. A equipe escolhe, envia e confirma as fotos dentro de cada post, sem exceção (`posts.data.material`, `src/lib/material.ts`). Conteúdo → Material lista os
     posts que esperam. O Designer recebe só as fotos daquele post. O Pedro não quis envio em lote com sugestão do agente: quem escolhe é a equipe. Teste: `scripts/teste-material-arte.py`.
+  - **Um botão só e fotos do banco** (31/12/2026, pedido do Pedro; migração `20261231230000_v2_fotos_do_banco.sql`, verificador 1.31.0). Substitui, para fotos, a regra de 24/12 acima.
+    Envio: `src/lib/envio.ts` decide sozinho onde guardar (vídeo de post e vídeo acima de 50 MB → R2; o resto → Storage) e reduz JPEG e HEIC para 2160 px, menos em Marca, Contratos, Onboarding e Usados.
+    Pasta de cada post em Arquivos: calculada (`pastasDosPosts`), aparece quando o roteiro do Reels é aprovado ("Falta o vídeo") ou quando o post recebe o primeiro arquivo. Aberta, mostra roteiro, direção e o envio.
+    Fotos: carrossel ou estático com textos aprovados e fotos no banco (`_banco_de_fotos`) gera `designer/escolher_fotos`, um pedido por cliente com vários posts. O Mac (`verificador/banco-fotos.mjs`)
+    vê cada foto uma vez e guarda em `arquivos.data.olhar`; a escolha lê só texto. Achou: `posts.data.material` com `agente` (o motivo) e a arte segue. Não achou: `posts.data.escolha.falta`, e o post espera.
+    A equipe pode escolher antes, ou trocar em Aprovações → Pedir ajuste → "Trocar as fotos". Vídeo de Reels continua sendo enviado no post certo.
+    Ordem para pôr no ar: `instalar.sh` no Mac → migração → site. Testes: `teste-fotos.py`, `teste-banco-fotos.mjs` e `teste-fotos-banco.mjs`.
   - **Bruto e pronto no post** (24/12/2026): a etapa Mídia tem "Material bruto" (o que foi gravado) e "Material pronto" (o que vai para as redes). A arte entregue
     pelo Designer já aparece no post e no calendário antes da aprovação (`comEntregaDeMidia`), mas só entra nele quando é aprovada. Vídeo editado acima de 50 MB sobe
     para o R2 e entra na mídia sozinho ao terminar, com o id `r2-…` (`blobUrl`); até 300 MB no feed e 100 MB em stories, limites do Instagram. Migração

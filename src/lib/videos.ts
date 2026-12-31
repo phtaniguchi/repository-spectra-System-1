@@ -13,12 +13,12 @@ export const GRATIS_GB = 10;
 export const ehArquivoDeVideo = (f: File) => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|avi|3gp|mts)$/i.test(f.name);
 export const videoUrl = (id: string) => `/api/videos/${id}`;
 
-export interface EnvioVideo { /** Vídeo editado: entra na mídia do post, e não no material bruto. */ pronto?: boolean; chave: number; postId: string; nome: string; tamanho: number; enviado: number; estado: "fila" | "enviando" | "erro"; erro?: string }
-interface Trabalho extends EnvioVideo { file: File; clienteId: string; remoto?: { id: string; envio: string; parte: number }; partes: Map<number, unknown>; xhrs: Set<XMLHttpRequest>; cancelado?: boolean }
+export interface EnvioVideo { /** Vídeo editado: entra na mídia do post, e não no material bruto. */ pronto?: boolean; chave: number; /** Vazio: vídeo do cliente, sem post. */ postId: string; clienteId: string; nome: string; tamanho: number; enviado: number; estado: "fila" | "enviando" | "erro"; erro?: string }
+interface Trabalho extends EnvioVideo { file: File; pasta: string; remoto?: { id: string; envio: string; parte: number }; partes: Map<number, unknown>; xhrs: Set<XMLHttpRequest>; cancelado?: boolean }
 
 let trabalhos: Trabalho[] = [], foto: EnvioVideo[] = [], seq = 0, rodando = false;
 const ouvintes = new Set<() => void>();
-const avisar = () => { foto = trabalhos.map(({ chave, pronto, postId, nome, tamanho, enviado, estado, erro }) => ({ chave, pronto, postId, nome, tamanho, enviado, estado, erro })); ouvintes.forEach((f) => f()); };
+const avisar = () => { foto = trabalhos.map(({ chave, pronto, postId, clienteId, nome, tamanho, enviado, estado, erro }) => ({ chave, pronto, postId, clienteId, nome, tamanho, enviado, estado, erro })); ouvintes.forEach((f) => f()); };
 const segurar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
 
 class Falha extends Error { constructor(m: string, readonly status: number) { super(m); } }
@@ -85,7 +85,7 @@ async function enviar(t: Trabalho) {
   if (fim) throw (fim as PromiseRejectedResult).reason;
   await api(`/${id}/concluir?envio=${encodeURIComponent(envio)}`, "POST", { partes: [...t.partes.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]) });
   try {
-    await saveDoc<Arquivo>("arquivos", { clienteId: t.clienteId, postId: t.pronto ? null : t.postId, nome: t.nome, tipo: t.file.type || "video/mp4", tamanho: t.tamanho, pasta: t.pronto ? "Usados" : "A usar", videoId: id, url: videoUrl(id), em: new Date().toISOString() }, `video-${id.slice(0, 40)}`);
+    await saveDoc<Arquivo>("arquivos", { clienteId: t.clienteId, postId: t.pronto ? null : t.postId || null, nome: t.nome, tipo: t.file.type || "video/mp4", tamanho: t.tamanho, pasta: t.pronto ? "Usados" : t.pasta, videoId: id, url: videoUrl(id), em: new Date().toISOString() }, `video-${id.slice(0, 40)}`);
   } catch (e) { // sem registro na plataforma, o vídeo ficaria guardado sem ninguém ver
     t.remoto = undefined; t.partes.clear(); await apagarVideo(id).catch(() => undefined); throw e;
   }
@@ -105,10 +105,10 @@ async function rodar() {
 }
 
 /** Põe um vídeo na fila de envio. Devolve o motivo quando ele não pode ser enviado. */
-export function enviarVideo(file: File, clienteId: string, postId: string, pronto = false): string | null {
+export function enviarVideo(file: File, clienteId: string, postId: string, pronto = false, pasta = "A usar"): string | null {
   if (!file.size) return `${file.name} está vazio.`;
   if (file.size > MAX_VIDEO_GB * 1024 ** 3) return `${file.name} passa de ${MAX_VIDEO_GB} GB, o limite por vídeo.`;
-  trabalhos = [...trabalhos, { chave: ++seq, pronto, postId, clienteId, nome: file.name, tamanho: file.size, enviado: 0, estado: "fila", file, partes: new Map(), xhrs: new Set() }];
+  trabalhos = [...trabalhos, { chave: ++seq, pronto, postId, clienteId, pasta, nome: file.name, tamanho: file.size, enviado: 0, estado: "fila", file, partes: new Map(), xhrs: new Set() }];
   avisar(); void rodar(); return null;
 }
 /** Continua de onde parou. */
@@ -118,7 +118,10 @@ export function cancelarVideo(chave: number) {
   t.cancelado = true; t.xhrs.forEach((x) => x.abort()); trabalhos = trabalhos.filter((x) => x !== t); avisar();
   if (t.remoto) void api(`/${t.remoto.id}/cancelar?envio=${encodeURIComponent(t.remoto.envio)}`, "POST").catch(() => undefined); // o R2 descarta sozinho em 7 dias
 }
-export const useEnviosVideo = (postId?: string, pronto = false) => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => foto).filter((x) => x.postId === postId && !!x.pronto === pronto);
+const useTodos = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => foto);
+export const useEnviosVideo = (postId?: string, pronto = false) => useTodos().filter((x) => x.postId === postId && !!x.pronto === pronto);
+/** Vídeos brutos deste cliente que estão subindo, de qualquer post. */
+export const useEnviosCliente = (clienteId: string) => useTodos().filter((x) => x.clienteId === clienteId && !x.pronto);
 
 export const apagarVideo = (id: string) => api(`/${id}`, "DELETE");
 export const espacoVideos = () => api<{ bytes: number; videos: number }>("", "GET");

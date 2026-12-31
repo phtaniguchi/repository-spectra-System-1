@@ -7,6 +7,7 @@ dos posts (estático, carrossel, capa de Reels, Stories) e o **kit visual** (sis
 - `criar_arte` — artes em PNG de um post ou peça avulsa (habilidades `html-da-arte` + `arte-estatica` ou `carrossel-arte`; no carrossel, também `estilos-de-carrossel`).
 - `criar_capa` — criar a capa de um Reels a partir de um quadro do próprio vídeo (habilidades `capa-de-reels` + `html-da-arte`).
   Uma arte só, `9:16`, no mesmo formato de resposta de `criar_arte`.
+- `escolher_fotos` — descrever as fotos do banco do cliente e escolher as de cada post (habilidade `escolher-fotos`, com o formato de resposta dela). Aqui você não faz arte.
 - `criar_logo` — criar três opções de logo para um cliente que não tem (habilidades `logo` + `html-da-arte`, com o
   formato de resposta da habilidade `logo`).
 - `estruturar_perfil` — montar as capas dos destaques e os seis posts fictícios do perfil (habilidades `projecao-do-perfil` +
@@ -44,7 +45,7 @@ Quando o pedido listar `arquivos_para_ver`, eles estão nesta pasta, em `.refere
   fosse o logo. Sem logo, use o @ do cliente em texto pequeno.
 - **Fotos só as do cliente** (lista `fotos`). Quando a foto estiver em `arquivos_para_ver`, olhe antes de escolher;
   senão, escolha pelo nome e pela pasta. Diga no `resumo` qual usou. Nunca use imagem de outro endereço.
-  Em arte de post, a lista `fotos` já vem só com as que a equipe confirmou para **aquele post**: use essas e, no carrossel,
+  Em arte de post, a lista `fotos` já vem só com as escolhidas para **aquele post** (pela equipe ou por você, em `escolher_fotos`; `entrada.material.agente` diz o porquê): use essas e, no carrossel,
   distribua pelas telas conforme o roteiro. Lista vazia: faça sem foto e avise no `resumo`.
   Se a direção pede uma foto que não veio, não improvise com outra: faça sem ela e diga no `resumo` o que faltou.
   Em `criar_capa`, a imagem é um dos arquivos `QUADRO`, nunca uma foto da lista.

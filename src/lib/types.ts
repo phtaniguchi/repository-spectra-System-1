@@ -97,13 +97,13 @@ export const ETAPAS_POST = [
 ] as const;
 export type EtapaKey = (typeof ETAPAS_POST)[number]["k"];
 
-export interface MidiaItem { id: string; nome?: string; tipo?: string; /** Carrossel com movimento: o vídeo desta tela. A imagem (`id`) continua sendo a arte, e é ela que vai para o Facebook. */ video?: string }
+export interface MidiaItem { id: string; nome?: string; tipo?: string; /** Foto que veio do banco do cliente, e não de um envio dentro do post. */ banco?: boolean; /** Carrossel com movimento: o vídeo desta tela. A imagem (`id`) continua sendo a arte, e é ela que vai para o Facebook. */ video?: string }
 /** Capa do Reels, feita com uma cena do vídeo (`video` é o id da mídia de onde ela saiu). */
 export interface CapaDoReels { id: string; nome?: string; video: string }
 /** Um começo possível do Reels, escrito pelo Redator (ver lib/ganchos). */
 export interface Gancho { /** De que tipo é, em até 3 palavras: pergunta, erro comum… */ jeito?: string; fala: string; cena?: string; tela?: string }
-/** Fotos que a equipe escolheu e confirmou para a arte do post. */
-export interface MaterialDoPost { fotos: MidiaItem[]; em: string; /** Estilo do carrossel escolhido pela equipe (ver lib/estiloCarrossel). Sem ele, o Designer decide. */ estilo?: string; /** Carrossel com movimento e som. */ movimento?: boolean }
+/** Fotos da arte do post: escolhidas no banco do cliente ou confirmadas pela equipe. */
+export interface MaterialDoPost { fotos: MidiaItem[]; em: string; /** Por que estas fotos, quando a escolha foi automática. */ agente?: string; /** Estilo do carrossel escolhido pela equipe (ver lib/estiloCarrossel). Sem ele, o Designer decide. */ estilo?: string; /** Carrossel com movimento e som. */ movimento?: boolean }
 /** O post é o modelo dos próximos do mesmo tipo (ver lib/modelo). */
 export interface MarcaDeModelo { em: string; /** O que a equipe quer que os próximos repitam. */ nota?: string }
 export interface Post {
@@ -128,6 +128,8 @@ export interface Post {
   rodadasAjuste?: number;
   /** Sem isto, a arte não é pedida sozinha (`_diretor_passa_post`). */
   material?: MaterialDoPost | null;
+  /** Nenhuma foto do banco combinou com o post, e o que falta. */
+  escolha?: { em: string; falta: string } | null;
   modelo?: MarcaDeModelo | null;
   geradoPorAgente?: string;
 }
@@ -210,6 +212,8 @@ export interface Arquivo {
   captacaoId?: string;
   /** Material de um post (fotos e trechos para a criação). */
   postId?: string | null;
+  /** O que aparece na foto, visto uma vez só na escolha das fotos dos posts. */
+  olhar?: { desc: string; qualidade?: "boa" | "regular" | "ruim"; em?: string };
   /** Movido à mão: não segue mais para a pasta do post. */
   pastaFixa?: boolean;
 }

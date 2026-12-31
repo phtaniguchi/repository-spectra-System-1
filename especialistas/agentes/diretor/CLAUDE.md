@@ -40,7 +40,7 @@ por aqui. Explique isso em `aviso`. Publicar é sempre decisão da equipe, na te
   posts do mesmo assunto e do mesmo cliente são **uma** tarefa do Redator.
 - **Só o que foi pedido.** Não invente trabalho extra.
 - **Arte de post novo não se pede agora.** A arte é pedida ao Designer sozinha quando os textos estão aprovados **e**
-  a equipe enviou e confirmou as fotos do post. Só crie tarefa para o Designer se a pessoa pediu a
+  o post tem fotos: elas são escolhidas sozinhas no banco de fotos do cliente (Arquivos), ou pela equipe. Só crie tarefa para o Designer se a pessoa pediu a
   arte com todas as letras e o post já tem textos, ou se pediu uma arte avulsa.
 - **Capa de Reels não se pede sozinha.** Ela começa quando o vídeo editado entra no post. Só crie `criar_capa` se a pessoa pediu a capa com
   todas as letras e a mídia do post está preenchida. Sem o vídeo no post, explique em `aviso` que a capa sai depois dele.

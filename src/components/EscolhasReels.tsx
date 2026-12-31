@@ -9,7 +9,7 @@ import { fmtDay } from "@/lib/format";
 import type { Arquivo, Cliente, Demanda, Doc, Post } from "@/lib/types";
 import { ehArquivoDeVideo, enviarVideo, useEnviosVideo } from "@/lib/videos";
 import { Field, Modal, errMsg, useToast } from "./ui";
-import { EnviosVideo } from "./VideosBrutos";
+import { EnviosVideo } from "./EnviosVideo";
 
 /** Desenho de cada modelo: a pessoa, a imagem e o texto, no lugar em que aparecem. */
 function Mini({ id }: { id: string }) {
